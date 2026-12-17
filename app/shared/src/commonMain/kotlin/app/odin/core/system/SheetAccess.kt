@@ -1,6 +1,8 @@
 package app.odin.core.system
 
+import app.odin.core.Campaign
 import app.odin.core.Entry
+import app.odin.core.GameSystem
 import app.odin.core.Proficiency
 import app.odin.core.totalLevel
 
@@ -20,6 +22,8 @@ private fun Proficiency.gradeId() = when (this) {
 fun SystemTemplate.readSheet(e: Entry): Pair<Map<String, Double>, Map<String, String>> {
     val inputs = HashMap<String, Double>()
     val training = HashMap<String, String>()
+    // Lo genérico primero: lo que la ficha tenga en `sheet` (otros sistemas); lo de 5e de abajo lo pisa.
+    for ((k, v) in e.sheet) v.toDoubleOrNull()?.let { inputs[k.removePrefix("sheet.")] = it }
     val p = e.player
     inputs["nivel"] = (p?.totalLevel() ?: 0).toDouble()
     p?.proficiencyBonus?.let { inputs["bc"] = it.toDouble() }
@@ -52,4 +56,21 @@ fun SystemTemplate.computeFor(e: Entry): Map<String, Double> {
 object BuiltInSystems {
     val dnd5e2014: SystemTemplate by lazy { SystemRegistry.parse(DND5E_2014_JSON) }
     val all: List<SystemTemplate> get() = listOf(dnd5e2014)
+
+    /** La plantilla con ese id; si no existe (campaña de otra versión), la de 5e 2014. */
+    fun byId(id: String): SystemTemplate = all.firstOrNull { it.id == id } ?: dnd5e2014
+}
+
+/** La plantilla de reglas de la campaña. */
+val Campaign.rules: SystemTemplate get() = BuiltInSystems.byId(systemId)
+
+/**
+ * v4 → v5: la campaña guarda su sistema por id. Hoy solo hay plantilla de 5e 2014, así que todo cae ahí.
+ * Devuelve la campaña al día y, si usaba otro sistema, el aviso para el usuario.
+ */
+fun Campaign.upgradedToV5(): Pair<Campaign, String?> {
+    if (version >= 5) return this to null
+    val warning = if (system == GameSystem.DND5E_2014) null
+    else "\"$name\" usaba ${system.label}; por ahora se abre con las reglas de D&D 5e (2014)."
+    return copy(systemId = "dnd5e-2014", version = 5) to warning
 }
