@@ -244,7 +244,7 @@ fun YDialog(
 
 /** Descripción corta abajo del elemento: al pasar el mouse o al mantener presionado en pantalla táctil. */
 @Composable
-fun YTooltip(text: String, content: @Composable () -> Unit) {
+fun YTooltip(text: String, preview: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     val c = Yg.c
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
@@ -268,7 +268,11 @@ fun YTooltip(text: String, content: @Composable () -> Unit) {
         if (hovered || pressed) {
             val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
             Popup(popupPositionProvider = BelowAnchor(gap), properties = PopupProperties(focusable = false)) {
-                YText(text, Modifier.widthIn(max = 280.dp).background(c.text, YShape).padding(horizontal = 8.dp, vertical = 5.dp), style = Yg.type.small, color = c.bg)
+                if (preview == null) {
+                    YText(text, Modifier.widthIn(max = 280.dp).background(c.text, YShape).padding(horizontal = 8.dp, vertical = 5.dp), style = Yg.type.small, color = c.bg)
+                } else {
+                    preview()
+                }
             }
         }
     }

@@ -30,6 +30,11 @@ import app.odin.core.Category
 import app.odin.core.Entry
 import app.odin.core.EntryListSort
 import app.odin.core.filterAndSortEntries
+import app.odin.core.selectEntryRange
+import app.odin.core.CampaignOps
+import app.odin.core.nowMillis
+import app.odin.ui.kit.EscapeEffect
+import app.odin.ui.kit.YDialog
 import app.odin.core.LifeState
 import app.odin.core.StoryRole
 import app.odin.ui.kit.YButton
@@ -61,6 +66,11 @@ fun EntryListScreen(
     var sort by remember { mutableStateOf(EntryListSort.NAME) }
     var table by remember { mutableStateOf(false) }
     var showArchived by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectionAnchor by remember { mutableStateOf<String?>(null) }
+    var confirmBulkDelete by remember { mutableStateOf(false) }
+    var showTagDialog by remember { mutableStateOf(false) }
+    var bulkTag by remember { mutableStateOf("") }
     val active = if (chooser) listOf(state.entriesCategory) else categories
     val filtered = c.entries.filter { it.category in active && (showArchived || !it.archived) }
     val npcFilters = active.any { it == Category.CHARACTER || it == Category.CREATURE }
@@ -68,6 +78,7 @@ fun EntryListScreen(
         filtered, query, role.takeIf { npcFilters }, faction, place, life.takeIf { npcFilters }, sort,
     )
     val colors = Yg.c
+    EscapeEffect(selectedIds.isNotEmpty()) { selectedIds = emptySet(); selectionAnchor = null }
 
     Column(
         Modifier.fillMaxSize().clip(YShape).background(colors.surface)
@@ -94,6 +105,15 @@ fun EntryListScreen(
             YPicker("Ordenar", sort.label(), EntryListSort.entries, { it.label() }, { sort = it })
             YButton(if (table) "Tarjetas" else "Tabla", { table = !table })
             YCheckbox(showArchived, { showArchived = it }, "Ver archivadas")
+        }
+        if (selectedIds.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                YText("${selectedIds.size} seleccionadas", style = Yg.type.heading)
+                YButton("Archivar", { state.update { camp -> camp.copy(entries = camp.entries.map { if (it.id in selectedIds) it.copy(archived = true) else it }) }; selectedIds = emptySet() })
+                YButton("Agregar etiqueta", { showTagDialog = true })
+                YButton("Eliminar", { confirmBulkDelete = true }, kind = YButtonKind.DANGER)
+                YButton("Quitar selección", { selectedIds = emptySet(); selectionAnchor = null })
+            }
         }
         if (chooser) {
             FlowRow {
@@ -140,7 +160,13 @@ fun EntryListScreen(
                 YText("No hay fichas aquí todavía.", color = colors.muted)
             }
         } else if (table) {
-            EntryTable(list, c, Modifier.weight(1f), onOpen)
+            EntryTable(list, c, state, selectedIds, Modifier.weight(1f), onOpen) { entry, ctrl, shift ->
+                if (!ctrl && !shift && selectedIds.isEmpty()) onOpen(entry)
+                else {
+                    selectedIds = selectEntryRange(list.map { it.id }, selectedIds, selectionAnchor, entry.id, ctrl, shift)
+                    if (!shift) selectionAnchor = entry.id
+                }
+            }
         } else {
             LazyVerticalGrid(
                 GridCells.Adaptive(280.dp),
@@ -150,13 +176,41 @@ fun EntryListScreen(
             ) {
                 items(list, key = { it.id }) { entry ->
                     EntryCard(
-                        entry, c, state, entry.id == state.openEntryId,
+                        entry, c, state, entry.id == state.openEntryId || entry.id in selectedIds,
                         Modifier.itemDropTarget(state, entry.id),
-                    ) { onOpen(entry) }
+                        onSelect = { ctrl, shift ->
+                            if (!ctrl && !shift && selectedIds.isEmpty()) onOpen(entry)
+                            else {
+                                selectedIds = selectEntryRange(list.map { it.id }, selectedIds, selectionAnchor, entry.id, ctrl, shift)
+                                if (!shift) selectionAnchor = entry.id
+                            }
+                        },
+                        onContextMenu = {},
+                        onClick = { onOpen(entry) },
+                    )
                 }
             }
         }
     }
+    if (confirmBulkDelete) YDialog("Eliminar fichas", { confirmBulkDelete = false }, actions = {
+        YButton("Eliminar", {
+            val ids = selectedIds
+            state.update { camp -> ids.fold(camp) { acc, id -> CampaignOps.deleteEntry(acc, id, nowMillis()) } }
+            if (state.openEntryId in ids) state.openEntryId = null
+            selectedIds = emptySet(); selectionAnchor = null; confirmBulkDelete = false
+        }, kind = YButtonKind.DANGER)
+        YButton("Cancelar", { confirmBulkDelete = false })
+    }) { YText("Se eliminarán ${selectedIds.size} fichas. Puedes deshacer la acción con Ctrl+Z.") }
+    if (showTagDialog) YDialog("Agregar etiqueta", { showTagDialog = false }, actions = {
+        YButton("Agregar", {
+            val tag = bulkTag.trim()
+            if (tag.isNotEmpty()) {
+                state.update { camp -> camp.copy(entries = camp.entries.map { e -> if (e.id in selectedIds && tag !in e.tags) e.copy(tags = e.tags + tag) else e }) }
+            }
+            bulkTag = ""; showTagDialog = false
+        }, kind = YButtonKind.FILLED)
+        YButton("Cancelar", { showTagDialog = false })
+    }) { YTextField(bulkTag, { bulkTag = it }, placeholder = "Etiqueta") }
 }
 
 private fun EntryListSort.label(): String = when (this) {

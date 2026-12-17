@@ -537,7 +537,7 @@ private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
                     if (mentioned.isNotEmpty()) {
                         FlowRow {
                             YText("Aparecen: ", style = Yg.type.small, color = colors.muted, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
-                            mentioned.forEach { e -> Seal(e.name, Yg.cat(e.category)) { state.openEntryId = e.id } }
+                            mentioned.forEach { e -> EntryHoverSeal(e, c, state) { state.openEntryId = e.id } }
                         }
                     }
                 }

@@ -291,7 +291,7 @@ internal fun MentionsRow(state: AppState, c: Campaign, e: Entry) {
         if (mentioned.isNotEmpty()) {
             FlowRow {
                 YText("Menciona: ", style = Yg.type.small, color = colors.muted, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
-                mentioned.forEach { m -> Seal(m.name, Yg.cat(m.category)) { state.openEntryId = m.id } }
+                mentioned.forEach { m -> EntryHoverSeal(m, c, state) { state.openEntryId = m.id } }
             }
         }
         if (missing.isNotEmpty()) {
@@ -303,7 +303,7 @@ internal fun MentionsRow(state: AppState, c: Campaign, e: Entry) {
         if (backlinks.isNotEmpty()) {
             FlowRow {
                 YText("La mencionan: ", style = Yg.type.small, color = colors.muted, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
-                backlinks.forEach { m -> Seal(m.name, Yg.cat(m.category)) { state.openEntryId = m.id } }
+                backlinks.forEach { m -> EntryHoverSeal(m, c, state) { state.openEntryId = m.id } }
             }
         }
     }
