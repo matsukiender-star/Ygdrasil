@@ -16,7 +16,6 @@ import androidx.compose.animation.core.RepeatMode
 
 import androidx.compose.ui.graphics.drawscope.Stroke
 
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 
 import androidx.compose.ui.unit.IntOffset
 
@@ -125,7 +124,7 @@ fun BoardScreen(state: AppState, c: Campaign) {
     // Menú del (+): de qué ficha cuelga lo nuevo (null = la campaña) y dónde se abrió.
     var plusMenu by remember { mutableStateOf<Pair<String?, Offset>?>(null) }
     var hoverCenter by remember { mutableStateOf(false) }
-    // Copo: mantener presionada una ficha y arrastrarla sobre otra para colgarla de ella (id y posición en el mundo).
+    // Copo: arrastrar una ficha sobre otra para colgarla de ella (id y posición en el mundo).
     var reparent by remember { mutableStateOf<Pair<String, Offset>?>(null) }
     // Ficha en la que centrar la vista cuando el Copo se reacomode (la que se movió o se acaba de crear).
     var focusOn by remember { mutableStateOf<String?>(null) }
@@ -315,7 +314,13 @@ fun BoardScreen(state: AppState, c: Campaign) {
                         onDragStart = { start ->
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val world = (start - center - pan) / scale
-                            val hitNode = if (skin == Skin.SNOW) null else hitTest(currentNodes.value(), world, skin, scale)
+                            if (skin == Skin.SNOW) {
+                                // Copo: arrastrar una ficha la mueve de rama (antes pedía mantener presionado y con mouse
+                                // casi siempre ganaba el arrastre del fondo). Arrastrar el fondo mueve el tablero.
+                                reparent = hitTest(currentNodes.value(), world, skin, scale)?.let { it.entry.id to it.pos }
+                                return@detectDragGestures
+                            }
+                            val hitNode = hitTest(currentNodes.value(), world, skin, scale)
                             dragging = hitNode?.entry?.id
                             if (skin == Skin.MANUAL && hitNode != null) {
                                 manualDragPos = hitNode.entry.id to hitNode.pos
@@ -324,6 +329,8 @@ fun BoardScreen(state: AppState, c: Campaign) {
                             }
                         },
                         onDragEnd = {
+                            reparent?.let { (id, pos) -> if (dropUnder(state, c, id, pos, currentNodes.value(), ui)) focusOn = id }
+                            reparent = null
                             val id = dragging
                             if (id != null) {
                                 if (skin == Skin.MANUAL) {
@@ -338,9 +345,13 @@ fun BoardScreen(state: AppState, c: Campaign) {
                             }
                             dragging = null
                         },
-                        onDragCancel = { dragging = null; manualDragPos = null },
+                        onDragCancel = { dragging = null; manualDragPos = null; reparent = null },
                     ) { change, amount ->
                         change.consume()
+                        reparent?.let { r ->
+                            reparent = r.first to (r.second + amount / scale)
+                            return@detectDragGestures
+                        }
                         val id = dragging
                         if (id != null) {
                             if (skin == Skin.MANUAL) {
@@ -357,26 +368,6 @@ fun BoardScreen(state: AppState, c: Campaign) {
                         } else {
                             pan += amount
                         }
-                    }
-                }
-                .pointerInput(skin, graphKey) {
-                    if (skin != Skin.SNOW) return@pointerInput
-                    // Va después del arrastre normal: recibe los eventos primero y, ya activo, el fondo no se mueve.
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { start ->
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            val world = (start - center - pan) / scale
-                            reparent = hitTest(currentNodes.value(), world, skin, scale)?.let { it.entry.id to it.pos }
-                        },
-                        onDragEnd = {
-                            reparent?.let { (id, pos) -> if (dropUnder(state, c, id, pos, currentNodes.value(), ui)) focusOn = id }
-                            reparent = null
-                        },
-                        onDragCancel = { reparent = null },
-                    ) { change, amount ->
-                        val r = reparent ?: return@detectDragGesturesAfterLongPress
-                        change.consume()
-                        reparent = r.first to (r.second + amount / scale)
                     }
                 }
                 .pointerInput(skin, graphKey) {

@@ -158,7 +158,7 @@ internal fun BoxScope.BoardStatusLine(
         )
     } else {
         val hint = when (skin) {
-            Skin.SNOW -> "Rueda: zoom · Arrastrar: mover · Clic: abrir la ficha · (+): agregar · Clic en una línea: editarla"
+            Skin.SNOW -> "Rueda: zoom · Arrastrar fondo: mover · Arrastrar ficha: cambiarla de rama · Clic: abrir · (+): agregar"
             Skin.MANUAL -> "Rueda: zoom · Arrastrar ficha: acomodar · Doble clic: quitar del mapa · Clic en una línea: editarla"
             else -> "Rueda: zoom · Arrastrar fondo: mover · Arrastrar ficha: clavarla · Doble clic: soltar · Clic en una línea: editarla"
         }

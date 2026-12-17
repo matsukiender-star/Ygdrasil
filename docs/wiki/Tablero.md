@@ -12,7 +12,7 @@ El tablero enseña la campaña de un vistazo. El selector de arriba a la derecha
   3. Familias, misiones y tiendas (pueden colgar unas de otras: una familia que maneja una tienda).
   4. PJ, NPC, criaturas y objetos.
 
-  Se puede saltar niveles hacia abajo (un NPC directo en un lugar), nunca hacia arriba. La **nota** es el comodín: cuelga de cualquiera. Cada ficha lleva su **(+)** como rama: tócalo y elige qué agregar ahí. Para mover una ficha de rama, **mantenla presionada y arrástrala** sobre la ficha de la que debe colgar (o sobre la campaña); el aro se pone rojo si ahí no puede ir. También se puede en su ficha, con **En el copo cuelga de**.
+  Se puede saltar niveles hacia abajo (un NPC directo en un lugar), nunca hacia arriba. La **nota** es el comodín: cuelga de cualquiera. Cada ficha lleva su **(+)** como rama: tócalo y elige qué agregar ahí. Para mover una ficha de rama, **arrástrala** sobre la ficha de la que debe colgar (o sobre la campaña); el aro se pone rojo si ahí no puede ir. También se puede en su ficha, con **En el copo cuelga de**.
 - **Cartas:** tarjetas que se acomodan solas. Arrastra una para clavarla con chincheta; doble clic la suelta.
 - **Manual:** tú colocas las fichas donde quieras y unes los puntos; las líneas son relaciones de verdad.
 
