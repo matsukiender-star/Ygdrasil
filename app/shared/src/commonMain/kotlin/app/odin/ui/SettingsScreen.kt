@@ -128,17 +128,7 @@ fun SettingsDialog(state: AppState, c: Campaign) {
             YButton(if (state.tableView) "Salir de la vista para la mesa" else "Entrar a la vista para la mesa", { state.settingsOpen = false; state.toggleTableView() })
 
             SectionTitle("Datos y respaldos")
-            YText("Cada vez que abres una campaña se guarda un respaldo (.ygd) y se quedan los 10 más nuevos.", style = Yg.type.small, color = colors.muted)
-            state.repo.dataFolder?.let { YText("Campañas: $it", style = Yg.type.small, color = colors.text) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                YButton("Respaldar ahora", {
-                    runCatching { state.repo.backup(c.id) }
-                        .onSuccess { state.notify(if (it == null) "En este equipo no hay respaldos" else "Respaldo guardado") }
-                        .onFailure { state.notify("No se pudo respaldar: ${it.message}") }
-                })
-                state.repo.backupFolder?.let { f -> YButton("Abrir respaldos", { state.platform.open(f) }) }
-                state.repo.dataFolder?.let { f -> YButton("Abrir carpeta de campañas", { state.platform.open(f) }) }
-            }
+            BackupSection(state, c)
         }
     }
 }
