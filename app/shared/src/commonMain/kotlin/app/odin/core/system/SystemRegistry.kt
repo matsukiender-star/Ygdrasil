@@ -26,7 +26,8 @@ object SystemRegistry {
     /**
      * Calcula todos los valores de una ficha: modificadores (`mod_<atributo>`), derivados, habilidades y salvaciones.
      * [inputs] trae los puntajes de los atributos, `nivel` y cualquier valor libre; [training] dice el grado de cada
-     * habilidad o salvación (id del grado de [SystemTemplate.entrenamiento]).
+     * habilidad o salvación (id del grado de [SystemTemplate.entrenamiento]). Un valor calculado que venga en [inputs]
+     * se respeta tal cual (total escrito a mano o importado) y no se recalcula.
      */
     fun compute(t: SystemTemplate, inputs: Map<String, Double>, training: Map<String, String> = emptyMap()): Map<String, Double> {
         val fns = functions(t)
@@ -38,6 +39,7 @@ object SystemRegistry {
         }
         val nodes = nodes(t)
         for (id in order(nodes)) {
+            if (id in inputs) continue
             val n = nodes.getValue(id)
             val extra = if (n.trainable) {
                 val grado = t.entrenamiento.firstOrNull { it.id == training[id] }

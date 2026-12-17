@@ -28,7 +28,8 @@ No entra (pilar 0.4, que leerá estas mismas secciones):
 
 ## 3. El archivo de sistema
 
-Vive en `app/shared/src/commonMain/composeResources/files/sistemas/<id>.json` (los que vienen con la app). Una campaña
+Los que vienen con la app van como texto JSON dentro de `core/system/` (por ejemplo `Dnd5e2014.kt`): así la app y
+las pruebas los leen igual, sin la lectura asíncrona de recursos. Una campaña
 puede traer los suyos en `sistemas/<id>.json` dentro de su carpeta (mismo formato; así se comparten como paquete).
 Si un id existe en los dos lados, gana el de la campaña.
 
@@ -89,7 +90,8 @@ Lenguaje chico y propio (sin dependencias), en `core/system/Formula.kt`:
 - `core/system/Formula.kt`: lector y evaluador de fórmulas.
 - `core/system/SystemRegistry.kt`: carga, valida y combina plantillas de la app y de la campaña.
 - `core/system/SheetAccess.kt`: leer y escribir valores de una ficha según la plantilla.
-- `composeResources/files/sistemas/dnd5e-2014.json`.
+- `core/system/Dnd5e2014.kt` (el JSON de 5e) y `core/system/SheetAccess.kt`.
+- Cualquier valor calculado que venga dado (total escrito a mano o importado) se respeta y no se recalcula.
 - Pruebas: fórmulas, carga y validación, 5e da los mismos números que hoy (habilidades, salvaciones, BC, pasivas),
   plantilla d100 de prueba, migración v4 a v5.
 
