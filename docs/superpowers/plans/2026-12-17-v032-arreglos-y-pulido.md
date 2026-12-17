@@ -74,3 +74,21 @@ Archivo principal: `app/shared/src/commonMain/kotlin/app/odin/ui/EntryListScreen
    y Quitar selección. Esc quita la selección (por el `EscapeEffect` existente). Cada acción es **un solo**
    `state.update { … }` para que deshacer funcione de una vez.
 4. Lógica de selección por rango como función pura en `core/` con prueba.
+
+## Tarea C3 (Codex, rama `v032-tarjetas-codex`): navegación (bloque C)
+
+1. **Barra de arriba en un solo renglón**, con tres grupos y separadores visibles:
+   Mundo (Tablero, Lugares, Catálogo), Mesa (Personajes, NPC, Bestiario) y Herramientas (Generadores, Calendario,
+   Biblioteca). La pestaña "Fichas" pasa a llamarse **"Catálogo"** y la vista "Manual" del tablero, **"Libre"**
+   (solo cambian los textos; los nombres internos del enum se quedan). Si no cabe en el ancho, los grupos se vuelven
+   menús desplegables (Mundo ▾…) en vez de partir en dos renglones. Probar en los 3 tamaños de letra.
+2. **Barra de abajo según la pestaña** (`BottomBar` en `CampaignScreen.kt`): el botón redondo (+) siempre; además,
+   Tablero: Nuevo NPC, Trama, Relación, Sesión, Nota · NPC: Nuevo NPC, NPC al azar · Personajes: Nuevo PJ ·
+   Lugares: Nuevo lugar · Bestiario: Nueva criatura · Calendario: Sesión · Catálogo: nueva ficha de la categoría
+   elegida · Generadores y Biblioteca: solo el (+). Una tabla pestaña → acciones en un solo lugar, no `when` regado.
+3. **Ctrl+K con acciones**: además de buscar fichas, el buscador ofrece acciones que coinciden con lo escrito:
+   "Nueva <categoría>", "Ir a <pestaña>", "Tirar <fórmula>" (si lo escrito parece dados, por ejemplo `2d6+3`, usando
+   `DiceFormula.parse`) y "Nueva sesión". Las acciones salen arriba de las fichas cuando coinciden.
+4. **Atajos visibles:** un diálogo "Atajos de teclado" que lista lo que ya está en el registro central
+   (`Shortcuts.kt`), abierto con F1 y desde el menú ☰. Nada de atajos sueltos.
+5. Revisar capturas: barra de arriba en normal y muy grande, en negro y blanco.
