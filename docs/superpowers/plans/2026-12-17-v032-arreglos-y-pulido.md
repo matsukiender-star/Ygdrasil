@@ -186,3 +186,13 @@ Orden: D1 → D2 → D3 (Codex, una tras otra, tocan los mismos archivos). D4 y 
 
 ## Al final
 Auditoría de Claude, revisión ciega con ChatGPT, prueba de Matsuki, notas de la versión en español.
+
+## D4b (después de D3, en los archivos de Codex): lo que D4 no pudo tocar
+Ya existen `ConfirmDeleteDialog`, `AppState.undoKey()` y `toggleArchive` en `ui/ConfirmDelete.kt`: úsalos.
+1. `EntryListScreen.kt`: pista "Ctrl/Mayús+clic para elegir varias"; "Archivar" masivo con confirmación; "Ctrl+Z" → `undoKey()`.
+2. `TimeScreen.kt`: "Ajustes" → "Configuración"; Borrar evento / Borrar línea / Quitar hecho / Quitar era / Borrar sesión
+   → "Eliminar …" con `ConfirmDeleteDialog`; avisos con `undoKey()`.
+3. `AppState.kt`: aviso "borrado. Ctrl+Z" → "eliminado" con `undoKey()`; `undoLast`/`redoLast` no hacen nada con `tableView`.
+4. `CampaignScreen.kt`: Deshacer, Rehacer, F1 y Ctrl+K leen el atajo del registro (`Shortcuts.describe(...)`).
+5. Repisa: engrane de Configuración; `SettingsDialog` acepta campaña nula (sin tema ni respaldos de campaña).
+6. `kit/Bar.kt`: borrar `YTopBarTab`. 7. Repaso "Personajes" en títulos y "PJ" solo en botones cortos.
