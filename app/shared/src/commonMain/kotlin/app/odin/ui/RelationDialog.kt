@@ -145,8 +145,8 @@ fun RelationDialog(state: AppState, c: Campaign, draft: RelationDraft) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                YText("¿Borrar esta relación?", style = Yg.type.small, color = colors.danger, modifier = Modifier.weight(1f))
-                YButton("Sí, borrar", onClick = {
+                YText("¿Eliminar esta relación?", style = Yg.type.small, color = colors.danger, modifier = Modifier.weight(1f))
+                YButton("Sí, eliminar", onClick = {
                     val idToDelete = activeEditId ?: return@YButton
                     state.update { RelationOps.delete(it, idToDelete, nowMillis()) }
                     state.relationDraft = null

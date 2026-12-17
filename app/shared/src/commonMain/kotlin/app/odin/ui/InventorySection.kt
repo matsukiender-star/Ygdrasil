@@ -210,6 +210,7 @@ private fun InventoryItemRow(
     val colors = Yg.c
     var linkMenu by remember { mutableStateOf(false) }
     var pickingLink by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
     val nameFocus = remember { FocusRequester() }
     val linked = item.itemEntryId != null
     val objectEntries = remember(c.entries) {
@@ -323,11 +324,10 @@ private fun InventoryItemRow(
                     }
                 }
             }
-            YIconButton(
-                Icons.Outlined.Close,
-                "Quitar objeto",
-                onClick = { state.update { InventoryOps.removeItem(it, owner.id, item.id, nowMillis()) } },
-            )
+            YIconButton(Icons.Outlined.Close, "Eliminar objeto", onClick = { confirmRemove = true })
+            if (confirmRemove) ConfirmDeleteDialog(state, "Eliminar objeto", "\"${item.name}\"", {
+                state.update { InventoryOps.removeItem(it, owner.id, item.id, nowMillis()) }
+            }, { confirmRemove = false })
         }
         if (pickingLink) {
             Row(

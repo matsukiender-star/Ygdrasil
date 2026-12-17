@@ -195,6 +195,7 @@ private fun EquipmentRow(
     val prof = item.profile(c)
     val linkedId = item.itemEntryId
     var linkMenu by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxWidth().clip(YShape).background(colors.bg)
@@ -271,9 +272,10 @@ private fun EquipmentRow(
                     }
                 }
             }
-            YIconButton(Icons.Outlined.Close, "Quitar objeto", onClick = {
+            YIconButton(Icons.Outlined.Close, "Eliminar objeto", onClick = { confirmRemove = true })
+            if (confirmRemove) ConfirmDeleteDialog(state, "Eliminar objeto", "\"${item.name}\"", {
                 state.update { InventoryOps.removeItem(it, owner.id, item.id, nowMillis()) }
-            })
+            }, { confirmRemove = false })
         }
 
         if (open) {

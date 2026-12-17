@@ -24,7 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Upload
@@ -96,7 +98,12 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
                 YButton("Importar desde .json", onClick = { importNivel20(state, e, save) }, icon = Icons.Outlined.Upload)
                 YButton("Para el jugador", onClick = { exportForPlayer(state, e) }, icon = Icons.Outlined.Download)
                 YButton("Del jugador", onClick = { importFromPlayer(state, e) }, icon = Icons.Outlined.Upload)
-                YIconButton(Icons.Outlined.Delete, "Borrar personaje", onClick = { confirmDelete = true })
+                YIconButton(
+                    if (e.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+                    if (e.archived) "Desarchivar" else "Archivar",
+                    onClick = { toggleArchive(state, e.id); state.notify(if (e.archived) "\"${e.name}\" desarchivado" else "\"${e.name}\" archivado. Sigue en la campaña, solo se oculta.") },
+                )
+                YIconButton(Icons.Outlined.Delete, "Eliminar personaje", onClick = { confirmDelete = true })
             } else {
                 YText("Se guarda solo en tu archivo", style = Yg.type.small, color = colors.muted)
             }
@@ -108,8 +115,8 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                YText("¿Borrar \"${e.name}\" y sus relaciones?", style = Yg.type.small, color = colors.danger, modifier = Modifier.weight(1f))
-                YButton("Sí, borrar", { state.deleteEntry(e.id) }, kind = YButtonKind.DANGER)
+                YText("¿Eliminar \"${e.name}\" y sus relaciones? Se puede deshacer con ${state.undoKey()}.", style = Yg.type.small, color = colors.danger, modifier = Modifier.weight(1f))
+                YButton("Sí, eliminar", { state.deleteEntry(e.id) }, kind = YButtonKind.DANGER)
                 YButton("No", { confirmDelete = false })
             }
         }
