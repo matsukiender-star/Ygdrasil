@@ -111,3 +111,78 @@ ilustraciones, pergamino ni fuentes con serifa; el estilo sigue plano (contorno,
    antes de la ocupación. Sin la etiqueta con la letra en la esquina.
 7. Capturas en normal y Muy grande, negro y blanco. No borres escenas de `Snapshots.kt`; si sale el error de RectList,
    repite.
+
+## Hallazgos de la prueba de Matsuki (17-12)
+- Copo: mover de rama con mantener presionado no funcionaba con mouse (ganaba el arrastre del fondo). Arreglado: arrastrar una ficha la cambia de rama.
+- "Generar al azar" en una ficha de Criatura usa el generador de NPC (nombre de persona y campos de NPC). Debe sacar una criatura del bestiario o un enemigo; va con la tarea "bestiario sin campos de NPC".
+
+---
+
+# Fase 2: veredicto de Matsuki (17-12, noche)
+
+Fuente: nota de la bóveda "Ygdrasil - Mapa de botones (17-12-2026)", secciones "Veredicto de Matsuki" y
+"Respuestas de Matsuki". Mismas reglas de arriba (sin commit, AGENTS.md, capturas, no borrar escenas).
+Orden: D1 → D2 → D3 (Codex, una tras otra, tocan los mismos archivos). D4 y D5 en paralelo en otras ramas.
+
+## Tarea D1 (Codex): barras de arriba y lateral
+1. **Una sola fila arriba**: [≡] título · línea vertical · Campaña ▾ Personas ▾ Mundo ▾ Herramientas ▾ · íconos.
+   Los menús a media altura del título, no en otra fila. Si falta espacio, **el título** pasa a 2 renglones
+   (y luego "…"); los menús nunca bajan de renglón. En Muy grande, si de plano no cabe, los menús se vuelven
+   solo íconos con tooltip.
+2. **Menús nuevos** (cada tipo con lista propia, ver D3):
+   - Campaña: Tablero, Tramas, Misiones.
+   - Personas: Personajes, NPC, Facciones, Familias, Bestiario.
+   - Mundo: Lugares, Tiendas, Objetos, Facciones.
+   - Herramientas: Calendario, Línea de tiempo, Sesiones, Notas, Biblioteca, Generadores, Catálogo (ver todo).
+3. **Barra lateral por sección**: en el Tablero **no sale**. En las demás pantallas muestra "Tablero" arriba y
+   luego solo las entradas del menú de la sección actual (las mismas del punto 2, misma fuente de datos: una sola
+   lista en el código para menús y barra).
+4. Calendario se parte en 3 pestañas propias (`TIME` → Calendario, Línea de tiempo, Sesiones); `TimeScreen`
+   deja sus subpestañas y cada una abre directo.
+
+## Tarea D2 (Codex, después de D1): d20 por sección y botones rápidos
+1. **d20 por sección** (`YFab` + `ui/kit/Fan.kt`): en el Tablero, todos los puntos como hoy. En Personas: PJ, NPC,
+   Facción, Familia, Criatura + "Generar" (generador de la sección). En Mundo: Lugar, Tienda, Objeto, Facción +
+   "Generar". En Herramientas: Sesión, Nota, Tirar dados. En Campaña (Tramas/Misiones): Trama, Misión.
+2. Se quitan de la barra de abajo **Nuevo NPC, Trama, Nota** y los "Nuevo PJ / Nuevo lugar" de las listas.
+3. **Botones rápidos personalizables**: 2 espacios a cada lado del d20 (d20 siempre al centro). De fábrica:
+   Relación (izq.) y Sesión (der.). En Configuración, sección "Botones rápidos", se elige qué va en cada espacio
+   de una lista fija de acciones existentes (Relación, Sesión, Tirar dados, Calendario, Línea de tiempo,
+   Generadores, Buscar, Notas…) o "vacío". Se guarda en `AppSettings` (con valor por defecto si falta).
+4. **Nuevo PJ siempre abre la hoja completa**, venga de donde venga (d20, (+) del Copo, Ctrl+K).
+
+## Tarea D3 (Codex, después de D2): listas propias y Sesión
+1. **Listas propias** con `EntryListScreen` (tarjetas/tabla, filtros, orden): Tramas, Misiones, Facciones,
+   Familias, Tiendas, Objetos, Notas. Catálogo queda como "ver todo junto" con chips y **no** abre en Facciones.
+2. **Rework de Sesión**: el botón Sesión abre una **ventana** para crear/editar (`SessionLog`): número, fecha real,
+   fecha del mundo (ya puesta con la del calendario), resumen, hilos abiertos/resueltos y "Aparecen" (fichas:
+   lugares, PJ, NPC, tramas). Al guardar, la lista de Sesiones la muestra. Una sola función crea sesiones
+   (hoy hay dos que se comportan distinto).
+3. **Sesión en el tablero**: en el filtro del tablero, opción "Sesión N" que resalta solo las fichas que
+   aparecen en esa sesión (lo demás atenuado). Nada de nodos nuevos.
+
+## Tarea D4 (subagente Sonnet, rama `v032-respaldos-sonnet`): lo escondido y las palabras
+1. Sacar a la vista: **Archivar** como botón en el panel de la ficha; pista "Ctrl/Mayús+clic para elegir varias"
+   en las listas; **Centrar** y **Reacomodar** junto a Copo/Cartas/Libre; **engrane de Configuración** en la repisa.
+2. Vocabulario: "Configuración" (nunca "Ajustes"); "Eliminar" siempre con confirmación y deshacer (fuera
+   Borrar/Quitar/Mandar a la papelera en botones de borrar fichas, sesiones, eras y hechos); "Personajes" en
+   títulos, "PJ" solo en botones cortos.
+3. Deshacer apagado en la vista para la mesa.
+4. Limpieza: borrar `YTopBarTab` y `PlayerSection` si ya no se usan; los menús leen el atajo del registro de
+   atajos en vez de "Ctrl+Z" escrito a mano.
+
+## Tarea D5 (Claude, `v032-claude`): Copo, Criatura y motor de reglas
+1. Compilar y probar el arreglo del Copo (arrastrar ficha = cambiar de rama) y hacer commit.
+2. **Criatura**: "Generar al azar" en una Criatura saca un monstruo/enemigo (del bestiario o generador de
+   criaturas), no un NPC; el panel de Criatura sin campos de NPC.
+3. Motor de la plantilla: `Campaign.systemId` + migración 4→5 con prueba, `Entry.sheet` para otros sistemas,
+   vocabulario del sistema en la interfaz.
+
+## Fuera de la 0.3.2 (anotado)
+- Lluvia de ideas: jerarquía de los "puntos" del d20 (qué falta, qué se une), **mazmorras** incluidas.
+- Copo: límites personalizables (separación de las bolitas, tamaño del texto).
+- Versiones con ventanas: Nuevo PJ en ventana aparte con la hoja, y el tablero en otra.
+- Rework de las opciones de cada menú de arriba (Matsuki: "por ahora funciona").
+
+## Al final
+Auditoría de Claude, revisión ciega con ChatGPT, prueba de Matsuki, notas de la versión en español.
