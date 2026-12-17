@@ -92,3 +92,22 @@ Archivo principal: `app/shared/src/commonMain/kotlin/app/odin/ui/EntryListScreen
 4. **Atajos visibles:** un diálogo "Atajos de teclado" que lista lo que ya está en el registro central
    (`Shortcuts.kt`), abierto con F1 y desde el menú ☰. Nada de atajos sueltos.
 5. Revisar capturas: barra de arriba en normal y muy grande, en negro y blanco.
+
+## Tarea C4 (Codex, rama `v032-tarjetas-codex`): acomodo del concepto de Matsuki
+
+Referencia: `~/tmp/claude/menu/concepto-matsuki.png`. **Se copia el acomodo, no la estética**: nada de texturas,
+ilustraciones, pergamino ni fuentes con serifa; el estilo sigue plano (contorno, esquinas 0-6 px, colores del tema).
+1. **Nombre de la campaña siempre visible** en la barra de arriba, en hasta 2 renglones (nunca se esconde, también
+   en Muy grande; si no cabe, se corta con "…").
+2. **Barra lateral izquierda** con todas las secciones (Tablero, Personajes, NPC, Lugares, Bestiario, Catálogo,
+   Generadores, línea, Calendario, Biblioteca), ícono y texto, la activa resaltada. Se pliega a solo íconos con un
+   botón (y queda plegada por defecto si la ventana es angosta). Nuevo archivo `ui/SideNav.kt`.
+3. **Menús de arriba** como la imagen, con lo que existe: Campaña (Tablero, Calendario, Biblioteca), Personas
+   (Personajes, NPC, Facciones, Bestiario), Mundo (Lugares), Herramientas (Catálogo, Generadores). Nada de opciones
+   de cosas que no existen (Regiones, Mapas, Gestor de notas).
+4. **Engrane de Configuración** a la derecha junto al ojo, dados y búsqueda (abre `state.settingsOpen`).
+5. **Tabla / Tarjetas** como dos botones pegados (segmentado), el activo relleno.
+6. **Tarjeta de NPC**: retrato más grande (alto de la tarjeta), ícono de lugar antes de "Facción · Lugar" e ícono
+   antes de la ocupación. Sin la etiqueta con la letra en la esquina.
+7. Capturas en normal y Muy grande, negro y blanco. No borres escenas de `Snapshots.kt`; si sale el error de RectList,
+   repite.
