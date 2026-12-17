@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,20 +87,23 @@ fun YTopBarIconButton(icon: ImageVector, description: String, modifier: Modifier
 
 /** Botón de contorno blanco para acciones sobre [YTopBar] (por ejemplo "Importar"). */
 @Composable
-fun YTopBarButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun YTopBarButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, selected: Boolean = false) {
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
-    Row(
-        modifier.heightIn(min = 34.dp).clip(YShape)
-            .background(if (hovered) YOnBar.copy(alpha = 0.18f) else Color.Transparent)
-            .border(1.dp, YOnBar.copy(alpha = 0.6f), YShape)
+    Column(
+        // IntrinsicSize.Max: el botón mide lo que su texto; sin esto la rayita (fillMaxWidth) lo estira a todo el ancho.
+        modifier.width(IntrinsicSize.Max).heightIn(min = 34.dp).clip(YShape)
+            .background(if (selected) YOnBar.copy(alpha = 0.12f) else if (hovered) YOnBar.copy(alpha = 0.18f) else Color.Transparent)
+            .border(1.dp, YOnBar.copy(alpha = if (selected) 1f else 0.6f), YShape)
             .hoverable(src)
             .clickable(src, null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (icon != null) YIcon(icon, null, tint = YOnBar, size = 18.dp)
-        YText(text, style = Yg.type.label, color = YOnBar, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (icon != null) YIcon(icon, null, tint = YOnBar, size = 18.dp)
+            YText(text, style = Yg.type.label, color = YOnBar, maxLines = 1)
+        }
+        Box(Modifier.padding(top = 3.dp).height(2.dp).fillMaxWidth().background(if (selected) YOnBar else Color.Transparent))
     }
 }

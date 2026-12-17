@@ -44,7 +44,7 @@ enum class Tab(val label: String) {
     NPCS("NPC"),
     PLACES("Lugares"),
     BESTIARY("Bestiario"),
-    ENTRIES("Fichas"),
+    ENTRIES("Catálogo"),
     GENERATORS("Generadores"),
     TIME("Calendario"),
     LIBRARY("Biblioteca"),
@@ -355,6 +355,7 @@ class AppState(
     var tableView by mutableStateOf(false)
 
     var settingsOpen by mutableStateOf(false)
+    var shortcutsOpen by mutableStateOf(false)
 
     fun changeAppSettings(s: AppSettings) = changeSettings(s)
 
@@ -396,6 +397,7 @@ class AppState(
         ShortcutAction.SAVE -> true.also { notify(if (flush()) "Guardado" else lastError ?: "No se pudo guardar") }
         ShortcutAction.ROLL -> (campaign != null).also { if (it) diceRollerOpen = true }
         ShortcutAction.TABLE -> (campaign != null).also { if (it) toggleTableView() }
+        ShortcutAction.HELP -> (campaign != null).also { if (it) shortcutsOpen = true }
         null -> false
     }
 
