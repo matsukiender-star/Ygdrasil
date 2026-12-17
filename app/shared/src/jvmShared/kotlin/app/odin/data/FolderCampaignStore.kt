@@ -1,6 +1,9 @@
 package app.odin.data
 
+import app.odin.core.BackupInfo
 import app.odin.core.BoardNode
+import app.odin.core.effectiveBackupFolder
+import app.odin.core.sortBackups
 import app.odin.core.Campaign
 import app.odin.core.CampaignRepository
 import app.odin.core.Entry
@@ -205,8 +208,20 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
             )
 
     /** La carpeta de la campaña en un zip. Solo entran los archivos de la campaña (los mismos que acepta [importYgd]). */
-    override val backupFolder: String get() = File(root.parentFile, "respaldos").path
+    private var customBackupFolder: String? = null
+    override val backupFolder: String get() = effectiveBackupFolder(customBackupFolder, File(root.parentFile, "respaldos").path)
+    override fun setBackupFolder(path: String?) { customBackupFolder = path }
+
+    override fun listBackups(id: String): List<BackupInfo> = sortBackups(
+        File(backupFolder, id).listFiles { f -> f.isFile && f.name.endsWith(".ygd") }.orEmpty().map { BackupInfo(it.path, it.name, stampMillis(it)) },
+    )
     override val dataFolder: String get() = root.path
+
+    /** La fecha va en el nombre del respaldo; la de modificación cambia si la carpeta se sincroniza (Drive). */
+    private fun stampMillis(f: File): Long = runCatching {
+        java.time.LocalDateTime.parse(f.name.removeSuffix(".ygd"), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }.getOrElse { f.lastModified() }
 
     override fun backup(id: String): String {
         val dir = File(backupFolder, id).apply { mkdirs() }

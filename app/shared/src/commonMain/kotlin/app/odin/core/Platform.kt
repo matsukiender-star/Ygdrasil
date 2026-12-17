@@ -15,6 +15,8 @@ interface Platform {
      */
     fun pickOpenFile(title: String, extensions: List<String>, onPicked: (String?) -> Unit)
     fun pickSaveFile(title: String, defaultName: String, onPicked: (String?) -> Unit)
+    /** Pide una carpeta y llama a [onPicked] con su ruta, o con null si se canceló. Solo en escritorio; en Android no hay. */
+    fun pickFolder(title: String, onPicked: (String?) -> Unit) = onPicked(null)
     /** Nombre del archivo para mostrarlo (en Android la ruta es un content:// sin nombre). */
     fun displayName(path: String): String = path.substringAfterLast('\\').substringAfterLast('/')
     fun readText(path: String): String
@@ -59,5 +61,9 @@ interface CampaignRepository {
     fun backup(id: String): String? = null
     /** Carpeta de los respaldos y de los datos, para abrirlas desde Configuración. */
     val backupFolder: String? get() = null
+    /** Usa [path] como carpeta de respaldos; null vuelve a la de fábrica. */
+    fun setBackupFolder(path: String?) {}
+    /** Los respaldos de la campaña, del más nuevo al más viejo. */
+    fun listBackups(id: String): List<BackupInfo> = emptyList()
     val dataFolder: String? get() = null
 }

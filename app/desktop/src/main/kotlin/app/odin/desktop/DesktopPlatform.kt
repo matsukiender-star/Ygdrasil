@@ -20,6 +20,14 @@ class DesktopPlatform : Platform {
 
     override fun pickSaveFile(title: String, defaultName: String, onPicked: (String?) -> Unit) = onPicked(pickSave(title, defaultName))
 
+    override fun pickFolder(title: String, onPicked: (String?) -> Unit) {
+        val chooser = javax.swing.JFileChooser().apply {
+            dialogTitle = title
+            fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+        }
+        onPicked(if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile.absolutePath else null)
+    }
+
     private fun pickOpen(title: String, extensions: List<String>): String? {
         val dialog = FileDialog(null as Frame?, title, FileDialog.LOAD)
         if (extensions.isNotEmpty()) {

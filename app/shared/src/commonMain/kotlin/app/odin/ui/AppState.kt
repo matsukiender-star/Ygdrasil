@@ -7,6 +7,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import app.odin.core.AppSettings
+import app.odin.core.BackupInfo
+import app.odin.core.STALE_BACKUP_DAYS
+import app.odin.core.backupLabel
+import app.odin.core.isBackupStale
 import app.odin.core.UiScale
 import app.odin.ui.kit.BaseTheme
 import app.odin.ui.kit.EscapeStack
@@ -61,6 +65,14 @@ class AppState(
     /** Negro o blanco y tamaño de la interfaz. Se guardan al momento. */
     var settings by mutableStateOf(initialSettings)
         private set
+
+    init { repo.setBackupFolder(initialSettings.backupFolder) }
+
+    /** Elige la carpeta de los respaldos (null = la de fábrica). */
+    fun setBackupFolder(path: String?) {
+        repo.setBackupFolder(path)
+        changeSettings(settings.copy(backupFolder = path))
+    }
 
     fun setBase(b: BaseTheme) = changeSettings(settings.copy(base = b))
 
@@ -141,7 +153,12 @@ class AppState(
         campaign = c
         campaignInfoOpen = false
         // Un respaldo al abrir: si algo sale mal en la sesión, está la campaña como estaba (se guardan los 10 más nuevos).
-        if (playerFilePath == null) runCatching { repo.backup(c.id) }.onFailure { notify("No se pudo hacer el respaldo: ${it.message}") }
+        if (playerFilePath == null) {
+            val failed = runCatching { repo.backup(c.id) }.onFailure { notify("No se pudo hacer el respaldo: ${it.message}") }.isFailure
+            // Si no se pudo (carpeta elegida que ya no está, disco lleno), el aviso de que el último respaldo es viejo.
+            if (!failed && repo.backupFolder != null && isBackupStale(repo.listBackups(c.id).firstOrNull()?.millis, nowMillis()))
+                notify("Esta campaña no tiene un respaldo de los últimos $STALE_BACKUP_DAYS días. En Configuración, \"Respaldar ahora\".")
+        }
         tableView = false
         tab = Tab.BOARD
         openEntryId = null
@@ -559,6 +576,22 @@ class AppState(
             runCatching { platform.writeBytes(path, repo.exportYgd(c.id)) }
                 .onSuccess { notify("Campaña exportada") }
                 .onFailure { notify("No se pudo exportar: ${it.message}") }
+        }
+    }
+
+    /**
+     * Restaura un respaldo. Como el [CampaignRepository.importYgd] no pisa una campaña con el mismo id, queda una copia
+     * llamada "<campaña> (restaurada <fecha>)"; la campaña actual no se toca.
+     */
+    fun restoreBackup(b: BackupInfo) {
+        val current = campaign ?: return
+        try {
+            val restored = repo.importYgd(platform.readBytes(b.path))
+            repo.save(restored.copy(name = "${current.name} (restaurada ${backupLabel(b.name)})", updatedAt = nowMillis()))
+            refresh()
+            notify("Copia restaurada en la repisa; la campaña actual sigue igual")
+        } catch (e: Exception) {
+            notify(e.message ?: "No se pudo restaurar")
         }
     }
 

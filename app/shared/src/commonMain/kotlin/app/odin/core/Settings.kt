@@ -26,6 +26,8 @@ data class AppSettings(
     val categoryColors: Map<Category, Long> = emptyMap(),
     /** Atajos cambiados por el DM, por nombre de acción; los demás usan los de fábrica. */
     val shortcuts: Map<String, StoredKey> = emptyMap(),
+    /** Carpeta elegida para los respaldos (por ejemplo, una de Google Drive); null = la de fábrica. */
+    val backupFolder: String? = null,
 )
 
 /** Una tecla guardada: el código de la tecla y si va con Ctrl o Mayús. */
