@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.runtime.Composable
@@ -202,6 +204,14 @@ internal fun BoardLegend(
                     }
                 }
             }
+            if (skin == Skin.CORK) YIconButton(
+                Icons.Outlined.AutoFixHigh, "Reacomodar", onClick = onRelayout,
+                modifier = Modifier.background(colors.surface, YShape),
+            )
+            YIconButton(
+                Icons.Outlined.CenterFocusStrong, "Centrar", onClick = onCenter,
+                modifier = Modifier.background(colors.surface, YShape),
+            )
             YIconButton(
                 Icons.Outlined.FilterAlt,
                 if (filtersOpen) "Ocultar filtros y leyenda" else "Filtros y leyenda",
@@ -269,7 +279,7 @@ internal fun BoardLegend(
                             }
                         }
                     } else {
-                        YText("Usa el color configurado para cada categoría en Ajustes.", style = Yg.type.small, color = colors.muted)
+                        YText("Usa el color configurado para cada categoría en Configuración.", style = Yg.type.small, color = colors.muted)
                     }
                 }
                 YDivider()
@@ -277,10 +287,6 @@ internal fun BoardLegend(
                 if (secDisplay) {
                     if (skin == Skin.SNOW) YCheckbox(showAllSnowRelations, onShowAllSnowRelations, "Ver todas las relaciones")
                     if (skin == Skin.CORK) YCheckbox(filter.showMembership, { onFilter(filter.copy(showMembership = it)) }, "Hilos de pertenencia")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (skin == Skin.CORK) YButton("Reacomodar", onRelayout, Modifier.weight(1f))
-                        YButton("Centrar", onCenter, Modifier.weight(1f))
-                    }
                 }
             }
         }

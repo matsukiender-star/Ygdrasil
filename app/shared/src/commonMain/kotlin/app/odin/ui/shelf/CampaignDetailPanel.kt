@@ -95,12 +95,12 @@ internal fun CampaignDetailPanel(
 
     if (confirmingTrash) {
         YDialog(
-            title = "Mandar a la papelera",
+            title = "Eliminar campaña",
             onDismiss = { confirmingTrash = false },
             actions = {
                 YButton("Cancelar", onClick = { confirmingTrash = false })
                 YButton(
-                    "Mandar a la papelera",
+                    "Eliminar",
                     onClick = {
                         confirmingTrash = false
                         onTrash()
@@ -110,7 +110,7 @@ internal fun CampaignDetailPanel(
             },
         ) {
             YText(
-                "¿Mandar «${campaign.name}» a la papelera? Se borra para siempre en $TRASH_DAYS días. Puedes restaurarla antes.",
+                "¿Eliminar «${campaign.name}»? Va a la papelera y se elimina para siempre en $TRASH_DAYS días. Puedes restaurarla antes.",
             )
         }
     }

@@ -87,7 +87,7 @@ fun TrashDialog(state: AppState, onDismiss: () -> Unit) {
                             icon = Icons.Outlined.Restore,
                         )
                         YButton(
-                            "Borrar ya",
+                            "Eliminar ya",
                             onClick = { confirmingDelete = item },
                             kind = YButtonKind.DANGER,
                             icon = Icons.Outlined.DeleteForever,
@@ -100,12 +100,12 @@ fun TrashDialog(state: AppState, onDismiss: () -> Unit) {
 
     confirmingDelete?.let { item ->
         YDialog(
-            title = "Borrar para siempre",
+            title = "Eliminar para siempre",
             onDismiss = { confirmingDelete = null },
             actions = {
                 YButton("Cancelar", onClick = { confirmingDelete = null })
                 YButton(
-                    "Borrar ya",
+                    "Eliminar ya",
                     onClick = {
                         confirmingDelete = null
                         state.deleteCampaignForever(item.trashId)
@@ -114,7 +114,7 @@ fun TrashDialog(state: AppState, onDismiss: () -> Unit) {
                 )
             },
         ) {
-            YText("¿Borrar «${item.name}» para siempre? No se puede deshacer.")
+            YText("¿Eliminar «${item.name}» para siempre? No se puede deshacer.")
         }
     }
 }
