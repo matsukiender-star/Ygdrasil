@@ -568,51 +568,7 @@ fun BoardScreen(state: AppState, c: Campaign) {
                 modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
             )
         }
-        val hoveredEntry = hovered?.let { entries[it] }
-        if (linkMode) {
-            val fromName = linkFrom?.let { entries[it]?.name }
-            YText(
-                if (fromName == null) "Editar relaciones: haz clic en la primera ficha"
-                else "Ahora haz clic en la ficha con la que se relaciona $fromName · Esc: elegir otra",
-                maxLines = 2,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(YShape).background(colors.surface)
-                    .border(1.dp, colors.accent, YShape).padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        } else if (hoverCenter && skin == Skin.SNOW) {
-            // El núcleo del Copo es la campaña: al pasar el mouse se lee su descripción.
-            YText(
-                "${c.name} · ${c.summary.ifBlank { "Escribe la descripción de la campaña en la repisa" }}",
-                maxLines = 3,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(YShape).background(colors.surface)
-                    .border(1.dp, colors.line, YShape).padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        } else if (hoveredEntry != null) {
-            // Descripción al pasar el mouse, como en el boceto aprobado.
-            val desc = hoveredEntry.summary.ifBlank { hoveredEntry.npc?.role?.takeIf { it.name != "NONE" }?.label ?: hoveredEntry.category.singular }
-            val flags = buildList {
-                if (hoveredEntry.npc?.life == LifeState.DEAD) add("Muerto")
-                if (hoveredEntry.isPrivate) add("Secreto")
-            }.joinToString(" · ")
-            val line = if (flags.isBlank()) "${hoveredEntry.name} · $desc" else "${hoveredEntry.name} · $desc · $flags"
-            YText(
-                line,
-                maxLines = 2,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(YShape).background(colors.surface)
-                    .border(1.dp, colors.line, YShape).padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        } else {
-            val hint = when (skin) {
-                Skin.SNOW -> "Rueda: zoom · Arrastrar: mover · Clic: abrir la ficha · (+): agregar · Clic en una línea: editarla"
-                Skin.MANUAL -> "Rueda: zoom · Arrastrar ficha: acomodar · Doble clic: quitar del mapa · Clic en una línea: editarla"
-                else -> "Rueda: zoom · Arrastrar fondo: mover · Arrastrar ficha: clavarla · Doble clic: soltar · Clic en una línea: editarla"
-            }
-            YText(
-                hint,
-                style = Yg.type.small,
-                color = colors.muted,
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-            )
-        }
+        BoardStatusLine(c, skin, linkMode, linkFrom?.let { entries[it]?.name }, hoverCenter, hovered?.let { entries[it] })
     }
     LaunchedEffect(c.entries) {
         c.entries.filter { it.portraitPath != null && it.id !in images }.forEach { e ->
@@ -621,63 +577,3 @@ fun BoardScreen(state: AppState, c: Campaign) {
         }
     }
 }
-
-private fun buildDrawNodes(
-    c: Campaign,
-    layout: ForceLayout,
-    entries: Map<String, app.odin.core.Entry>,
-    degrees: Map<String, Int>,
-    mode: ColorMode,
-    images: Map<String, ImageBitmap?>,
-): List<DrawNode> = layout.nodes.values.mapNotNull { n ->
-    val e = entries[n.id] ?: return@mapNotNull null
-    DrawNode(e, Offset(n.x, n.y), BoardGraph.radius(e, degrees[n.id] ?: 0), Color(BoardGraph.color(c, e, mode)), n.fixed, images[n.id])
-}
-
-/** Fichas del Copo, directo de su acomodo: una sola fuente para fichas y ramas. */
-private fun snowDrawNodes(
-    c: Campaign,
-    snow: List<SnowNode>,
-    entries: Map<String, app.odin.core.Entry>,
-    mode: ColorMode,
-    images: Map<String, ImageBitmap?>,
-    ui: Float,
-): List<DrawNode> = snow.mapNotNull { n ->
-    val e = entries[n.entryId ?: return@mapNotNull null] ?: return@mapNotNull null
-    DrawNode(e, Offset(n.x, n.y), snowRadius(e, ui), Color(BoardGraph.color(c, e, mode)), false, images[e.id])
-}
-
-private fun unpin(state: AppState, layout: ForceLayout, id: String) {
-    layout.nodes[id]?.fixed = false
-    state.updateQuiet { c -> c.copy(board = c.board.filter { it.entryId != id }) }
-    layout.reheat(0.5f)
-}
-
-/** Guarda las posiciones al terminar de acomodarse, para que el tablero abra igual la próxima vez. */
-private fun saveUnpinnedPositions(state: AppState, layout: ForceLayout) {
-    state.updateQuiet { c ->
-        val pinned = c.board.filter { it.pinned }.associateBy { it.entryId }
-        val nodes = layout.nodes.values.map { n -> pinned[n.id] ?: BoardNode(n.id, n.x, n.y, pinned = false) }
-        val others = c.board.filter { b -> b.entryId !in layout.nodes }
-        c.copy(board = nodes + others)
-    }
-}
-
-/** Zoom y desplazamiento para que todo el tablero quepa en el lienzo, con margen. */
-private fun fitView(nodes: List<Offset>, size: IntSize, skin: Skin): Pair<Float, Offset>? {
-    if (nodes.isEmpty() || size.width == 0 || size.height == 0) return null
-    val margin = 120f
-    val minX = nodes.minOf { it.x } - margin
-    val maxX = nodes.maxOf { it.x } + margin
-    val minY = nodes.minOf { it.y } - margin
-    val maxY = nodes.maxOf { it.y } + margin
-    // En el Copo y Manual no se aleja tanto que la letra deje de leerse: mejor desplazarse.
-    val minZoom = when (skin) { Skin.CORK -> 0.35f; Skin.SNOW, Skin.MANUAL -> 0.6f }
-    val maxZoom = if (skin == Skin.MANUAL) 1.05f else 1.6f
-    val s = minOf(size.width / (maxX - minX), size.height / (maxY - minY)).coerceIn(minZoom, maxZoom)
-    val cx = (minX + maxX) / 2f
-    val cy = (minY + maxY) / 2f
-    return s to Offset(-cx * s, -cy * s)
-}
-
-/** Crea una ficha nueva colgada de [parent] al pulsar (+) en el Copo (o un Lugar si es el (+) del centro). */
