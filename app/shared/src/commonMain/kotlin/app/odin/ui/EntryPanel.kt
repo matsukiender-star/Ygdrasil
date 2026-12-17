@@ -50,6 +50,7 @@ import app.odin.core.Hierarchy
 import app.odin.core.LifeState
 import app.odin.core.Mentions
 import app.odin.core.RelationOps
+import app.odin.core.SrdCreatures
 import app.odin.core.text
 import app.odin.core.NpcField
 import app.odin.core.NpcGenerator
@@ -97,9 +98,15 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
                 YButton(
                     "Generar al azar",
                     onClick = {
-                        val r = NpcGenerator.fill(if (e.name.endsWith(" sin nombre")) "" else e.name, e.npc)
-                        save(e.copy(name = r.name.ifBlank { e.name }, npc = r.profile))
-                        state.notify("Se llenaron los campos vacíos sin chincheta")
+                        if (e.category == Category.CREATURE) {
+                            val r = SrdCreatures.reroll(e)
+                            if (r == null) state.notify("Esta criatura ya tiene hoja propia; para otra, búscala en el Bestiario")
+                            else save(r)
+                        } else {
+                            val r = NpcGenerator.fill(if (e.name.endsWith(" sin nombre")) "" else e.name, e.npc)
+                            save(e.copy(name = r.name.ifBlank { e.name }, npc = r.profile))
+                            state.notify("Se llenaron los campos vacíos sin chincheta")
+                        }
                     },
                     icon = Icons.Outlined.Casino,
                 )
@@ -130,7 +137,9 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
         }
         // En una criatura la hoja va primero; en un NPC, primero quién es.
         if (e.category == Category.CREATURE) StatBlockSection(state, e, save)
-        if (e.category != Category.PLAYER && e.npc != null) NpcSection(e, e.npc, save)
+        // Una criatura no es una persona: sin "Quién es", salvo que ya tenga algo escrito ahí.
+        val creatureWithoutNpc = e.category == Category.CREATURE && e.npc?.fields.orEmpty().values.all { it.isBlank() }
+        if (e.category != Category.PLAYER && e.npc != null && !creatureWithoutNpc) NpcSection(e, e.npc, save)
         if (e.category != Category.PLAYER && e.category.hasInventory) {
             if (e.category != Category.CREATURE && e.category != Category.SHOP) StatBlockSection(state, e, save)
             InventorySection(state, c, e)

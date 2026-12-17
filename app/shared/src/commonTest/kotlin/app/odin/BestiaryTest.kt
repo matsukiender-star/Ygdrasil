@@ -76,4 +76,21 @@ class BestiaryTest {
         assertEquals(Category.CREATURE, e.category)
         assertEquals("VD 1/4 (50 PX)", e.stats!!.level)
     }
+
+    /** "Generar al azar" en una Criatura saca un monstruo del bestiario, no un NPC, y respeta lo que el DM editó. */
+    @Test
+    fun rerollGivesACreatureAndRespectsEdits() {
+        val blank = app.odin.core.Entry("c", app.odin.core.Category.CREATURE, "Criatura sin nombre", npc = app.odin.core.NpcProfile())
+        val r = app.odin.core.SrdCreatures.reroll(blank, kotlin.random.Random(1))!!
+        val cr = app.odin.core.SrdCreatures.all.first { it.name == r.name }
+        kotlin.test.assertEquals(cr.stats, r.stats)
+        kotlin.test.assertEquals(cr.type, r.summary)
+        kotlin.test.assertTrue(r.npc!!.fields.isEmpty())
+        val again = app.odin.core.SrdCreatures.reroll(r, kotlin.random.Random(2))!!
+        kotlin.test.assertNotEquals(r.stats, again.stats)
+        val named = app.odin.core.SrdCreatures.reroll(blank.copy(name = "Bestia del pantano"))!!
+        kotlin.test.assertEquals("Bestia del pantano", named.name)
+        val edited = r.copy(stats = r.stats!!.copy(armorClass = r.stats!!.armorClass + 5))
+        kotlin.test.assertNull(app.odin.core.SrdCreatures.reroll(edited))
+    }
 }

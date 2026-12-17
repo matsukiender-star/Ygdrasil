@@ -149,6 +149,22 @@ object SrdCreatures {
             attacks = arrayOf("Golpe|+3|1d6+1")),
     )
 
+    /**
+     * "Generar al azar" en una ficha de Criatura: pone otra criatura del bestiario (hoja, tipo y, si no tiene nombre
+     * propio, su nombre). Solo si la hoja está vacía o sigue tal cual salió de aquí; si el DM ya la editó, null.
+     */
+    fun reroll(e: Entry, random: kotlin.random.Random = kotlin.random.Random): Entry? {
+        if (e.stats != null && e.stats != StatBlock() && all.none { it.stats == e.stats }) return null
+        val cr = all.filter { it.stats != e.stats }.random(random)
+        val generic = e.name.isBlank() || e.name.endsWith(" sin nombre") || all.any { it.name == e.name }
+        val genericSummary = e.summary.isBlank() || all.any { it.type == e.summary }
+        return e.copy(
+            name = if (generic) cr.name else e.name,
+            summary = if (genericSummary) cr.type else e.summary,
+            stats = cr.stats,
+        )
+    }
+
     fun search(query: String): List<Creature> {
         val q = query.trim().lowercase()
         return if (q.isEmpty()) all else all.filter { q in it.name.lowercase() || q in it.type.lowercase() }
