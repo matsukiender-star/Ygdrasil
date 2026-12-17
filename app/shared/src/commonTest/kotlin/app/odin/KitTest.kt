@@ -1,8 +1,12 @@
 package app.odin
 
 import app.odin.core.contrastRatio
+import app.odin.ui.kit.Accent
+import app.odin.ui.kit.Backdrop
 import app.odin.ui.kit.BaseTheme
+import app.odin.ui.kit.CampaignTheme
 import app.odin.ui.kit.EscapeStack
+import app.odin.ui.kit.YgPalette
 import app.odin.ui.kit.fanOffsets
 import app.odin.ui.kit.horizontalFanOffsets
 import app.odin.ui.kit.matchesQuery
@@ -38,6 +42,32 @@ class KitTest {
                 p.accent to p.bg, p.accent to p.surface, p.onAccent to p.accent, p.danger to p.surface,
                 0xFFFFFFFF to p.barStart, 0xFFFFFFFF to p.barEnd, p.ok to p.bg, p.ok to p.surface)
             for ((fg, bg) in pairs) assertTrue(contrastRatio(fg, bg) >= 4.5, "$base $accent $bd: ${fg.toString(16)} sobre ${bg.toString(16)} = ${contrastRatio(fg, bg)}")
+        }
+    }
+
+    @Test
+    fun allPalettesTextAndMutedContrast() {
+        val palettes = buildList<Pair<String, YgPalette>> {
+            for (base in BaseTheme.entries) {
+                add("base:$base" to paletteOf(base))
+                for (accent in Accent.entries) for (bd in Backdrop.entries) {
+                    add("$base/$accent/$bd" to paletteOf(base, accent, bd))
+                }
+                for (theme in CampaignTheme.entries) {
+                    add("campaign:$base/$theme" to paletteOf(base, theme.accent, theme.backdrop))
+                }
+            }
+        }
+        for ((name, p) in palettes) {
+            for ((fgName, fg) in listOf("text" to p.text, "muted" to p.muted)) {
+                for ((bgName, bg) in listOf("bg" to p.bg, "surface" to p.surface)) {
+                    val ratio = contrastRatio(fg, bg)
+                    assertTrue(
+                        ratio >= 4.5,
+                        "$name: $fgName (${fg.toString(16)}) sobre $bgName (${bg.toString(16)}) = $ratio (< 4.5)",
+                    )
+                }
+            }
         }
     }
 

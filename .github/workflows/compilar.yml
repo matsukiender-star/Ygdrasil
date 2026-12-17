@@ -15,6 +15,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Revisar reglas del repo
+        shell: bash
+        run: bash scripts/check-repo.sh
       - uses: actions/setup-java@v5
         with:
           distribution: corretto
@@ -38,6 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Revisar reglas del repo
+        shell: bash
+        run: bash scripts/check-repo.sh
       - uses: actions/setup-java@v5
         with:
           distribution: corretto
@@ -72,6 +78,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Revisar reglas del repo
+        shell: bash
+        run: bash scripts/check-repo.sh
       - uses: actions/setup-java@v5
         with:
           distribution: corretto
