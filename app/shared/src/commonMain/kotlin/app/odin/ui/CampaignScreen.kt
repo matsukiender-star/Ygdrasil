@@ -19,12 +19,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +52,7 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Menu
@@ -88,7 +91,7 @@ import app.odin.ui.kit.YText
 import app.odin.ui.kit.YToast
 import app.odin.ui.kit.YTopBar
 import app.odin.ui.kit.YTopBarIconButton
-import app.odin.ui.kit.YTopBarTab
+import app.odin.ui.kit.YTopBarButton
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.cat
 
@@ -117,6 +120,29 @@ private val tabIcons = mapOf(
     Tab.GENERATORS to Icons.Outlined.AutoAwesome,
     Tab.TIME to Icons.Outlined.CalendarMonth,
     Tab.LIBRARY to Icons.AutoMirrored.Outlined.MenuBook,
+)
+
+private enum class QuickAction { NPC, RANDOM_NPC, STORY, RELATION, SESSION, NOTE, PLAYER, PLACE, CREATURE, CATALOG_ENTRY }
+private data class QuickActionSpec(val label: String, val icon: ImageVector, val action: QuickAction)
+private val actionsByTab = mapOf(
+    Tab.BOARD to listOf(
+        QuickActionSpec("Nuevo NPC", Icons.Outlined.PersonAdd, QuickAction.NPC),
+        QuickActionSpec("Trama", Icons.Outlined.Layers, QuickAction.STORY),
+        QuickActionSpec("Relación", Icons.Outlined.Link, QuickAction.RELATION),
+        QuickActionSpec("Sesión", Icons.Outlined.Event, QuickAction.SESSION),
+        QuickActionSpec("Nota", Icons.Outlined.Description, QuickAction.NOTE),
+    ),
+    Tab.NPCS to listOf(
+        QuickActionSpec("Nuevo NPC", Icons.Outlined.PersonAdd, QuickAction.NPC),
+        QuickActionSpec("NPC al azar", Icons.Outlined.Casino, QuickAction.RANDOM_NPC),
+    ),
+    Tab.PLAYERS to listOf(QuickActionSpec("Nuevo PJ", Icons.Outlined.Face, QuickAction.PLAYER)),
+    Tab.PLACES to listOf(QuickActionSpec("Nuevo lugar", Icons.Outlined.Place, QuickAction.PLACE)),
+    Tab.BESTIARY to listOf(QuickActionSpec("Nueva criatura", Icons.Outlined.Pets, QuickAction.CREATURE)),
+    Tab.TIME to listOf(QuickActionSpec("Sesión", Icons.Outlined.Event, QuickAction.SESSION)),
+    Tab.ENTRIES to listOf(QuickActionSpec("Nueva ficha", Icons.Outlined.Add, QuickAction.CATALOG_ENTRY)),
+    Tab.GENERATORS to emptyList(),
+    Tab.LIBRARY to emptyList(),
 )
 
 @Composable
@@ -175,6 +201,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
         }
     }
     if (state.searchOpen) SearchDialog(state, c)
+    if (state.shortcutsOpen) ShortcutsDialog(state)
     state.relationDraft?.let { RelationDialog(state, c, it) }
     state.giveDraft?.let { GiveDialog(state, c, it) }
     state.portraitCropDraft?.let { PortraitCropDialog(state, it) }
@@ -186,10 +213,12 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     YToast(state.toast)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TopBar(state: AppState, c: Campaign) {
     var menu by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val screenWidth = maxWidth
+    val compact = screenWidth < 1350.dp
     YTopBar {
         Box {
             YTopBarIconButton(Icons.Outlined.Menu, "Menú") { menu = true }
@@ -197,6 +226,12 @@ private fun TopBar(state: AppState, c: Campaign) {
                 YMenuItem("Volver a la repisa", { menu = false; state.closeCampaign() }, Icons.Outlined.Home)
                 YMenuItem("Exportar campaña (.ygd)", { menu = false; state.exportCampaign() }, Icons.Outlined.Download)
                 YMenuItem("Configuración", { menu = false; state.settingsOpen = true }, Icons.Outlined.Settings)
+                YMenuItem("Atajos de teclado (F1)", { menu = false; state.shortcutsOpen = true }, Icons.Outlined.Keyboard)
+                if (compact) {
+                    YMenuItem(if (state.tableView) "Salir de vista para la mesa" else "Vista para la mesa", { menu = false; state.toggleTableView() }, Icons.Outlined.Visibility)
+                    YMenuItem("Tirar dados", { menu = false; state.diceRollerOpen = true }, Icons.Outlined.Casino)
+                    YMenuItem("Buscar", { menu = false; state.searchOpen = true }, Icons.Outlined.Search)
+                }
                 YMenuDivider()
                 YMenuItem("Deshacer (Ctrl+Z)", { menu = false; state.undoLast() }, Icons.AutoMirrored.Outlined.Undo)
                 YMenuItem("Rehacer (Ctrl+Shift+Z)", { menu = false; state.redoLast() }, Icons.AutoMirrored.Outlined.Redo)
@@ -224,28 +259,109 @@ private fun TopBar(state: AppState, c: Campaign) {
                 }
             }
         }
-        YText(
-            c.name.uppercase(),
-            style = Yg.type.title,
-            color = YOnBar,
-            maxLines = 1,
+        if (!compact) YText(
+            c.name.uppercase(), style = Yg.type.title, color = YOnBar, maxLines = 1,
             modifier = Modifier.padding(horizontal = 6.dp),
         )
-        // Si no caben (por ejemplo en Muy grande), las pestañas bajan a otra línea en vez de esconderse.
-        FlowRow(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            if (state.playerFilePath == null) Tab.entries.forEach { t ->
-                YTopBarTab(t.label, tabIcons.getValue(t), state.tab == t) { state.tab = t }
+        if (state.playerFilePath == null) NavigationTabs(state, Modifier.weight(1f))
+        if (!compact) {
+            YTopBarIconButton(if (state.tableView) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (state.tableView) "Salir de la vista para la mesa" else "Vista para la mesa (esconde lo secreto)") { state.toggleTableView() }
+            YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
+        }
+        if (state.saving && !compact) YText("Guardando…", style = Yg.type.small, color = YOnBar.copy(alpha = 0.85f), maxLines = 1)
+        state.lastError?.let { if (!compact) YText(it, style = Yg.type.small, color = YOnBar, maxLines = 1) }
+        if (!compact) YTopBarIconButton(Icons.Outlined.Search, "Buscar (Ctrl+K)") { state.searchOpen = true }
+    }
+    }
+}
+
+@Composable
+private fun NavigationTabs(state: AppState, modifier: Modifier = Modifier) {
+    val groups = listOf(
+        NavigationGroup(
+            "Campaña", Icons.Outlined.AccountTree,
+            listOf(
+                NavigationOption("Tablero", tabIcons.getValue(Tab.BOARD), tab = Tab.BOARD),
+                NavigationOption("Calendario", tabIcons.getValue(Tab.TIME), tab = Tab.TIME),
+                NavigationOption("Biblioteca", tabIcons.getValue(Tab.LIBRARY), tab = Tab.LIBRARY),
+            ),
+        ),
+        NavigationGroup(
+            "Personas", Icons.Outlined.Groups,
+            listOf(
+                NavigationOption("Personajes", tabIcons.getValue(Tab.PLAYERS), tab = Tab.PLAYERS),
+                NavigationOption("NPC", tabIcons.getValue(Tab.NPCS), tab = Tab.NPCS),
+                NavigationOption("Facciones", categoryIcons.getValue(Category.FACTION), category = Category.FACTION),
+            ),
+        ),
+        NavigationGroup(
+            "Mundo", Icons.Outlined.Place,
+            listOf(
+                NavigationOption("Lugares", tabIcons.getValue(Tab.PLACES), tab = Tab.PLACES),
+                NavigationOption("Bestiario", tabIcons.getValue(Tab.BESTIARY), tab = Tab.BESTIARY),
+            ),
+        ),
+        NavigationGroup(
+            "Herramientas", Icons.Outlined.AutoAwesome,
+            listOf(
+                NavigationOption("Catálogo", tabIcons.getValue(Tab.ENTRIES), tab = Tab.ENTRIES),
+                NavigationOption("Generadores", tabIcons.getValue(Tab.GENERATORS), tab = Tab.GENERATORS),
+            ),
+        ),
+    )
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        groups.forEach { group -> NavigationGroupMenu(group, state) }
+    }
+}
+
+private data class NavigationGroup(
+    val label: String,
+    val icon: ImageVector,
+    val options: List<NavigationOption>,
+)
+
+private data class NavigationOption(
+    val label: String,
+    val icon: ImageVector,
+    val tab: Tab? = null,
+    val category: Category? = null,
+) {
+    fun isSelected(state: AppState): Boolean = when {
+        category != null -> state.tab == Tab.ENTRIES && state.entriesCategory == category
+        tab == Tab.ENTRIES -> state.tab == Tab.ENTRIES && state.entriesCategory != Category.FACTION
+        else -> state.tab == tab
+    }
+
+    fun open(state: AppState) {
+        if (category != null) {
+            state.tab = Tab.ENTRIES
+            state.entriesCategory = category
+        } else if (tab != null) {
+            state.tab = tab
+        }
+    }
+}
+
+@Composable
+private fun NavigationGroupMenu(group: NavigationGroup, state: AppState, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val activeOption = group.options.firstOrNull { it.isSelected(state) }
+    Box(modifier) {
+        YTopBarButton(
+            text = if (activeOption != null) "${group.label} · ${activeOption.label} ▾" else "${group.label} ▾",
+            onClick = { open = true },
+            icon = group.icon,
+            selected = activeOption != null,
+        )
+        YMenu(open, { open = false }) {
+            group.options.forEach { option ->
+                YMenuItem(option.label, { open = false; option.open(state) }, option.icon, option.isSelected(state))
             }
         }
-        YTopBarIconButton(if (state.tableView) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (state.tableView) "Salir de la vista para la mesa" else "Vista para la mesa (esconde lo secreto)") { state.toggleTableView() }
-        YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
-        if (state.saving) YText("Guardando…", style = Yg.type.small, color = YOnBar.copy(alpha = 0.85f), maxLines = 1)
-        state.lastError?.let { YText(it, style = Yg.type.small, color = YOnBar, maxLines = 1) }
-        YTopBarIconButton(Icons.Outlined.Search, "Buscar (Ctrl+K)") { state.searchOpen = true }
     }
 }
 
@@ -273,9 +389,8 @@ private fun BottomBar(state: AppState) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            BottomAction(Icons.Outlined.PersonAdd, "Nuevo NPC") { state.newEntry(Category.CHARACTER) }
-            BottomAction(Icons.Outlined.Casino, "NPC al azar") { state.newEntry(Category.CHARACTER, random = true) }
-            BottomAction(Icons.Outlined.Layers, "Trama") { state.newEntry(Category.THEME) }
+            val actions = actionsByTab[state.tab].orEmpty()
+            actions.forEach { spec -> BottomAction(spec.icon, spec.label) { runQuickAction(state, spec.action) } }
             Box {
                 YFab(more, "Crear: NPC, facción, lugar…") { more = !more }
                 YFanMenu(
@@ -287,9 +402,6 @@ private fun BottomBar(state: AppState) {
                     horizontal = !state.platform.isMobile,
                 )
             }
-            BottomAction(Icons.Outlined.Link, "Relación") { state.relationDraft = RelationDraft(state.openEntryId, null) }
-            BottomAction(Icons.Outlined.Event, "Sesión") { newSession(state) }
-            BottomAction(Icons.Outlined.Description, "Nota") { state.newEntry(Category.NOTE) }
         }
     }
 }
@@ -308,7 +420,22 @@ private fun BottomAction(icon: ImageVector, label: String, onClick: () -> Unit) 
     }
 }
 
-private fun newSession(state: AppState) {
+private fun runQuickAction(state: AppState, action: QuickAction) {
+    when (action) {
+        QuickAction.NPC -> state.newEntry(Category.CHARACTER)
+        QuickAction.RANDOM_NPC -> state.newEntry(Category.CHARACTER, random = true)
+        QuickAction.STORY -> state.newEntry(Category.THEME)
+        QuickAction.RELATION -> state.relationDraft = RelationDraft(state.openEntryId, null)
+        QuickAction.SESSION -> newSession(state)
+        QuickAction.NOTE -> state.newEntry(Category.NOTE)
+        QuickAction.PLAYER -> state.openPlayerSheet(state.newEntry(Category.PLAYER).id)
+        QuickAction.PLACE -> state.newEntry(Category.PLACE)
+        QuickAction.CREATURE -> state.newEntry(Category.CREATURE)
+        QuickAction.CATALOG_ENTRY -> state.newEntry(state.entriesCategory)
+    }
+}
+
+internal fun newSession(state: AppState) {
     val c = state.campaign ?: return
     val number = (c.sessions.maxOfOrNull { it.number } ?: 0) + 1
     state.update { CampaignOps.upsertSession(it, SessionLog(newId("s"), number), nowMillis()) }

@@ -32,7 +32,7 @@ import kotlin.math.max
 enum class Skin(val label: String) {
     SNOW("Copo"),
     CORK("Cartas"),
-    MANUAL("Manual"),
+    MANUAL("Libre"),
 }
 
 /** Lo que el dibujo necesita de cada nodo en este fotograma. */

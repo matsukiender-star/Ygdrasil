@@ -29,6 +29,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
+import app.odin.core.Category
+import app.odin.core.DiceFormula
 import app.odin.core.Search
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YDialog
@@ -45,12 +47,41 @@ fun SearchDialog(state: AppState, c: Campaign) {
     val focus = remember { FocusRequester() }
     val results = Search.run(c, q, 40)
     val colors = Yg.c
+    val query = q.trim()
+    val quickActions = buildList {
+        if (query.isNotEmpty()) {
+            Category.entries.forEach { category ->
+                val label = "Nueva ${category.singular}"
+                if (label.contains(query, ignoreCase = true) || category.plural.contains(query, ignoreCase = true)) {
+                    add(label to { if (category == Category.PLAYER) state.openPlayerSheet(state.newEntry(category).id) else state.newEntry(category); state.searchOpen = false })
+                }
+            }
+            Tab.entries.forEach { tab ->
+                val label = "Ir a ${tab.label}"
+                if (label.contains(query, ignoreCase = true) || tab.label.contains(query, ignoreCase = true)) {
+                    add(label to { state.tab = tab; state.searchOpen = false })
+                }
+            }
+            DiceFormula.find(query)?.let { formula ->
+                add("Tirar $formula" to { state.roll(formula.toString() to formula.toString()); state.searchOpen = false })
+            }
+            if ("Nueva sesión".contains(query, ignoreCase = true) || "sesion".contains(query, ignoreCase = true)) {
+                add("Nueva sesión" to { newSession(state); state.searchOpen = false })
+            }
+        }
+    }
 
     YDialog(
         title = "Buscar en la campaña",
         onDismiss = { state.searchOpen = false },
         actions = { YButton("Cerrar", onClick = { state.searchOpen = false }) },
     ) {
+        quickActions.forEach { (label, action) ->
+            Row(
+                Modifier.fillMaxWidth().clip(YShape).background(colors.bg).border(1.dp, colors.accent, YShape)
+                    .clickable(onClick = action).padding(horizontal = 10.dp, vertical = 8.dp),
+            ) { YText(label, color = colors.accent, style = Yg.type.label) }
+        }
         YTextField(
             q,
             { q = it },
@@ -80,4 +111,23 @@ fun SearchDialog(state: AppState, c: Campaign) {
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+@Composable
+fun ShortcutsDialog(state: AppState) {
+    val bindings = Shortcuts.bindings(state.settings.shortcuts)
+    YDialog(
+        title = "Atajos de teclado",
+        onDismiss = { state.shortcutsOpen = false },
+        actions = { YButton("Cerrar", onClick = { state.shortcutsOpen = false }) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ShortcutAction.entries.forEach { action ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    YText(action.label)
+                    YText(Shortcuts.describe(bindings.getValue(action)), color = Yg.c.muted)
+                }
+            }
+        }
+    }
 }

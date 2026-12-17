@@ -11,6 +11,7 @@ enum class ShortcutAction(val label: String) {
     SAVE("Guardar"),
     ROLL("Tirar dados"),
     TABLE("Vista para la mesa"),
+    HELP("Atajos de teclado"),
 }
 
 data class KeyCombo(val key: Key, val ctrl: Boolean = false, val shift: Boolean = false)
@@ -25,6 +26,7 @@ object Shortcuts {
         ShortcutAction.SAVE to KeyCombo(Key.S, ctrl = true),
         ShortcutAction.ROLL to KeyCombo(Key.D, ctrl = true),
         ShortcutAction.TABLE to KeyCombo(Key.M, ctrl = true),
+        ShortcutAction.HELP to KeyCombo(Key.F1),
     )
 
     /** Los de fábrica con los que cambió el DM encima. */
