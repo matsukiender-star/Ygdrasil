@@ -1,0 +1,43 @@
+package app.odin.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import app.odin.ui.kit.LocalEscapeStack
+import app.odin.ui.kit.YButton
+import app.odin.ui.kit.YButtonKind
+import app.odin.ui.kit.YDialog
+import app.odin.ui.kit.YText
+import app.odin.ui.kit.Yg
+import app.odin.ui.kit.YgTheme
+import app.odin.ui.shelf.ShelfScreen
+
+@Composable
+fun App(state: AppState) {
+    YgTheme(state.settings, state.campaign?.theme) {
+        CompositionLocalProvider(LocalEscapeStack provides state.escape) {
+            Box(Modifier.fillMaxSize().background(Yg.c.bg)) {
+                val c = state.campaign
+                if (c == null) ShelfScreen(state) else CampaignScreen(state, c)
+            }
+            if (state.unsavedPrompt != null) UnsavedDialog(state)
+        }
+    }
+}
+
+/** Si el guardado falla al cerrar o salir, no se pierde nada sin preguntar. */
+@Composable
+private fun UnsavedDialog(state: AppState) {
+    YDialog("No se pudo guardar", onDismiss = { state.cancelUnsaved() }, actions = {
+        YButton("Salir sin guardar", { state.leaveWithoutSaving() }, kind = YButtonKind.DANGER)
+        YButton("Cancelar", { state.cancelUnsaved() })
+        YButton("Reintentar", { state.retryUnsaved() }, kind = YButtonKind.FILLED)
+    }) {
+        YText("Los últimos cambios de la campaña no se pudieron guardar en el disco.")
+        state.lastError?.let { YText(it, color = Yg.c.danger) }
+        YText("Revisa que haya espacio libre y vuelve a intentar. Si sales sin guardar, se pierden esos cambios.", color = Yg.c.muted)
+    }
+}

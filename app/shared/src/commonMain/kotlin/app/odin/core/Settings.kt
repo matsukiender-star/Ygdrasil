@@ -1,0 +1,39 @@
+package app.odin.core
+
+import app.odin.ui.kit.BaseTheme
+import kotlinx.serialization.Serializable
+
+/** Tamaño de toda la interfaz (accesibilidad). Odin usa el grande. */
+@Serializable
+enum class UiScale(val factor: Float, val label: String) {
+    NORMAL(1f, "Normal"),
+    LARGE(1.25f, "Grande"),
+    XLARGE(1.5f, "Muy grande"),
+}
+
+/** Ajustes de la app (no de una campaña). Se guardan en `ajustes.json`. */
+@Serializable
+data class AppSettings(
+    val base: BaseTheme = BaseTheme.DARK,
+    val scale: UiScale = UiScale.NORMAL,
+    /** Pies, metros o casillas al enseñar distancias. */
+    val distance: DistanceUnit = DistanceUnit.FEET,
+    /** Color de los dados (ARGB); null = el acento del tema. */
+    val diceColor: Long? = null,
+    val accent: app.odin.ui.kit.Accent = app.odin.ui.kit.Accent.CORAL,
+    val backdrop: app.odin.ui.kit.Backdrop = app.odin.ui.kit.Backdrop.NEUTRAL,
+    /** Color propio de cada categoría (ARGB); las que no están usan el de fábrica. */
+    val categoryColors: Map<Category, Long> = emptyMap(),
+    /** Atajos cambiados por el DM, por nombre de acción; los demás usan los de fábrica. */
+    val shortcuts: Map<String, StoredKey> = emptyMap(),
+)
+
+/** Una tecla guardada: el código de la tecla y si va con Ctrl o Mayús. */
+@Serializable
+data class StoredKey(val code: Long, val ctrl: Boolean = false, val shift: Boolean = false)
+
+/** Colores para elegir: los de las categorías y unos más, todos legibles como aro o franja sobre negro y blanco. */
+val pickableColors: List<Long> = listOf(
+    0xFF2FA4A8, 0xFFE8B23A, 0xFFB23A48, 0xFF3FA36B, 0xFF4A86C8, 0xFFB0703A, 0xFF8E5BB5, 0xFFC9A227, 0xFFD9822B, 0xFF9C9C8C,
+    0xFFE91E63, 0xFF00BCD4, 0xFF8BC34A, 0xFFFF7043,
+)

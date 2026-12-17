@@ -1,0 +1,171 @@
+package app.odin.core
+
+/**
+ * Cambios sobre una campaña. Son funciones puras: reciben la campaña y devuelven una nueva,
+ * así el guardado y el deshacer son triviales.
+ */
+object CampaignOps {
+    fun upsertEntry(c: Campaign, entry: Entry, now: Long): Campaign {
+        val stamped = entry.copy(updatedAt = now)
+        val exists = c.entries.any { it.id == entry.id }
+        val entries = if (exists) c.entries.map { if (it.id == entry.id) stamped else it } else c.entries + stamped
+        return c.copy(entries = entries, updatedAt = now)
+    }
+
+    /** Borra la ficha y todo lo que apunta a ella: relaciones, nodo del tablero y enlaces. */
+    fun deleteEntry(c: Campaign, id: String, now: Long): Campaign {
+        val gone = c.relations.filter { it.sourceId == id || it.targetId == id }.mapTo(HashSet()) { it.id }
+        return deleteEntryKeepingRankings(c, id, now).let { x ->
+            x.copy(entries = x.entries.map { e -> if (e.relationOrder.any { it in gone }) e.copy(relationOrder = e.relationOrder.filterNot { it in gone }) else e })
+        }
+    }
+
+    private fun deleteEntryKeepingRankings(c: Campaign, id: String, now: Long): Campaign = c.copy(
+        entries = c.entries.filter { it.id != id }.map { e ->
+            e.copy(
+                parentId = e.parentId.takeIf { it != id },
+                factionId = e.factionId.takeIf { it != id },
+                placeId = e.placeId.takeIf { it != id },
+                familyId = e.familyId.takeIf { it != id },
+                // Si se borra la ficha de un objeto, los renglones se quedan con su nombre, sin enlace.
+                inventory = if (e.inventory.items.none { it.itemEntryId == id }) e.inventory
+                else e.inventory.copy(items = e.inventory.items.map { if (it.itemEntryId == id) it.copy(itemEntryId = null) else it }),
+                player = e.player?.let { p -> if (id in p.companionIds) p.copy(companionIds = p.companionIds - id) else p },
+            )
+        },
+        relations = c.relations.filter { it.sourceId != id && it.targetId != id },
+        board = c.board.filter { it.entryId != id },
+        manualBoard = c.manualBoard.filter { it.entryId != id },
+        calendarEvents = c.calendarEvents.map { ev -> ev.copy(entryIds = ev.entryIds - id) },
+        sessions = c.sessions.map { s -> s.copy(entryIds = s.entryIds - id) },
+        library = c.library.map { l -> l.copy(entryIds = l.entryIds - id) },
+        timelines = c.timelines.map { t ->
+            t.copy(eras = t.eras.map { era -> era.copy(items = era.items.map { if (it.entryId == id) it.copy(entryId = null) else it }) })
+        },
+        updatedAt = now,
+    )
+
+    /** Relaciones de una ficha cuyas dos puntas existen (las que apuntan a fichas faltantes se saltan). */
+    fun relationsOf(c: Campaign, entryId: String): List<Relation> {
+        val ids = c.entries.mapTo(HashSet()) { it.id }
+        return c.relations.filter { (it.sourceId == entryId || it.targetId == entryId) && it.sourceId in ids && it.targetId in ids }
+    }
+
+    fun setBoardNode(c: Campaign, node: BoardNode): Campaign {
+        val rest = c.board.filter { it.entryId != node.entryId }
+        return c.copy(board = rest + node)
+    }
+
+    fun setManualBoardNode(c: Campaign, node: BoardNode): Campaign {
+        val rest = c.manualBoard.filter { it.entryId != node.entryId }
+        return c.copy(manualBoard = rest + node)
+    }
+
+    fun removeManualBoardNode(c: Campaign, entryId: String): Campaign =
+        c.copy(manualBoard = c.manualBoard.filter { it.entryId != entryId })
+
+    fun upsertEvent(c: Campaign, e: CalendarEvent, now: Long): Campaign {
+        val list = if (c.calendarEvents.any { it.id == e.id }) c.calendarEvents.map { if (it.id == e.id) e else it } else c.calendarEvents + e
+        return c.copy(calendarEvents = list, updatedAt = now)
+    }
+
+    fun upsertSession(c: Campaign, s: SessionLog, now: Long): Campaign {
+        val list = if (c.sessions.any { it.id == s.id }) c.sessions.map { if (it.id == s.id) s else it } else c.sessions + s
+        return c.copy(sessions = list.sortedBy { it.number }, updatedAt = now)
+    }
+
+    fun upsertLibrary(c: Campaign, l: LibraryItem, now: Long): Campaign {
+        val list = if (c.library.any { it.id == l.id }) c.library.map { if (it.id == l.id) l else it } else c.library + l
+        return c.copy(library = list, updatedAt = now)
+    }
+
+    fun upsertTimeline(c: Campaign, t: Timeline, now: Long): Campaign {
+        val list = if (c.timelines.any { it.id == t.id }) c.timelines.map { if (it.id == t.id) t else it } else c.timelines + t
+        return c.copy(timelines = list, updatedAt = now)
+    }
+
+    /** Fichas que mencionan a [entryId] con @Nombre en su texto. */
+    fun backlinks(c: Campaign, entryId: String): List<Entry> {
+        val target = c.entries.firstOrNull { it.id == entryId } ?: return emptyList()
+        return c.entries.filter { it.id != entryId && Mentions.find(it.body + " " + it.summary, c.entries).any { m -> m.id == target.id } }
+    }
+}
+
+/** Menciones con @: "@Lord Varn" o "@[Lord Varn]" enlazan a la ficha con ese nombre. */
+object Mentions {
+    private val bracket = Regex("@\\[([^\\]]{1,80})]")
+
+    /**
+     * Lo que se escribió después de la última `@` hasta el cursor, si se está escribiendo una mención (para el
+     * autocompletado). Null si no hay `@`, si va pegada a una letra (un correo) o si la mención ya se cerró.
+     */
+    fun activeQuery(text: String, cursor: Int): String? {
+        val end = cursor.coerceIn(0, text.length)
+        val at = text.lastIndexOf('@', end - 1)
+        if (at < 0 || (at > 0 && text[at - 1].isLetterOrDigit())) return null
+        val typed = text.substring(at + 1, end)
+        if ('\n' in typed || ']' in typed || typed.length > 80) return null
+        return typed.removePrefix("[")
+    }
+
+    /** Cambia la mención a medio escribir por `@[name] ` y devuelve el texto nuevo y dónde queda el cursor. */
+    fun complete(text: String, cursor: Int, name: String): Pair<String, Int> {
+        val end = cursor.coerceIn(0, text.length)
+        val at = text.lastIndexOf('@', end - 1)
+        if (at < 0) return text to cursor
+        val inserted = "@[$name]"
+        val rest = text.substring(end)
+        val glue = if (rest.startsWith(" ")) "" else " "
+        return text.substring(0, at) + inserted + glue + rest to at + inserted.length + 1
+    }
+
+    /** Fichas para la lista del autocompletado: primero las que empiezan con [query], luego las que la contienen. */
+    fun suggest(entries: List<Entry>, query: String, limit: Int = 8): List<Entry> {
+        val q = query.trim().lowercase()
+        return entries.filter { q in it.name.lowercase() }
+            .sortedWith(compareBy({ !it.name.lowercase().startsWith(q) }, { it.name.lowercase() }))
+            .take(limit)
+    }
+
+    fun find(text: String, entries: List<Entry>): List<Entry> {
+        if ('@' !in text) return emptyList()
+        val found = linkedSetOf<Entry>()
+        bracket.findAll(text).forEach { m ->
+            entries.firstOrNull { it.name.equals(m.groupValues[1].trim(), ignoreCase = true) }?.let(found::add)
+        }
+        // Sin corchetes gana el nombre más largo que coincida justo después de la @.
+        var i = text.indexOf('@')
+        val byLength = entries.sortedByDescending { it.name.length }
+        while (i >= 0) {
+            val rest = text.substring(i + 1)
+            byLength.firstOrNull { e -> e.name.isNotBlank() && rest.startsWith(e.name, ignoreCase = true) }?.let(found::add)
+            i = text.indexOf('@', i + 1)
+        }
+        return found.toList()
+    }
+
+    /** Nombres sin ficha mencionados como @[Nombre], para ofrecer crearlos. */
+    fun missing(text: String, entries: List<Entry>): List<String> = bracket.findAll(text)
+        .map { it.groupValues[1].trim() }
+        .filter { n -> entries.none { it.name.equals(n, ignoreCase = true) } }
+        .distinct()
+        .toList()
+}
+
+/** Búsqueda global por nombre, apodos, etiquetas y texto. Los resultados por nombre van primero. */
+object Search {
+    fun run(c: Campaign, query: String, limit: Int = 30): List<Entry> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return c.entries.sortedByDescending { it.updatedAt }.take(limit)
+        fun score(e: Entry): Int = when {
+            e.name.lowercase() == q -> 0
+            e.name.lowercase().startsWith(q) -> 1
+            q in e.name.lowercase() -> 2
+            q in e.nicknames.lowercase() || e.tags.any { q in it.lowercase() } -> 3
+            q in e.summary.lowercase() || q in e.body.lowercase() -> 4
+            e.npc?.fields?.values?.any { q in it.lowercase() } == true -> 5
+            else -> 99
+        }
+        return c.entries.map { it to score(it) }.filter { it.second < 99 }.sortedBy { it.second }.map { it.first }.take(limit)
+    }
+}

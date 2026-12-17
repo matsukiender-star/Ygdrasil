@@ -1,0 +1,320 @@
+package app.odin.desktop
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.use
+import app.odin.core.CampaignStatus
+import app.odin.core.Category
+import app.odin.core.Entry
+import app.odin.core.GameSystem
+import app.odin.core.UiScale
+import app.odin.data.FolderCampaignStore
+import app.odin.ui.App
+import app.odin.ui.AppState
+import app.odin.ui.CampaignForm
+import app.odin.ui.GiveDraft
+import app.odin.ui.RelationDraft
+import app.odin.ui.Skin
+import app.odin.ui.Tab
+import app.odin.ui.createCampaign
+import app.odin.ui.updateOpenCampaignDetails
+import app.odin.ui.kit.BaseTheme
+import app.odin.ui.kit.YgTheme
+import app.odin.ui.shelf.CampaignFormDialog
+import app.odin.ui.shelf.TrashDialog
+import app.odin.ui.trashCampaign
+import app.odin.ui.updateCampaignDetails
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
+import java.io.File
+import java.nio.file.Files
+
+/**
+ * Renderiza las pantallas principales a PNG sin abrir ventana, con la campaña de ejemplo.
+ * Sirve para revisar la interfaz: `gradle :app:desktop:snapshots` deja las imágenes en `build/snapshots`.
+ */
+fun main(args: Array<String>) {
+    val out = File(args.firstOrNull() ?: "build/snapshots").apply { mkdirs() }
+    renderKitGallery(out)
+    val store = FolderCampaignStore(Files.createTempDirectory("odin-snap").toFile())
+    val state = AppState(store, DesktopPlatform(), CoroutineScope(Dispatchers.Unconfined))
+    state.createCampaign("Bruma sobre Puerto Gris", withSample = true)
+    val campaign = state.campaign!!
+    val varnId = campaign.entries.first { it.name == "Lord Varn" }.id
+    val varekId = campaign.entries.first { it.name == "Varek" }.id
+    val kaelId = campaign.entries.first { it.name == "Kael Rocanegra" }.id
+    val llaveId = campaign.entries.first { it.name == "Llave de la marea" }.id
+
+    // Enriquecemos la campaña principal y llenamos la repisa con varias campañas y 2 en papelera.
+    state.closeCampaign()
+    state.updateCampaignDetails(
+        campaign.id,
+        CampaignForm.of(campaign).copy(
+            nextSession = "Sábado 20:00",
+            summary = "Intriga en Puerto Gris mientras las mareas oscuras despiertan.",
+            description = """
+                ## La costa de las brumas
+                En **Puerto Gris**, las casas mercantes ocultan un pacto antiguo con *las profundidades*.
+                - Investigar las desapariciones en el muelle sur.
+                - Decidir si confiar en Lord Varn o en la cofradía.
+                - Recuperar la Llave de la marea antes del solsticio.
+            """.trimIndent(),
+            privateNotes = "El verdadero traidor está en el consejo del puerto. **Nyra** sabe más de lo que dice.",
+            newCover = sampleCoverPng(0xFF1F3B5C.toInt(), 0xFF0E1B2B.toInt(), 0xFFE3B64A.toInt()),
+        ),
+    )
+
+    val shelfExtras = listOf(
+        CampaignForm(
+            name = "Sombras de Valen",
+            system = GameSystem.DND5E_2024,
+            status = CampaignStatus.ACTIVE,
+            newCover = sampleCoverPng(0xFF4A1E2C.toInt(), 0xFF1E0D14.toInt(), 0xFFDA8466.toInt()),
+        ),
+        CampaignForm(
+            name = "La corona de ceniza",
+            system = GameSystem.PF2,
+            status = CampaignStatus.PAUSED,
+            newCover = sampleCoverPng(0xFF284232.toInt(), 0xFF101C15.toInt(), 0xFF6CC890.toInt()),
+        ),
+        CampaignForm(
+            name = "Crónicas interminables de la ciudad sumergida bajo la luna de ceniza y hierro",
+            system = GameSystem.DND5E_2014,
+            status = CampaignStatus.ACTIVE,
+        ),
+        CampaignForm(
+            name = "Ecos del desierto",
+            system = GameSystem.OTHER,
+            status = CampaignStatus.FINISHED,
+            newCover = sampleCoverPng(0xFF6B4226.toInt(), 0xFF2E1A0E.toInt(), 0xFFE8B23A.toInt()),
+        ),
+        CampaignForm(
+            name = "Bastión del norte",
+            system = GameSystem.DND5E_2014,
+            newCover = sampleCoverPng(0xFF2C3E50.toInt(), 0xFF121B24.toInt(), 0xFF7AB0F5.toInt()),
+        ),
+        CampaignForm(
+            name = "El pacto de los cuervos",
+            system = GameSystem.DND5E_2024,
+            newCover = sampleCoverPng(0xFF3A2449.toInt(), 0xFF170E1F.toInt(), 0xFFB9A0FF.toInt()),
+        ),
+        CampaignForm(name = "Mares de obsidiana", system = GameSystem.PF2),
+        CampaignForm(
+            name = "Torre de cristal",
+            system = GameSystem.DND5E_2014,
+            newCover = sampleCoverPng(0xFF174E52.toInt(), 0xFF0A2326.toInt(), 0xFF5CCFD6.toInt()),
+        ),
+        CampaignForm(
+            name = "Frontera roja",
+            system = GameSystem.DND5E_2024,
+            status = CampaignStatus.PAUSED,
+            newCover = sampleCoverPng(0xFF6E2626.toInt(), 0xFF2B0E0E.toInt(), 0xFFF28CB8.toInt()),
+        ),
+        CampaignForm(
+            name = "Caminos de hierro",
+            system = GameSystem.OTHER,
+            newCover = sampleCoverPng(0xFF3E3B32.toInt(), 0xFF1A1814.toInt(), 0xFFD9822B.toInt()),
+        ),
+        CampaignForm(
+            name = "La última vigilia",
+            system = GameSystem.DND5E_2014,
+            newCover = sampleCoverPng(0xFF1E3246.toInt(), 0xFF0B141E.toInt(), 0xFFE3B64A.toInt()),
+        ),
+        CampaignForm(
+            name = "Jardín de espinas",
+            system = GameSystem.PF2,
+            newCover = sampleCoverPng(0xFF234229.toInt(), 0xFF0D1C10.toInt(), 0xFF6CC890.toInt()),
+        ),
+        CampaignForm(
+            name = "Senda del eclipse",
+            system = GameSystem.DND5E_2024,
+            newCover = sampleCoverPng(0xFF47253B.toInt(), 0xFF1A0D16.toInt(), 0xFFDA8466.toInt()),
+        ),
+        CampaignForm(
+            name = "Islas de la bruma",
+            system = GameSystem.DND5E_2014,
+            newCover = sampleCoverPng(0xFF1F4052.toInt(), 0xFF0C1A24.toInt(), 0xFF7AB0F5.toInt()),
+        ),
+    )
+    shelfExtras.forEach { state.createCampaign(it) }
+
+    // 2 campañas en la papelera para verificar el contador y la ventana de papelera.
+    listOf("One-shot de Halloween", "Prueba de tablero viejo").forEach { name ->
+        state.createCampaign(CampaignForm(name = name))
+        state.campaigns.firstOrNull { it.name == name }?.let { state.trashCampaign(it.id) }
+    }
+    state.shelfSelectedId = campaign.id
+    state.toast = null
+
+    var showNewDialog by mutableStateOf(false)
+    var showTrashDialog by mutableStateOf(false)
+
+    fun opened() {
+        if (state.campaign == null) state.openCampaign(state.campaigns.first { it.id == campaign.id })
+        state.searchOpen = false
+        state.relationDraft = null
+        state.giveDraft = null
+        state.fullPlayerSheetId = null
+        state.openEntryId = null
+        state.tab = Tab.BOARD
+        state.boardSkin = Skin.CORK
+        state.rolls = emptyList()
+        state.diceRollerOpen = false
+        state.settingsOpen = false
+        state.pendingChanges = null
+        state.tableView = false
+        state.campaignInfoOpen = false
+        if (state.campaign?.theme != null) state.update { it.copy(theme = null) }
+        showNewDialog = false
+        showTrashDialog = false
+    }
+
+    // Cada escena deja la app en un estado; se captura en negro y blanco, en normal y Muy grande.
+    val scenes: List<Pair<String, () -> Unit>> = listOf(
+        "01-repisa" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null },
+        "02-tablero-copo" to { opened(); state.boardSkin = Skin.SNOW },
+        "02b-ficha-campana" to {
+            opened()
+            state.boardSkin = Skin.SNOW
+            if (state.campaign?.coverPath == null) {
+                val form = CampaignForm.of(state.campaign!!).copy(
+                    description = "**Puerto Gris** esconde un pacto con *las profundidades*.\n\n- Desapariciones en el muelle sur\n- Un eclipse que se acerca",
+                    privateNotes = "El traidor está en el consejo del puerto.",
+                    nextSession = "Sábado 20:00",
+                    newCover = sampleCoverPng(0xFF1F3B5C.toInt(), 0xFF0E1B2B.toInt(), 0xFFE3B64A.toInt()),
+                )
+                state.updateOpenCampaignDetails(form)
+            }
+            state.campaignInfoOpen = true
+        },
+        "03-tablero-corcho" to { opened(); state.boardSkin = Skin.CORK },
+        "03b-tablero-manual" to {
+            opened(); state.boardSkin = Skin.MANUAL
+            if (state.campaign!!.manualBoard.isEmpty()) {
+                val ids = state.campaign!!.entries.take(6).map { it.id }
+                state.updateQuiet { it.copy(manualBoard = app.odin.ui.manualGridPositions(ids, 1f)) }
+            }
+        },
+        "04-ficha-npc" to { opened(); state.openEntryId = varnId },
+        "05-npc" to { opened(); state.tab = Tab.NPCS },
+        "06-fichas-facciones" to { opened(); state.tab = Tab.ENTRIES; state.entriesCategory = Category.FACTION },
+        "07-calendario" to { opened(); state.tab = Tab.TIME },
+        "08-biblioteca" to { opened(); state.tab = Tab.LIBRARY },
+        "10-buscar" to { opened(); state.searchOpen = true },
+        "11-relacion" to { opened(); state.relationDraft = RelationDraft(varnId, varekId, campaign.relations.first().id) },
+        "13-copo-ficha-nueva" to {
+            opened(); state.boardSkin = Skin.SNOW
+            val puerto = state.campaign!!.entries.first { it.name == "Puerto Gris" }.id
+            if (state.entry("e_nuevo") == null) state.update { it.copy(entries = it.entries + Entry(id = "e_nuevo", category = Category.CHARACTER, name = "Recién llegado", placeId = puerto)) }
+        },
+        "14-personajes" to { opened(); state.tab = Tab.PLAYERS },
+        "15-ficha-pj" to { opened(); state.tab = Tab.PLAYERS; state.openEntryId = kaelId },
+        "16-dar-objeto" to {
+            opened(); state.tab = Tab.PLAYERS; state.openEntryId = kaelId
+            state.giveDraft = GiveDraft(kaelId, state.entry(kaelId)!!.inventory.items.first().id, null)
+        },
+        "17-ficha-objeto" to { opened(); state.tab = Tab.ENTRIES; state.entriesCategory = Category.ITEM; state.openEntryId = llaveId },
+        "18-hoja-pj" to { opened(); state.openPlayerSheet(kaelId) },
+        "19-bestiario" to {
+            opened(); state.tab = Tab.BESTIARY
+            val lobo = state.campaign!!.entries.firstOrNull { it.name == "Lobo terrible" }
+                ?: app.odin.core.SrdCreatures.search("Lobo terrible").first().toEntry(1L).also { e -> state.update { it.copy(entries = it.entries + e) } }
+            state.openEntryId = lobo.id
+        },
+        "20-dados" to { opened(); state.openEntryId = varnId; state.roll("Bola de fuego" to "8d6", "Ataque" to "1d20+5", "Mezcla" to "1d4+1d8+1d10+1d12") },
+        "21-generadores" to { opened(); state.tab = Tab.GENERATORS },
+        "22-configuracion" to { opened(); state.settingsOpen = true },
+        "23-mesa" to {
+            opened()
+            state.update { camp -> camp.copy(entries = camp.entries.map { if (it.name == "Nyra") it.copy(isPrivate = true) else it }) }
+            state.toggleTableView()
+        },
+        "24-tema-medieval" to { opened(); state.update { it.copy(theme = app.odin.ui.kit.CampaignTheme.MEDIEVAL) }; state.tab = Tab.NPCS; state.openEntryId = varnId },
+        "25-cambios-del-jugador" to {
+            opened(); state.tab = Tab.PLAYERS
+            val k = state.entry(kaelId)!!
+            val after = k.copy(stats = k.stats?.copy(hitPoints = (k.stats?.hitPoints ?: 0) + 7), inventory = k.inventory.copy(items = k.inventory.items.drop(1)))
+            state.pendingChanges = app.odin.ui.PendingChanges("Cambios de ${k.name} (del jugador)", k.id, after, app.odin.core.PlayerDiff.diff(k, after))
+        },
+        "12-nueva-campana" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null; showNewDialog = true },
+        "12b-papelera" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null; showTrashDialog = true },
+    )
+
+    ImageComposeScene(1500, 920).use { scene ->
+        scene.setContent {
+            App(state)
+            if (showNewDialog) {
+                YgTheme(state.settings) {
+                    CampaignFormDialog(state = state, onDismiss = { showNewDialog = false }, onSave = { showNewDialog = false })
+                }
+            }
+            if (showTrashDialog) {
+                YgTheme(state.settings) {
+                    TrashDialog(state = state, onDismiss = { showTrashDialog = false })
+                }
+            }
+        }
+        var time = 0L
+        fun shot(name: String, frames: Int) {
+            repeat(frames) {
+                time += 16_000_000L
+                scene.render(time)
+            }
+            val data = scene.render(time).encodeToData(EncodedImageFormat.PNG) ?: error("No se pudo codificar $name")
+            File(out, "$name.png").writeBytes(data.bytes)
+            println("Imagen: ${File(out, "$name.png").absolutePath}")
+        }
+        for (base in BaseTheme.entries) {
+            for (scale in listOf(UiScale.NORMAL, UiScale.XLARGE)) {
+                state.setBase(base)
+                state.setScale(scale)
+                val suffix = "${if (base == BaseTheme.DARK) "negro" else "blanco"}-${if (scale == UiScale.NORMAL) "normal" else "muygrande"}"
+                for ((name, setup) in scenes) {
+                    setup()
+                    // Cartas necesita varios fotogramas para que la física se acomode y se centre.
+                    val frames = if ("corcho" in name) 400 else if ("dados" in name) 140 else 30
+                    shot("$name-$suffix", frames)
+                }
+            }
+            // Repisa también en tamaño Grande (el que usa Odin).
+            state.setBase(base)
+            state.setScale(UiScale.LARGE)
+            opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null
+            shot("01-repisa-${if (base == BaseTheme.DARK) "negro" else "blanco"}-grande", 30)
+        }
+        state.setBase(BaseTheme.DARK)
+        state.setScale(UiScale.NORMAL)
+        opened()
+        state.newEntry(Category.CHARACTER, random = true)
+        shot("09-npc-al-azar-negro-normal", 60)
+    }
+    kotlin.system.exitProcess(0)
+}
+
+/** Genera una carátula 2:3 (300×450 PNG) estilizada para las capturas de la repisa. */
+private fun sampleCoverPng(topColor: Int, bottomColor: Int, accentColor: Int): ByteArray {
+    val w = 300
+    val h = 450
+    val surface = Surface.makeRasterN32Premul(w, h)
+    val canvas = surface.canvas
+    canvas.drawRect(Rect.makeWH(w.toFloat(), h.toFloat()), Paint().apply { color = topColor })
+    canvas.drawRect(Rect.makeLTRB(0f, h * 0.52f, w.toFloat(), h.toFloat()), Paint().apply { color = bottomColor })
+    val framePaint = Paint().apply {
+        color = accentColor
+        setStroke(true)
+        strokeWidth = 4f
+    }
+    canvas.drawRect(Rect.makeLTRB(22f, 22f, w - 22f, h - 22f), framePaint)
+    canvas.drawCircle(w / 2f, h * 0.42f, 58f, framePaint)
+    val linePaint = Paint().apply { color = accentColor }
+    canvas.drawRect(Rect.makeLTRB(70f, h * 0.72f, w - 70f, h * 0.72f + 6f), linePaint)
+    canvas.drawRect(Rect.makeLTRB(105f, h * 0.78f, w - 105f, h * 0.78f + 4f), linePaint)
+    val data = surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG) ?: error("No se pudo generar carátula")
+    return data.bytes
+}

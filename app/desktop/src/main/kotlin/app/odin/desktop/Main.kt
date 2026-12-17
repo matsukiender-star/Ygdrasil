@@ -1,0 +1,37 @@
+package app.odin.desktop
+
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import app.odin.data.FolderCampaignStore
+import app.odin.data.SettingsStore
+import app.odin.ui.App
+import app.odin.ui.AppState
+import java.io.File
+
+fun main() = application {
+    val scope = rememberCoroutineScope()
+    val state = remember {
+        val store = FolderCampaignStore()
+        val settings = SettingsStore(File(FolderCampaignStore.defaultRoot().parentFile, "ajustes.json"))
+        AppState(store, DesktopPlatform(), scope, settings.load(), settings::save)
+    }
+    Window(
+        onCloseRequest = { state.requestExit(::exitApplication) },
+        title = "Ygdrasil: organizador de campañas",
+        state = rememberWindowState(width = 1500.dp, height = 920.dp),
+        onPreviewKeyEvent = { ev ->
+            ev.type == KeyEventType.KeyDown && state.onKey(ev.key, ev.isCtrlPressed, ev.isShiftPressed)
+        },
+    ) {
+        App(state)
+    }
+}

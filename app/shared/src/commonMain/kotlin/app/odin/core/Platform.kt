@@ -1,0 +1,63 @@
+package app.odin.core
+
+import androidx.compose.ui.graphics.ImageBitmap
+
+expect fun nowMillis(): Long
+
+/** Lo que depende del sistema: archivos, abrir enlaces e imágenes. Lo implementa cada plataforma. */
+interface Platform {
+    /** True en celular o tableta (Android); false en computadora de escritorio. */
+    val isMobile: Boolean get() = false
+    /**
+     * Pide un archivo y llama a [onPicked] con su ruta (o un content:// en Android), o con null si se canceló.
+     * En escritorio responde al momento; en Android cuando el usuario regresa del selector.
+     * [extensions] sin punto, por ejemplo "json".
+     */
+    fun pickOpenFile(title: String, extensions: List<String>, onPicked: (String?) -> Unit)
+    fun pickSaveFile(title: String, defaultName: String, onPicked: (String?) -> Unit)
+    /** Nombre del archivo para mostrarlo (en Android la ruta es un content:// sin nombre). */
+    fun displayName(path: String): String = path.substringAfterLast('\\').substringAfterLast('/')
+    fun readText(path: String): String
+    fun writeText(path: String, text: String)
+    fun readBytes(path: String): ByteArray
+    fun writeBytes(path: String, bytes: ByteArray)
+    /** Abre un enlace o un archivo con el programa del sistema. Devuelve false si no se pudo. */
+    fun open(location: String): Boolean
+    fun loadImage(path: String): ImageBitmap?
+    /** Recorta un retrato cuadrado a PNG de [outSize]×[outSize]. */
+    fun cropPortraitPng(bytes: ByteArray, centerX: Float, centerY: Float, zoom: Float, outSize: Int = 512): ByteArray = bytes
+    /** Recorta con [computeAspectCrop] (proporción outW/outH) y devuelve un PNG de [outW]×[outH]. */
+    fun cropPng(bytes: ByteArray, centerX: Float, centerY: Float, zoom: Float, outW: Int, outH: Int): ByteArray = bytes
+}
+
+/** Dónde viven las campañas. En escritorio y Android, una carpeta por campaña ([app.odin.data.FolderCampaignStore]). */
+interface CampaignRepository {
+    fun list(): List<Campaign>
+    fun load(id: String): Campaign?
+    fun save(campaign: Campaign)
+    /** Manda la campaña a la papelera (no borra). Se borra sola a los [TRASH_DAYS] días. */
+    fun trash(id: String, now: Long)
+    fun listTrash(): List<TrashedCampaign>
+    /** Regresa la campaña a la repisa. Si ya hay una con el mismo id, la restaurada recibe uno nuevo. */
+    fun restore(trashId: String): Campaign
+    fun deleteForever(trashId: String)
+    /** Borra lo que lleva más de [days] días en la papelera. Devuelve cuántas borró. */
+    fun purgeTrash(now: Long, days: Int = TRASH_DAYS): Int
+    /** Borra un archivo de la campaña (por ejemplo, la carátula vieja). No hace nada si no existe. */
+    fun deleteFile(campaignId: String, relative: String)
+    /** La campaña completa en un `.ygd` (zip), para compartir o respaldar. */
+    fun exportYgd(id: String): ByteArray
+    fun importYgd(bytes: ByteArray): Campaign
+    /** Una campaña de la v0.0.2 (un solo JSON). */
+    fun importLegacyJson(text: String): Campaign
+    /** Copia un archivo dentro de la campaña y devuelve su ruta relativa, por ejemplo `imagenes/retrato.png`. */
+    fun storeFile(campaignId: String, folder: String, name: String, bytes: ByteArray): String
+    fun absolutePath(campaignId: String, relative: String): String
+    /** Avisos en español del último [load] o [list] (por ejemplo, fichas que faltan). */
+    val lastWarnings: List<String> get() = emptyList()
+    /** Guarda un `.ygd` de respaldo de la campaña y deja solo los más nuevos. Devuelve dónde quedó, o null si no hay respaldos. */
+    fun backup(id: String): String? = null
+    /** Carpeta de los respaldos y de los datos, para abrirlas desde Configuración. */
+    val backupFolder: String? get() = null
+    val dataFolder: String? get() = null
+}

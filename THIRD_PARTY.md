@@ -1,0 +1,33 @@
+# Terceros
+
+Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0, así que todo lo que entre tiene que ser compatible con ella.
+
+## Librerías
+
+| Librería | Versión | Licencia | Para qué |
+|---|---|---|---|
+| Kotlin (stdlib, compilador) | 2.4.20 | Apache 2.0 | Lenguaje |
+| Compose Multiplatform (runtime, foundation, ui) | 1.12.1 | Apache 2.0 | Interfaz (sin Material 3 desde la v0.1.0) |
+| Compose Material Icons Extended | 1.7.3 | Apache 2.0 | Íconos (solo los vectores `Icons.Outlined.*`) |
+| Compose Resources (components-resources) | 1.12.1 | Apache 2.0 | Cargar las fuentes del tema |
+| kotlinx.coroutines | 1.11.0 | Apache 2.0 | Tareas en segundo plano y guardado automático |
+| kotlinx.serialization | 1.11.0 | Apache 2.0 | Guardar y leer JSON |
+| Skia / Skiko (dentro de Compose Desktop) | la de Compose | BSD 3 / Apache 2.0 | Dibujo |
+
+## Herramientas (no van dentro de la app)
+
+| Herramienta | Licencia |
+|---|---|
+| Amazon Corretto 21 (JDK) | GPL v2 con Classpath Exception |
+| Gradle 9.9.2 | Apache 2.0 |
+
+## Gráficos, textos e ideas
+
+- **Texturas:** desde la v0.1.0 la app no usa texturas (estilo plano). Las 30 imágenes generadas con fal.ai usando **FLUX.1 [schnell]** (licencia Apache 2.0) siguen en `assets/generadas/` para los temas con texturas de la etapa 8.
+- **Listas del generador de NPC:** escritas para este proyecto (`core/NpcGenerator.kt`).
+- **Tipografías (desde la v0.1.0):** **Montserrat** (SemiBold y Bold, títulos) de JulietaUla/Montserrat y **Open Sans** (Regular y SemiBold, texto) de googlefonts/opensans. Las dos con licencia **SIL Open Font License 1.1** (permite empaquetarlas en la app); textos en `licencias/OFL-Montserrat.txt` y `licencias/OFL-OpenSans.txt`. Archivos en `app/shared/src/commonMain/composeResources/font/`.
+- **Fichas importadas:** la app solo lee un archivo `.json` que el usuario guarda de su propia ficha; no se conecta a ningún sitio. La interfaz no nombra a ninguna plataforma de terceros (TwinCoders/Nivel 20 dijo que no a una integración el 08-12-2026).
+
+## Contenido de reglas: SRD 5.1
+
+Parte del contenido de reglas (catálogo de armas, armaduras y equipo en `app/shared/src/commonMain/kotlin/app/odin/core/SrdItems.kt`) se basa en el System Reference Document 5.1 de Wizards of the Coast LLC, disponible en https://dnd.wizards.com/resources/systems-reference-document, bajo la licencia Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/legalcode). La traducción al español es propia de Ygdrasil.
