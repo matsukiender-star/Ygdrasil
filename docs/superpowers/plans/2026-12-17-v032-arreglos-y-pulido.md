@@ -1,0 +1,76 @@
+# v0.3.2: arreglos y pulido (plan de tareas)
+
+Dirige Claude (rama `v032-claude`, worktree `../Ygdrasil-v032`). Cada agente trabaja en **su** worktree y rama y **no** hace
+commit, push, merge ni etiquetas (regla de `AGENTS.md`): deja los cambios sin commit. Claude revisa cada tarea y la junta en `v032-claude`.
+Lee `AGENTS.md` completo antes de empezar: estilo sin Material 3, colores solo del tema, contraste 4.5:1, 3 tamaños de
+letra, archivos de menos de 700-800 líneas, textos en español de México, commits en inglés sin coautor de IA.
+
+Al terminar cada tarea:
+1. `export JAVA_HOME=$(ls -d ~/.gradle/jdks/azul_systems__inc_-21-amd64-linux.2)`
+2. `./gradlew :app:shared:jvmTest` en verde y, si tocaste pantallas, `./gradlew :app:desktop:snapshots` y revisa las capturas.
+3. `find app -name '*.kt' | xargs wc -l | sort -n | tail -5`
+4. Sin commit: escribe un resumen corto: qué hiciste, qué probaste y qué no.
+No uses `./gradlew --stop`.
+
+## Tarea C1 (Codex, rama `v032-tarjetas-codex`): lista y tarjetas de NPC
+
+Archivo principal: `app/shared/src/commonMain/kotlin/app/odin/ui/EntryListScreen.kt` (si pasa de ~350 líneas, parte en
+`EntryCards.kt` y `EntryTable.kt`). La lógica de filtrar y ordenar va en `core/` como función pura con prueba en
+`commonTest`.
+
+1. **Tarjeta:** retrato a la izquierda si `portraitPath` existe (reusa cómo se cargan los retratos en `EntryPanel.kt` /
+   `PortraitCropDialog.kt`; no agregues librerías), si no, la inicial en un cuadro del color de la categoría.
+   Nombre en hasta 2 renglones (hoy se corta en 1). El papel (`npc.role`) se ve con **ícono y texto**, no solo color.
+   El estado de vida (`npc.life`) se ve si no es `UNKNOWN` (por ejemplo "Muerto" con color `danger`).
+2. **Filtros:** además de papel, filtro por facción y por lugar (menús con las facciones y lugares que existen en la
+   campaña) y por estado de vida. Se combinan entre sí y con el texto.
+3. **Orden:** nombre, última modificación (`updatedAt`, más reciente primero) y papel.
+4. **Vista de tabla:** botón para cambiar entre tarjetas y tabla. Tabla con columnas Nombre, Papel, Estado, Facción,
+   Lugar y Resumen; clic en una fila abre la ficha igual que la tarjeta. Sin `LazyColumn` de Material: usa `foundation`.
+5. Lo anterior aplica a todas las categorías que usan esta pantalla; los filtros de papel y estado solo salen si la
+   categoría es NPC o criatura.
+6. Prueba en `commonTest` del filtro y el orden (combinaciones y lista vacía).
+
+## Tarea A1 (agy, rama `v032-chicos-agy`): contraste de los grises
+
+1. Agrega una prueba (en `KitTest.kt` o nueva) que recorra **todas** las paletas de `ui/kit/Palettes.kt` y compruebe con
+   `core/Contrast.kt` que `muted` y `text` tienen al menos 4.5:1 contra `bg` y contra `surface`.
+2. Si alguna falla, ajusta solo el valor de `muted` de esa paleta hasta que pase, cambiando lo menos posible el tono.
+3. Nada más: no toques pantallas.
+
+## Tarea A2 (agy, misma rama, después de A1): `scripts/check-repo.sh`
+
+1. Script de bash que falle (exit 1) si algún `.kt` de `app/` pasa de 800 líneas, si hay `Color(0x` en `ui/` fuera de
+   `ui/kit/`, o si hay `import androidx.compose.material3` en `ui/` fuera de `ui/kit/`. Que imprima cada archivo y la regla.
+2. Revisa primero que el repo actual pase; si algo existente falla, **no lo arregles**: anótalo en el resumen y deja esa
+   regla como aviso (sin fallar) para ese caso.
+3. Agrega un paso en `.github/workflows/compilar.yml` que lo corra antes de compilar.
+
+## Lo que hace Claude (rama `v032-claude`)
+- Auditoría de bugs lógicos y el bug del Copo (cerrar una ficha y ya no abrir otra).
+- Diseño con Matsuki y construcción del motor de plantilla de sistema (5e 2014), fichas en modo lectura, hoja y
+  bestiario desde la plantilla. Las tareas de interfaz que dependan de eso se escriben aquí cuando el diseño esté listo.
+
+## Tarea A3 (agy, misma rama, después de A2): salud de campaña (solo lógica)
+
+1. Nuevo `core/CampaignHealth.kt` con una función pura `campaignHealth(c: Campaign): HealthReport` que liste:
+   fichas huérfanas (sin `parentId`, `placeId`, `factionId`, sin relaciones y sin nodo en el tablero), `@` rotos
+   (reusa la función de `CampaignOps.kt` que da los nombres mencionados sin ficha, línea ~147) y referencias a ids
+   que ya no existen (`parentId`, `placeId`, `factionId`, `familyId`). Ignora las fichas archivadas.
+2. Prueba en `commonTest` con una campaña chica que tenga un caso de cada tipo y otra sin problemas.
+3. Sin interfaz: la pantalla la hace otro agente después.
+
+## Tarea C2 (Codex, rama `v032-tarjetas-codex`, después de C1): tarjeta flotante, clic derecho y selección múltiple
+
+1. **Tarjeta flotante de ficha:** al pasar el mouse (en Android, al dejar presionado) sobre los sellos de fichas
+   mencionadas y "Mencionado en" (`EntryPanel.kt` ~294 y ~306, `TimeScreen.kt` ~540), sale una tarjeta chica con retrato
+   o inicial, nombre, categoría, papel y estado si es NPC, facción y lugar, y las 3 primeras líneas del resumen.
+   Componente nuevo en `ui/kit/` o `ui/EntryHoverCard.kt`, reusando la forma de `YTooltip` (Overlays.kt). Nada de Material 3.
+2. **Menú de clic derecho** en las tarjetas y filas de la lista (`EntryCards.kt`): Abrir, Archivar o Desarchivar,
+   Copiar nombre y Eliminar (con confirmación usando `YDialog`). Reusa las funciones de `AppState`/`CampaignOps` que ya
+   existen para archivar y borrar; si no existe alguna, agrégala en `core/` con prueba.
+3. **Selección múltiple** en la lista: Ctrl+clic agrega o quita, Shift+clic selecciona un rango. Con algo seleccionado
+   aparece una barra arriba de la lista con "N seleccionadas", Archivar, Agregar etiqueta, Eliminar (con confirmación)
+   y Quitar selección. Esc quita la selección (por el `EscapeEffect` existente). Cada acción es **un solo**
+   `state.update { … }` para que deshacer funcione de una vez.
+4. Lógica de selección por rango como función pura en `core/` con prueba.
