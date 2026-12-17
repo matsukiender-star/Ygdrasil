@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.RemoveRedEye
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Whatshot
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -110,7 +112,7 @@ internal fun EntryCard(
         }
     }) {
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 108.dp)
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 124.dp)
             .clip(YShape).background(colors.bg)
             .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.line, YShape)
             .clickable { if (onSelect != null) onSelect(ctrlDown, shiftDown) else onClick() },
@@ -118,7 +120,7 @@ internal fun EntryCard(
     ) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(categoryColor))
         Box(
-            Modifier.padding(9.dp).size(76.dp).clip(YShape).background(categoryColor),
+            Modifier.padding(8.dp).width(104.dp).fillMaxHeight().clip(YShape).background(categoryColor),
             contentAlignment = Alignment.Center,
         ) {
             if (image != null) {
@@ -172,11 +174,19 @@ internal fun EntryCard(
                     c.entries.firstOrNull { it.id == e.placeId }?.name,
                 ).joinToString(" · ")
                 if (subtitle.isNotBlank()) {
-                    YText(subtitle, style = Yg.type.small, color = colors.muted, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        app.odin.ui.kit.YIcon(Icons.Outlined.Place, null, tint = colors.muted, size = 15.dp)
+                        YText(subtitle, style = Yg.type.small, color = colors.muted, maxLines = 1)
+                    }
+                }
+                e.npc?.fields?.get("occupation")?.takeIf { it.isNotBlank() }?.let { occupation ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        app.odin.ui.kit.YIcon(Icons.Outlined.WorkOutline, null, tint = colors.muted, size = 15.dp)
+                        YText(occupation, style = Yg.type.small, color = colors.text, maxLines = 1)
+                    }
                 }
             }
-            val description = e.summary.ifBlank { e.npc?.fields?.get("occupation").orEmpty() }
-            if (description.isNotBlank()) YText(description, style = Yg.type.small, maxLines = 2)
+            if (e.summary.isNotBlank()) YText(e.summary, style = Yg.type.small, maxLines = 2)
             if (e.isPrivate) YText("SECRETO", style = Yg.type.small, color = colors.danger, maxLines = 1)
         }
     }

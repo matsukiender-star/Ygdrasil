@@ -4,18 +4,23 @@ package app.odin.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.TableRows
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.Category
@@ -103,7 +111,7 @@ fun EntryListScreen(
             )
             extraActions()
             YPicker("Ordenar", sort.label(), EntryListSort.entries, { it.label() }, { sort = it })
-            YButton(if (table) "Tarjetas" else "Tabla", { table = !table })
+            EntryViewToggle(table = table, onSelect = { table = it })
             YCheckbox(showArchived, { showArchived = it }, "Ver archivadas")
         }
         if (selectedIds.isNotEmpty()) {
@@ -211,6 +219,34 @@ fun EntryListScreen(
         }, kind = YButtonKind.FILLED)
         YButton("Cancelar", { showTagDialog = false })
     }) { YTextField(bulkTag, { bulkTag = it }, placeholder = "Etiqueta") }
+}
+
+@Composable
+private fun EntryViewToggle(table: Boolean, onSelect: (Boolean) -> Unit) {
+    val colors = Yg.c
+    Row(
+        Modifier.clip(YShape).border(1.dp, colors.line, YShape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        EntryViewOption("Tabla", Icons.Outlined.TableRows, selected = table) { onSelect(true) }
+        Box(Modifier.width(1.dp).height(34.dp).background(colors.line))
+        EntryViewOption("Tarjetas", Icons.Outlined.GridView, selected = !table) { onSelect(false) }
+    }
+}
+
+@Composable
+private fun EntryViewOption(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val colors = Yg.c
+    Row(
+        Modifier.background(if (selected) colors.accent else Color.Transparent)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        app.odin.ui.kit.YIcon(icon, null, tint = if (selected) colors.onAccent else colors.text, size = 18.dp)
+        YText(label, style = Yg.type.label, color = if (selected) colors.onAccent else colors.text, maxLines = 1)
+    }
 }
 
 private fun EntryListSort.label(): String = when (this) {

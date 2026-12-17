@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -110,7 +111,7 @@ internal val categoryIcons = mapOf(
     Category.NOTE to Icons.Outlined.Description,
 )
 
-private val tabIcons = mapOf(
+internal val tabIcons = mapOf(
     Tab.BOARD to Icons.Outlined.AccountTree,
     Tab.PLAYERS to Icons.Outlined.Groups,
     Tab.NPCS to Icons.Outlined.People,
@@ -149,55 +150,70 @@ private val actionsByTab = mapOf(
 fun CampaignScreen(state: AppState, campaign: Campaign) {
     // En la vista para la mesa todo se dibuja con la campaña enmascarada (lo secreto como "???") y no se edita.
     val c = if (state.tableView) remember(campaign) { TableView.mask(campaign) } else campaign
-    Column(Modifier.fillMaxSize().ygBackground(Yg.c.bg)) {
-        TopBar(state, c)
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(Modifier.fillMaxSize()) {
-                val fullSheet = if (state.tab == Tab.PLAYERS && !state.tableView) {
-                    state.entry(state.fullPlayerSheetId)?.takeIf { it.category == Category.PLAYER }
-                } else null
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    when (state.tab) {
-                        Tab.BOARD -> BoardScreen(state, c)
-                        Tab.PLAYERS -> if (fullSheet != null) {
-                            PlayerSheetScreen(state, c, fullSheet)
-                        } else {
-                            EntryListScreen(
-                                state, c, listOf(Category.PLAYER),
-                                onOpen = { state.openPlayerSheet(it.id) },
-                                onNew = { state.openPlayerSheet(state.newEntry(Category.PLAYER).id) },
-                            )
-                        }
-                        Tab.NPCS -> EntryListScreen(state, c, listOf(Category.CHARACTER))
-                        Tab.PLACES -> EntryListScreen(state, c, listOf(Category.PLACE))
-                        Tab.BESTIARY -> BestiaryScreen(state, c)
-                        Tab.ENTRIES -> EntryListScreen(state, c, Category.entries.toList(), chooser = true)
-                        Tab.GENERATORS -> GeneratorsScreen(state)
-                        Tab.TIME -> TimeScreen(state, c)
-                        Tab.LIBRARY -> LibraryScreen(state, c)
+    BoxWithConstraints(Modifier.fillMaxSize().ygBackground(Yg.c.bg)) {
+        val narrow = maxWidth < 1100.dp
+        Column(Modifier.fillMaxSize()) {
+            TopBar(state, c)
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxSize()) {
+                    if (state.playerFilePath == null) {
+                        SideNav(
+                            selected = state.tab,
+                            collapsedByDefault = narrow,
+                            onSelect = { tab ->
+                                state.tab = tab
+                                state.fullPlayerSheetId = null
+                                state.openEntryId = null
+                                state.campaignInfoOpen = false
+                            },
+                        )
                     }
-                }
-                // Con la hoja completa abierta, el panel lateral sigue sirviendo para abrir otras fichas (menciones, objetos, búsqueda).
-                val open = state.entry(state.openEntryId)?.takeIf { it.id != fullSheet?.id && !state.tableView }
-                AnimatedVisibility(open != null) {
-                    if (open != null) {
+                    val fullSheet = if (state.tab == Tab.PLAYERS && !state.tableView) {
+                        state.entry(state.fullPlayerSheetId)?.takeIf { it.category == Category.PLAYER }
+                    } else null
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        when (state.tab) {
+                            Tab.BOARD -> BoardScreen(state, c)
+                            Tab.PLAYERS -> if (fullSheet != null) {
+                                PlayerSheetScreen(state, c, fullSheet)
+                            } else {
+                                EntryListScreen(
+                                    state, c, listOf(Category.PLAYER),
+                                    onOpen = { state.openPlayerSheet(it.id) },
+                                    onNew = { state.openPlayerSheet(state.newEntry(Category.PLAYER).id) },
+                                )
+                            }
+                            Tab.NPCS -> EntryListScreen(state, c, listOf(Category.CHARACTER))
+                            Tab.PLACES -> EntryListScreen(state, c, listOf(Category.PLACE))
+                            Tab.BESTIARY -> BestiaryScreen(state, c)
+                            Tab.ENTRIES -> EntryListScreen(state, c, Category.entries.toList(), chooser = true)
+                            Tab.GENERATORS -> GeneratorsScreen(state)
+                            Tab.TIME -> TimeScreen(state, c)
+                            Tab.LIBRARY -> LibraryScreen(state, c)
+                        }
+                    }
+                    // Con la hoja completa abierta, el panel lateral sigue sirviendo para abrir otras fichas (menciones, objetos, búsqueda).
+                    val open = state.entry(state.openEntryId)?.takeIf { it.id != fullSheet?.id && !state.tableView }
+                    AnimatedVisibility(open != null) {
+                        if (open != null) {
+                            Row {
+                                Spacer(Modifier.width(10.dp))
+                                EntryPanel(state, c, open, Modifier.width(520.dp).fillMaxHeight())
+                            }
+                        }
+                    }
+                    AnimatedVisibility(open == null && state.campaignInfoOpen) {
                         Row {
                             Spacer(Modifier.width(10.dp))
-                            EntryPanel(state, c, open, Modifier.width(520.dp).fillMaxHeight())
+                            CampaignInfoPanel(state, c, Modifier.width(420.dp).fillMaxHeight())
                         }
-                    }
-                }
-                AnimatedVisibility(open == null && state.campaignInfoOpen) {
-                    Row {
-                        Spacer(Modifier.width(10.dp))
-                        CampaignInfoPanel(state, c, Modifier.width(420.dp).fillMaxHeight())
                     }
                 }
             }
-        }
-        if (!state.tableView && state.playerFilePath == null) {
-            YDivider()
-            BottomBar(state)
+            if (!state.tableView && state.playerFilePath == null) {
+                YDivider()
+                BottomBar(state)
+            }
         }
     }
     if (state.searchOpen) SearchDialog(state, c)
@@ -217,62 +233,78 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
 private fun TopBar(state: AppState, c: Campaign) {
     var menu by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val screenWidth = maxWidth
-    val compact = screenWidth < 1350.dp
-    YTopBar {
-        Box {
-            YTopBarIconButton(Icons.Outlined.Menu, "Menú") { menu = true }
-            YMenu(menu, { menu = false }) {
-                YMenuItem("Volver a la repisa", { menu = false; state.closeCampaign() }, Icons.Outlined.Home)
-                YMenuItem("Exportar campaña (.ygd)", { menu = false; state.exportCampaign() }, Icons.Outlined.Download)
-                YMenuItem("Configuración", { menu = false; state.settingsOpen = true }, Icons.Outlined.Settings)
-                YMenuItem("Atajos de teclado (F1)", { menu = false; state.shortcutsOpen = true }, Icons.Outlined.Keyboard)
-                if (compact) {
-                    YMenuItem(if (state.tableView) "Salir de vista para la mesa" else "Vista para la mesa", { menu = false; state.toggleTableView() }, Icons.Outlined.Visibility)
-                    YMenuItem("Tirar dados", { menu = false; state.diceRollerOpen = true }, Icons.Outlined.Casino)
-                    YMenuItem("Buscar", { menu = false; state.searchOpen = true }, Icons.Outlined.Search)
+        val compact = maxWidth < 1250.dp
+        YTopBar {
+            if (compact) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TopBarMenu(state, menu, { menu = it }, compact)
+                        CampaignName(c.name, Modifier.padding(horizontal = 6.dp).widthIn(max = 180.dp))
+                        Spacer(Modifier.weight(1f))
+                        TopBarActions(state)
+                    }
+                    if (state.playerFilePath == null) {
+                        NavigationTabs(state, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()))
+                    }
                 }
-                YMenuDivider()
-                YMenuItem("Deshacer (Ctrl+Z)", { menu = false; state.undoLast() }, Icons.AutoMirrored.Outlined.Undo)
-                YMenuItem("Rehacer (Ctrl+Shift+Z)", { menu = false; state.redoLast() }, Icons.AutoMirrored.Outlined.Redo)
-                YMenuDivider()
-                MenuSectionLabel("Apariencia")
-                BaseTheme.entries.forEach { base ->
-                    val active = state.settings.base == base
-                    YMenuItem(
-                        base.label,
-                        { menu = false; state.setBase(base) },
-                        icon = if (active) Icons.Outlined.Check else null,
-                        selected = active,
-                    )
-                }
-                YMenuDivider()
-                MenuSectionLabel("Tamaño")
-                UiScale.entries.forEach { scale ->
-                    val active = state.settings.scale == scale
-                    YMenuItem(
-                        scale.label,
-                        { menu = false; state.setScale(scale) },
-                        icon = if (active) Icons.Outlined.Check else null,
-                        selected = active,
-                    )
-                }
+            } else {
+                TopBarMenu(state, menu, { menu = it }, compact)
+                CampaignName(c.name, Modifier.widthIn(max = 240.dp).padding(horizontal = 6.dp))
+                if (state.playerFilePath == null) NavigationTabs(state)
+                Spacer(Modifier.weight(1f))
+                TopBarActions(state)
             }
         }
-        if (!compact) YText(
-            c.name.uppercase(), style = Yg.type.title, color = YOnBar, maxLines = 1,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
-        if (state.playerFilePath == null) NavigationTabs(state, Modifier.weight(1f))
-        if (!compact) {
-            YTopBarIconButton(if (state.tableView) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (state.tableView) "Salir de la vista para la mesa" else "Vista para la mesa (esconde lo secreto)") { state.toggleTableView() }
-            YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
+    }
+}
+
+@Composable
+private fun CampaignName(name: String, modifier: Modifier = Modifier) {
+    YText(name, modifier, style = Yg.type.title, color = YOnBar, maxLines = 2)
+}
+
+@Composable
+private fun TopBarMenu(state: AppState, open: Boolean, setOpen: (Boolean) -> Unit, compact: Boolean) {
+    Box {
+        YTopBarIconButton(Icons.Outlined.Menu, "Menú") { setOpen(true) }
+        YMenu(open, { setOpen(false) }) {
+            YMenuItem("Volver a la repisa", { setOpen(false); state.closeCampaign() }, Icons.Outlined.Home)
+            YMenuItem("Exportar campaña (.ygd)", { setOpen(false); state.exportCampaign() }, Icons.Outlined.Download)
+            YMenuItem("Configuración", { setOpen(false); state.settingsOpen = true }, Icons.Outlined.Settings)
+            YMenuItem("Atajos de teclado (F1)", { setOpen(false); state.shortcutsOpen = true }, Icons.Outlined.Keyboard)
+            if (compact) {
+                YMenuItem(if (state.tableView) "Salir de vista para la mesa" else "Vista para la mesa", { setOpen(false); state.toggleTableView() }, Icons.Outlined.Visibility)
+                YMenuItem("Tirar dados", { setOpen(false); state.diceRollerOpen = true }, Icons.Outlined.Casino)
+                YMenuItem("Buscar", { setOpen(false); state.searchOpen = true }, Icons.Outlined.Search)
+            }
+            YMenuDivider()
+            YMenuItem("Deshacer (Ctrl+Z)", { setOpen(false); state.undoLast() }, Icons.AutoMirrored.Outlined.Undo)
+            YMenuItem("Rehacer (Ctrl+Shift+Z)", { setOpen(false); state.redoLast() }, Icons.AutoMirrored.Outlined.Redo)
+            YMenuDivider()
+            MenuSectionLabel("Apariencia")
+            BaseTheme.entries.forEach { base ->
+                val active = state.settings.base == base
+                YMenuItem(base.label, { setOpen(false); state.setBase(base) }, if (active) Icons.Outlined.Check else null, active)
+            }
+            YMenuDivider()
+            MenuSectionLabel("Tamaño")
+            UiScale.entries.forEach { scale ->
+                val active = state.settings.scale == scale
+                YMenuItem(scale.label, { setOpen(false); state.setScale(scale) }, if (active) Icons.Outlined.Check else null, active)
+            }
         }
-        if (state.saving && !compact) YText("Guardando…", style = Yg.type.small, color = YOnBar.copy(alpha = 0.85f), maxLines = 1)
-        state.lastError?.let { if (!compact) YText(it, style = Yg.type.small, color = YOnBar, maxLines = 1) }
-        if (!compact) YTopBarIconButton(Icons.Outlined.Search, "Buscar (Ctrl+K)") { state.searchOpen = true }
     }
-    }
+}
+
+@Composable
+private fun TopBarActions(state: AppState) {
+    YTopBarIconButton(
+        if (state.tableView) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+        if (state.tableView) "Salir de la vista para la mesa" else "Vista para la mesa (esconde lo secreto)",
+    ) { state.toggleTableView() }
+    YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
+    YTopBarIconButton(Icons.Outlined.Search, "Buscar (Ctrl+K)") { state.searchOpen = true }
+    YTopBarIconButton(Icons.Outlined.Settings, "Configuración") { state.settingsOpen = true }
 }
 
 @Composable
@@ -292,13 +324,13 @@ private fun NavigationTabs(state: AppState, modifier: Modifier = Modifier) {
                 NavigationOption("Personajes", tabIcons.getValue(Tab.PLAYERS), tab = Tab.PLAYERS),
                 NavigationOption("NPC", tabIcons.getValue(Tab.NPCS), tab = Tab.NPCS),
                 NavigationOption("Facciones", categoryIcons.getValue(Category.FACTION), category = Category.FACTION),
+                NavigationOption("Bestiario", tabIcons.getValue(Tab.BESTIARY), tab = Tab.BESTIARY),
             ),
         ),
         NavigationGroup(
             "Mundo", Icons.Outlined.Place,
             listOf(
                 NavigationOption("Lugares", tabIcons.getValue(Tab.PLACES), tab = Tab.PLACES),
-                NavigationOption("Bestiario", tabIcons.getValue(Tab.BESTIARY), tab = Tab.BESTIARY),
             ),
         ),
         NavigationGroup(
@@ -340,8 +372,12 @@ private data class NavigationOption(
         if (category != null) {
             state.tab = Tab.ENTRIES
             state.entriesCategory = category
+            state.fullPlayerSheetId = null
+            state.openEntryId = null
         } else if (tab != null) {
             state.tab = tab
+            state.fullPlayerSheetId = null
+            state.openEntryId = null
         }
     }
 }
