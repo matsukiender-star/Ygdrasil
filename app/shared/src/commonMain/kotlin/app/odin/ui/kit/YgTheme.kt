@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -14,6 +15,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import app.odin.core.AppSettings
 import app.odin.core.Category
+import app.odin.core.contrastRatio
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -93,6 +95,15 @@ private val LocalYgType = staticCompositionLocalOf { typeOf(FontFamily.SansSerif
 object Yg {
     val c: YgColors @Composable get() = LocalYgColors.current
     val type: YgType @Composable get() = LocalYgType.current
+
+    /** Elige entre los colores de texto y fondo del tema el que mejor contrasta sobre [color]. */
+    @Composable
+    fun inkOn(color: Color): Color {
+        val colors = c
+        val background = color.toArgb().toLong() and 0xFFFFFFFFL
+        fun ratio(candidate: Color) = contrastRatio(candidate.toArgb().toLong() and 0xFFFFFFFFL, background)
+        return if (ratio(colors.text) >= ratio(colors.bg)) colors.text else colors.bg
+    }
 }
 
 /**

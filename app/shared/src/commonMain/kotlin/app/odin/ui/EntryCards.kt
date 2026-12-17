@@ -17,6 +17,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -31,6 +37,8 @@ import androidx.compose.material.icons.outlined.RemoveRedEye
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
@@ -47,7 +54,6 @@ import app.odin.core.Entry
 import app.odin.core.LifeState
 import app.odin.core.StoryRole
 import app.odin.core.classText
-import app.odin.core.contrastRatio
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
@@ -74,26 +80,40 @@ internal fun EntryCard(
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onContextMenu: (() -> Unit)? = null,
+    onSelect: ((ctrl: Boolean, shift: Boolean) -> Unit)? = null,
 ) {
     val colors = Yg.c
     val categoryColor = Yg.run { cat(e.category) }
-    val categoryArgb = categoryColor.toArgb().toLong() and 0xFFFFFFFFL
-    val initialsInk = if (
-        contrastRatio(0xFF000000, categoryArgb) >= contrastRatio(0xFFFFFFFF, categoryArgb)
-    ) {
-        Color(0xFF000000)
-    } else {
-        Color(0xFFFFFFFF)
-    }
+    val initialsInk = Yg.inkOn(categoryColor)
     val resolved = e.portraitPath?.let(state::filePath)
     val image: ImageBitmap? = remember(resolved) {
         resolved?.let { runCatching { state.platform.loadImage(it) }.getOrNull() }
     }
+    var menuOpen by remember(e.id) { androidx.compose.runtime.mutableStateOf(false) }
+    var confirmDelete by remember(e.id) { androidx.compose.runtime.mutableStateOf(false) }
+    var ctrlDown by remember(e.id) { androidx.compose.runtime.mutableStateOf(false) }
+    var shiftDown by remember(e.id) { androidx.compose.runtime.mutableStateOf(false) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    Box(modifier.pointerInput(e.id, onContextMenu) {
+        if (onContextMenu != null) awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                ctrlDown = event.keyboardModifiers.isCtrlPressed
+                shiftDown = event.keyboardModifiers.isShiftPressed
+                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    menuOpen = true
+                    onContextMenu?.invoke()
+                    event.changes.forEach { it.consume() }
+                }
+            }
+        }
+    }) {
     Row(
-        modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 108.dp)
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 108.dp)
             .clip(YShape).background(colors.bg)
             .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.line, YShape)
-            .clickable(onClick = onClick),
+            .clickable { if (onSelect != null) onSelect(ctrlDown, shiftDown) else onClick() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(categoryColor))
@@ -160,14 +180,34 @@ internal fun EntryCard(
             if (e.isPrivate) YText("SECRETO", style = Yg.type.small, color = colors.danger, maxLines = 1)
         }
     }
+    app.odin.ui.kit.YMenu(menuOpen, { menuOpen = false }) {
+        app.odin.ui.kit.YMenuItem("Abrir", onClick = { menuOpen = false; onClick() })
+        app.odin.ui.kit.YMenuItem(if (e.archived) "Desarchivar" else "Archivar", onClick = {
+            menuOpen = false
+            state.update { campaign -> campaign.copy(entries = campaign.entries.map { if (it.id == e.id) it.copy(archived = !it.archived) else it }) }
+        })
+        app.odin.ui.kit.YMenuItem("Copiar nombre", onClick = {
+            menuOpen = false
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(e.name))
+        })
+        app.odin.ui.kit.YMenuItem("Eliminar", onClick = { menuOpen = false; confirmDelete = true })
+    }
+    if (confirmDelete) app.odin.ui.kit.YDialog("Eliminar ficha", { confirmDelete = false }, actions = {
+        app.odin.ui.kit.YButton("Eliminar", onClick = { confirmDelete = false; state.deleteEntry(e.id) }, kind = app.odin.ui.kit.YButtonKind.DANGER)
+        app.odin.ui.kit.YButton("Cancelar", onClick = { confirmDelete = false })
+    }) { YText("Se eliminará ${e.name}. Puedes deshacer esta acción con Ctrl+Z.") }
+    }
 }
 
 @Composable
 internal fun EntryTable(
     entries: List<Entry>,
     c: Campaign,
+    state: AppState,
+    selectedIds: Set<String>,
     modifier: Modifier = Modifier,
     onOpen: (Entry) -> Unit,
+    onSelect: (Entry, Boolean, Boolean) -> Unit,
 ) {
     val colors = Yg.c
     Column(modifier.border(1.dp, colors.line, YShape)) {
@@ -178,8 +218,28 @@ internal fun EntryTable(
         }
         LazyColumn {
             items(entries, key = { it.id }) { entry ->
+                var menuOpen by remember(entry.id) { androidx.compose.runtime.mutableStateOf(false) }
+                var confirmDelete by remember(entry.id) { androidx.compose.runtime.mutableStateOf(false) }
+                var ctrlDown by remember(entry.id) { androidx.compose.runtime.mutableStateOf(false) }
+                var shiftDown by remember(entry.id) { androidx.compose.runtime.mutableStateOf(false) }
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                Box(Modifier.pointerInput(entry.id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            ctrlDown = event.keyboardModifiers.isCtrlPressed
+                            shiftDown = event.keyboardModifiers.isShiftPressed
+                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                menuOpen = true
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                }) {
                 Row(
-                    Modifier.fillMaxWidth().clickable { onOpen(entry) }
+                        Modifier.fillMaxWidth()
+                            .background(if (entry.id in selectedIds) colors.accent.copy(alpha = 0.16f) else Color.Transparent)
+                            .clickable { onSelect(entry, ctrlDown, shiftDown) }
                         .border(0.5.dp, colors.line).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -193,6 +253,20 @@ internal fun EntryTable(
                     ).forEach { value ->
                         YText(value, Modifier.weight(1f), style = Yg.type.small, maxLines = 2)
                     }
+                }
+                app.odin.ui.kit.YMenu(menuOpen, { menuOpen = false }) {
+                    app.odin.ui.kit.YMenuItem("Abrir", onClick = { menuOpen = false; onOpen(entry) })
+                    app.odin.ui.kit.YMenuItem(if (entry.archived) "Desarchivar" else "Archivar", onClick = {
+                        menuOpen = false
+                        state.update { camp -> camp.copy(entries = camp.entries.map { if (it.id == entry.id) it.copy(archived = !it.archived) else it }) }
+                    })
+                    app.odin.ui.kit.YMenuItem("Copiar nombre", onClick = { menuOpen = false; clipboard.setText(androidx.compose.ui.text.AnnotatedString(entry.name)) })
+                    app.odin.ui.kit.YMenuItem("Eliminar", onClick = { menuOpen = false; confirmDelete = true })
+                }
+                if (confirmDelete) app.odin.ui.kit.YDialog("Eliminar ficha", { confirmDelete = false }, actions = {
+                    app.odin.ui.kit.YButton("Eliminar", onClick = { confirmDelete = false; state.deleteEntry(entry.id) }, kind = app.odin.ui.kit.YButtonKind.DANGER)
+                    app.odin.ui.kit.YButton("Cancelar", onClick = { confirmDelete = false })
+                }) { YText("Se eliminará ${entry.name}. Puedes deshacer esta acción con Ctrl+Z.") }
                 }
             }
         }
