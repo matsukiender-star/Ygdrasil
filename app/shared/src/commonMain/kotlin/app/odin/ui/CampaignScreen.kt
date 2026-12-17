@@ -384,14 +384,15 @@ private fun BottomBar(state: AppState) {
         Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val actions = actionsByTab[state.tab].orEmpty()
-            actions.forEach { spec -> BottomAction(spec.icon, spec.label) { runQuickAction(state, spec.action) } }
-            Box {
+        // El d20 (+) siempre al centro: la mitad de las acciones a cada lado, como estaba antes de la C3.
+        val actions = actionsByTab[state.tab].orEmpty()
+        val left = actions.take((actions.size + 1) / 2)
+        val right = actions.drop(left.size)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                left.forEach { spec -> BottomAction(spec.icon, spec.label) { runQuickAction(state, spec.action) } }
+            }
+            Box(Modifier.padding(horizontal = 8.dp)) {
                 YFab(more, "Crear: NPC, facción, lugar…") { more = !more }
                 YFanMenu(
                     open = more,
@@ -401,6 +402,9 @@ private fun BottomBar(state: AppState) {
                     },
                     horizontal = !state.platform.isMobile,
                 )
+            }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)) {
+                right.forEach { spec -> BottomAction(spec.icon, spec.label) { runQuickAction(state, spec.action) } }
             }
         }
     }
