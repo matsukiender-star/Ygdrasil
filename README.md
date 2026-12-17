@@ -141,6 +141,7 @@ $env:JAVA_HOME="$env:LOCALAPPDATA\Programs\jdk-21"
 - [Guía de uso (wiki)](docs/wiki/Home.md): primeros pasos, fichas, personajes, inventario, tablero, importar desde .json, respaldos y preguntas frecuentes.
 - [Desarrollo](docs/desarrollo.md): estructura del código, guardado, pruebas, capturas y cómo publicar.
 - [AGENTS.md](AGENTS.md): reglas para los agentes que trabajan en el repo.
+- [Licencias](docs/LICENCIAS.md): qué contenido y código puede entrar y con qué crédito.
 - [Diseño por etapas](docs/superpowers/specs/2026-11-26-ygdrasil-produccion-design.md) y [planes](docs/superpowers/plans/).
 
 ## Publicar una versión

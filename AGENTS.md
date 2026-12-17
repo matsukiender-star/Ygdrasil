@@ -47,6 +47,14 @@ Kotlin 2.4.20 + Compose Multiplatform 1.12.1. Módulos: `app/shared` (todo), `ap
 - Un bug se arregla en la causa, revisando a todos los que usan esa función.
 - Textos de la interfaz en español de México ("ustedes", nunca "vosotros").
 
+
+## Licencias y contenido
+
+- Antes de opinar o rechazar algo por licencia, lee `docs/LICENCIAS.md` (verde, amarillo y rojo).
+- Verde se implementa sin comentario; amarillo se implementa diciendo la condición en una línea; rojo se reescribe la mecánica o se enlaza.
+- Las mecánicas no tienen derechos de autor; los textos, las tablas y los nombres de marca sí. Cyberpunk RED y Warhammer solo entran como motores propios (pool d10 y percentil sobre BRP/ORC), con nombres y tablas propios.
+- Cada entrada de contenido va en JSON con `fuente`, `licencia` y `autor`. Sin crédito CC-BY visible, la vista está incompleta.
+
 ## Interfaz (desde la etapa 0)
 
 - Estilo aprobado: **plano, inspirado en Nivel 20**, en negro y en blanco, con botones de contorno, esquinas de 0 a 6 px e íconos de línea. Nada relleno ni de caricatura. Detalle en la sección 6 del diseño.
