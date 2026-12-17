@@ -1,0 +1,121 @@
+package app.odin.core.system
+
+import kotlinx.serialization.json.Json
+
+/** Error en un archivo de sistema: dice qué parte falló para que quien lo escribió lo encuentre. */
+class TemplateError(message: String) : Exception(message)
+
+/** Nombre de un concepto en el sistema; si el sistema no lo define, se muestra el id tal cual. */
+fun SystemTemplate.term(key: String): Termino = vocabulario[key] ?: Termino(key)
+
+/** Lee, valida y calcula plantillas de sistema. */
+object SystemRegistry {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Lee y valida un archivo de sistema. Cualquier problema sale como [TemplateError] con el lugar exacto. */
+    fun parse(text: String): SystemTemplate {
+        val t = try {
+            json.decodeFromString(SystemTemplate.serializer(), text)
+        } catch (e: Exception) {
+            throw TemplateError("El archivo de sistema no es JSON válido: ${e.message}")
+        }
+        validate(t)
+        return t
+    }
+
+    /**
+     * Calcula todos los valores de una ficha: modificadores (`mod_<atributo>`), derivados, habilidades y salvaciones.
+     * [inputs] trae los puntajes de los atributos, `nivel` y cualquier valor libre; [training] dice el grado de cada
+     * habilidad o salvación (id del grado de [SystemTemplate.entrenamiento]).
+     */
+    fun compute(t: SystemTemplate, inputs: Map<String, Double>, training: Map<String, String> = emptyMap()): Map<String, Double> {
+        val fns = functions(t)
+        val values = HashMap<String, Double>()
+        t.atributos.forEach { a -> values[a.id] = inputs[a.id] ?: a.inicial }
+        values.putAll(inputs)
+        for (a in t.atributos) if (a.modificador.isNotBlank()) {
+            values["mod_${a.id}"] = Formula.parse(a.modificador).average(FormulaEnv(values + ("valor" to values.getValue(a.id)), fns))
+        }
+        val nodes = nodes(t)
+        for (id in order(nodes)) {
+            val n = nodes.getValue(id)
+            val extra = if (n.trainable) {
+                val grado = t.entrenamiento.firstOrNull { it.id == training[id] }
+                mapOf("entrenamiento" to (grado?.let { Formula.parse(it.suma).average(FormulaEnv(values, fns)) } ?: 0.0))
+            } else emptyMap()
+            values[id] = n.formula.average(FormulaEnv(values + extra, fns))
+        }
+        return values
+    }
+
+    // ---- interno ----
+
+    private class Node(val formula: Formula, val deps: Set<String>, val trainable: Boolean)
+
+    private fun functions(t: SystemTemplate) = t.funciones.associate { it.nombre to FormulaFunction(it.parametros, Formula.parse(it.formula)) }
+
+    /** Derivados, habilidades y salvaciones como nodos de un solo grafo (pueden depender unos de otros). */
+    private fun nodes(t: SystemTemplate): Map<String, Node> {
+        val attrs = t.atributos.associateBy { it.id }
+        val trainingRefs = t.entrenamiento.flatMap { compile("entrenamiento ${it.id}", it.suma).references }.toSet()
+        val out = LinkedHashMap<String, Node>()
+        for (d in t.derivados) {
+            val f = compile("derivado ${d.id}", d.formula)
+            out[d.id] = Node(f, f.references, trainable = false)
+        }
+        for (h in t.habilidades + t.salvaciones) {
+            val attr = attrs[h.atributo]
+            val src = h.total.ifBlank {
+                when {
+                    attr == null -> "entrenamiento"
+                    attr.modificador.isNotBlank() -> "mod_${attr.id} + entrenamiento"
+                    else -> "${attr.id} + entrenamiento"
+                }
+            }
+            val f = compile("habilidad ${h.id}", src)
+            out[h.id] = Node(f, f.references + trainingRefs - "entrenamiento", trainable = true)
+        }
+        return out
+    }
+
+    /** Orden de cálculo (cada nodo después de los que usa). Lanza [TemplateError] si hay un ciclo. */
+    private fun order(nodes: Map<String, Node>): List<String> {
+        val done = LinkedHashSet<String>()
+        val visiting = HashSet<String>()
+        fun visit(id: String, path: List<String>) {
+            if (id in done || id !in nodes) return
+            if (!visiting.add(id)) throw TemplateError("Hay un ciclo entre valores: ${(path + id).joinToString(" → ")}")
+            nodes.getValue(id).deps.forEach { visit(it, path + id) }
+            visiting.remove(id)
+            done += id
+        }
+        nodes.keys.forEach { visit(it, emptyList()) }
+        return done.toList()
+    }
+
+    private fun compile(where: String, src: String): Formula = try {
+        Formula.parse(src)
+    } catch (e: FormulaError) {
+        throw TemplateError("Fórmula inválida en $where: ${e.message}")
+    }
+
+    private fun validate(t: SystemTemplate) {
+        if (t.id.isBlank()) throw TemplateError("El sistema necesita un id")
+        val ids = t.atributos.map { it.id } + t.habilidades.map { it.id } + t.salvaciones.map { it.id } +
+            t.derivados.map { it.id } + t.recursos.map { it.id }
+        ids.groupBy { it }.filter { it.value.size > 1 }.keys.firstOrNull()?.let { throw TemplateError("El id \"$it\" está repetido") }
+        val attrIds = t.atributos.map { it.id }.toSet()
+        for (h in t.habilidades + t.salvaciones) {
+            if (h.atributo.isNotBlank() && h.atributo !in attrIds) {
+                throw TemplateError("La habilidad ${h.id} usa el atributo \"${h.atributo}\", que no existe")
+            }
+        }
+        t.funciones.forEach { compile("función ${it.nombre}", it.formula) }
+        t.atributos.filter { it.modificador.isNotBlank() }.forEach { compile("atributo ${it.id}", it.modificador) }
+        t.recursos.filter { it.maximo.isNotBlank() }.forEach { compile("recurso ${it.id}", it.maximo) }
+        if (t.combate.iniciativa.isNotBlank()) compile("iniciativa", t.combate.iniciativa)
+        (t.hojaPj + t.bloqueCriatura).flatMap { it.campos }.filter { it.formula.isNotBlank() }.forEach { compile("campo ${it.id}", it.formula) }
+        compile("dado de prueba", t.dados.prueba)
+        order(nodes(t))
+    }
+}
