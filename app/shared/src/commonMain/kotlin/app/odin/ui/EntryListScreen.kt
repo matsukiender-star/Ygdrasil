@@ -78,6 +78,7 @@ fun EntryListScreen(
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectionAnchor by remember { mutableStateOf<String?>(null) }
     var confirmBulkDelete by remember { mutableStateOf(false) }
+    var confirmBulkArchive by remember { mutableStateOf(false) }
     var showTagDialog by remember { mutableStateOf(false) }
     var bulkTag by remember { mutableStateOf("") }
     val active = if (chooser) listOf(state.entriesCategory) else categories
@@ -115,10 +116,11 @@ fun EntryListScreen(
             EntryViewToggle(table = table, onSelect = { table = it })
             YCheckbox(showArchived, { showArchived = it }, "Ver archivadas")
         }
+        YText("Ctrl/Mayús+clic para elegir varias", style = Yg.type.small, color = colors.muted)
         if (selectedIds.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 YText("${selectedIds.size} seleccionadas", style = Yg.type.heading)
-                YButton("Archivar", { state.update { camp -> camp.copy(entries = camp.entries.map { if (it.id in selectedIds) it.copy(archived = true) else it }) }; selectedIds = emptySet() })
+                YButton("Archivar", { confirmBulkArchive = true })
                 YButton("Agregar etiqueta", { showTagDialog = true })
                 YButton("Eliminar", { confirmBulkDelete = true }, kind = YButtonKind.DANGER)
                 YButton("Quitar selección", { selectedIds = emptySet(); selectionAnchor = null })
@@ -201,15 +203,28 @@ fun EntryListScreen(
             }
         }
     }
-    if (confirmBulkDelete) YDialog("Eliminar fichas", { confirmBulkDelete = false }, actions = {
-        YButton("Eliminar", {
+    if (confirmBulkArchive) YDialog("Archivar fichas", { confirmBulkArchive = false }, actions = {
+        YButton("Archivar", {
+            val ids = selectedIds
+            state.update { camp -> camp.copy(entries = camp.entries.map { if (it.id in ids) it.copy(archived = true) else it }) }
+            selectedIds = emptySet(); selectionAnchor = null
+            confirmBulkArchive = false
+        }, kind = YButtonKind.FILLED)
+        YButton("Cancelar", { confirmBulkArchive = false })
+    }) { YText("Se archivarán ${selectedIds.size} fichas. Puedes deshacerlo con ${state.undoKey()}.") }
+    if (confirmBulkDelete) ConfirmDeleteDialog(
+        state,
+        title = "Eliminar fichas",
+        what = "${selectedIds.size} fichas",
+        onConfirm = {
             val ids = selectedIds
             state.update { camp -> ids.fold(camp) { acc, id -> CampaignOps.deleteEntry(acc, id, nowMillis()) } }
             if (state.openEntryId in ids) state.openEntryId = null
-            selectedIds = emptySet(); selectionAnchor = null; confirmBulkDelete = false
-        }, kind = YButtonKind.DANGER)
-        YButton("Cancelar", { confirmBulkDelete = false })
-    }) { YText("Se eliminarán ${selectedIds.size} fichas. Puedes deshacer la acción con Ctrl+Z.") }
+            selectedIds = emptySet(); selectionAnchor = null
+            confirmBulkDelete = false
+        },
+        onDismiss = { confirmBulkDelete = false },
+    )
     if (showTagDialog) YDialog("Agregar etiqueta", { showTagDialog = false }, actions = {
         YButton("Agregar", {
             val tag = bulkTag.trim()

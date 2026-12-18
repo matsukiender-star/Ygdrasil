@@ -150,7 +150,7 @@ internal fun EquipmentDialog(
             YTextField(profile.damageType, { profile = profile.copy(damageType = it) }, Modifier.width(120.dp), label = "Tipo daño", placeholder = "Cortante")
             YTextField(profile.versatile, { profile = profile.copy(versatile = it) }, Modifier.width(110.dp), label = "Versátil", placeholder = "1d10 + 3")
             YTextField(profile.range, { profile = profile.copy(range = it) }, Modifier.width(120.dp), label = "Alcance", placeholder = "150/600 pies")
-            YTextField(profile.armorClass, { profile = profile.copy(armorClass = it) }, Modifier.width(110.dp), label = "CA", placeholder = "12 + Des")
+            YTextField(profile.armorClass, { profile = profile.copy(armorClass = it) }, Modifier.width(110.dp), label = termShort("ac"), placeholder = "12 + ${termShort("dex")}")
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

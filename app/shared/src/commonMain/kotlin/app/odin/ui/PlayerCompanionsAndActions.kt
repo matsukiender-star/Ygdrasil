@@ -112,7 +112,7 @@ internal fun PlayerCompanionsSection(state: AppState, c: Campaign, e: Entry, sav
             label = "Añadir compañero",
             current = "Elegir criatura o NPC…",
             options = candidates,
-            optionLabel = { "${it.name} (${it.category.singular})" },
+            optionLabel = { "${it.name} (${it.category.displaySingular()})" },
             onPick = { picked -> save(e.copy(player = p.copy(companionIds = (p.companionIds + picked.id).distinct()))) },
         )
     } else if (companions.isEmpty()) {
@@ -131,7 +131,7 @@ internal fun PlayerCompanionsSection(state: AppState, c: Campaign, e: Entry, sav
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(Modifier.weight(1f)) {
                             YText(comp.name, style = Yg.type.label, maxLines = 1)
-                            YText(comp.category.singular, style = Yg.type.small, color = colors.muted)
+                            YText(comp.category.displaySingular(), style = Yg.type.small, color = colors.muted)
                         }
                         YText(
                             "Abrir",
@@ -144,7 +144,7 @@ internal fun PlayerCompanionsSection(state: AppState, c: Campaign, e: Entry, sav
                         })
                     }
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatPill("CA", "${stats.armorClass}")
+                        StatPill(termShort("ac"), "${stats.armorClass}")
                         HpChipButton(stats, onClick = { hpCompanionId = comp.id })
                         Spacer(Modifier.weight(1f))
                     }

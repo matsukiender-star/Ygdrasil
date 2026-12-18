@@ -13,12 +13,15 @@ import app.odin.ui.kit.YDialog
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.YgTheme
+import app.odin.core.system.BuiltInSystems
+import app.odin.core.system.rules
 import app.odin.ui.shelf.ShelfScreen
 
 @Composable
 fun App(state: AppState) {
     YgTheme(state.settings, state.campaign?.theme) {
-        CompositionLocalProvider(LocalEscapeStack provides state.escape) {
+        val system = state.campaign?.rules ?: BuiltInSystems.dnd5e2014
+        CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system) {
             Box(Modifier.fillMaxSize().background(Yg.c.bg)) {
                 val c = state.campaign
                 if (c == null) ShelfScreen(state) else CampaignScreen(state, c)

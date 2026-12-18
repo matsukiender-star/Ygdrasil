@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,12 +28,14 @@ import app.odin.resources.Res
 import app.odin.resources.ygdrasil
 import androidx.compose.ui.graphics.ColorFilter
 import app.odin.ui.AppState
+import app.odin.ui.SettingsDialog
 import app.odin.ui.createCampaign
 import app.odin.ui.kit.YOnBar
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.YToast
 import app.odin.ui.kit.YTopBar
 import app.odin.ui.kit.YTopBarButton
+import app.odin.ui.kit.YTopBarIconButton
 import app.odin.ui.kit.Yg
 import app.odin.ui.openPlayerFile
 import app.odin.ui.trashCampaign
@@ -69,6 +72,7 @@ fun ShelfScreen(state: AppState) {
                     maxLines = 1,
                 )
             }
+            YTopBarIconButton(Icons.Outlined.Settings, "Configuración") { state.settingsOpen = true }
             YTopBarButton("Mi personaje", onClick = { openPlayerFile(state) }, icon = Icons.Outlined.Person)
             YTopBarButton("Importar", onClick = { state.importCampaign() }, icon = Icons.Outlined.Upload)
         }
@@ -121,5 +125,6 @@ fun ShelfScreen(state: AppState) {
     if (trashOpen) {
         TrashDialog(state = state, onDismiss = { trashOpen = false })
     }
+    if (state.settingsOpen) SettingsDialog(state, null)
     YToast(state.toast)
 }

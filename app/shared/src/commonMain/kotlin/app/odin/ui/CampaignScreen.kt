@@ -237,16 +237,19 @@ private fun CampaignName(name: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun TopBarMenu(state: AppState, open: Boolean, setOpen: (Boolean) -> Unit) {
+    val helpShortcut = Shortcuts.describe(Shortcuts.bindings(state.settings.shortcuts).getValue(ShortcutAction.HELP))
+    val undoShortcut = state.undoKey()
+    val redoShortcut = Shortcuts.describe(Shortcuts.bindings(state.settings.shortcuts).getValue(ShortcutAction.REDO))
     Box {
         YTopBarIconButton(Icons.Outlined.Menu, "Menú") { setOpen(true) }
         YMenu(open, { setOpen(false) }) {
             YMenuItem("Volver a la repisa", { setOpen(false); state.closeCampaign() }, Icons.Outlined.Home)
             YMenuItem("Exportar campaña (.ygd)", { setOpen(false); state.exportCampaign() }, Icons.Outlined.Download)
             YMenuItem("Configuración", { setOpen(false); state.settingsOpen = true }, Icons.Outlined.Settings)
-            YMenuItem("Atajos de teclado (F1)", { setOpen(false); state.shortcutsOpen = true }, Icons.Outlined.Keyboard)
+            YMenuItem("Atajos de teclado ($helpShortcut)", { setOpen(false); state.shortcutsOpen = true }, Icons.Outlined.Keyboard)
             YMenuDivider()
-            YMenuItem("Deshacer (Ctrl+Z)", { setOpen(false); state.undoLast() }, Icons.AutoMirrored.Outlined.Undo)
-            YMenuItem("Rehacer (Ctrl+Shift+Z)", { setOpen(false); state.redoLast() }, Icons.AutoMirrored.Outlined.Redo)
+            YMenuItem("Deshacer ($undoShortcut)", { setOpen(false); state.undoLast() }, Icons.AutoMirrored.Outlined.Undo)
+            YMenuItem("Rehacer ($redoShortcut)", { setOpen(false); state.redoLast() }, Icons.AutoMirrored.Outlined.Redo)
             YMenuDivider()
             MenuSectionLabel("Apariencia")
             BaseTheme.entries.forEach { base ->
@@ -270,7 +273,8 @@ private fun TopBarActions(state: AppState) {
         if (state.tableView) "Salir de la vista para la mesa" else "Vista para la mesa (esconde lo secreto)",
     ) { state.toggleTableView() }
     YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
-    YTopBarIconButton(Icons.Outlined.Search, "Buscar (Ctrl+K)") { state.searchOpen = true }
+    val searchShortcut = Shortcuts.describe(Shortcuts.bindings(state.settings.shortcuts).getValue(ShortcutAction.SEARCH))
+    YTopBarIconButton(Icons.Outlined.Search, "Buscar ($searchShortcut)") { state.searchOpen = true }
     YTopBarIconButton(Icons.Outlined.Settings, "Configuración") { state.settingsOpen = true }
 }
 

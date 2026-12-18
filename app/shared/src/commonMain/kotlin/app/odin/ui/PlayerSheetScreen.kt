@@ -63,7 +63,7 @@ import app.odin.ui.kit.cat
 private enum class SheetTab(val label: String) {
     COMBAT("Combate"),
     FEATURES("Rasgos"),
-    SPELLS("Conjuros"),
+    SPELLS(""),
     INVENTORY("Inventario"),
     STORY("Historia"),
     RELATIONS("Relaciones"),
@@ -143,7 +143,7 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         YText(
-                            t.label.uppercase(),
+                            (if (t == SheetTab.SPELLS) term("spells") else t.label).uppercase(),
                             style = Yg.type.label,
                             color = if (on) colors.onAccent else colors.text,
                             maxLines = 1,
@@ -201,7 +201,7 @@ private fun PlayerSheetHeader(state: AppState, e: Entry, save: (Entry) -> Unit) 
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                YTextField(e.name, { save(e.copy(name = it)) }, Modifier.width(240.dp), label = "Personaje", placeholder = "Nombre del PJ")
+                YTextField(e.name, { save(e.copy(name = it)) }, Modifier.width(240.dp), label = "Personaje", placeholder = "Nombre del personaje")
                 YTextField(p.playerName, { setP(p.copy(playerName = it)) }, Modifier.width(200.dp), label = "Jugador", placeholder = "Quién lo lleva")
                 YTextField(p.race, { setP(p.copy(race = it)) }, Modifier.width(180.dp), label = "Raza", placeholder = "Elfo, humano…")
             }
@@ -221,7 +221,7 @@ private fun PlayerSheetHeader(state: AppState, e: Entry, save: (Entry) -> Unit) 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 YTextField(p.background, { setP(p.copy(background = it)) }, Modifier.width(180.dp), label = "Trasfondo", placeholder = "Acólito, soldado…")
                 YTextField(p.alignment, { setP(p.copy(alignment = it)) }, Modifier.width(180.dp), label = "Alineamiento", placeholder = "Caótico bueno…")
-                NumberBox("XP", p.xp, Modifier.width(104.dp), maxDigits = 7) { setP(p.copy(xp = it)) }
+                NumberBox(termShort("xp"), p.xp, Modifier.width(104.dp), maxDigits = 7) { setP(p.copy(xp = it)) }
             }
         }
     }

@@ -52,7 +52,7 @@ private fun EntryPreview(entry: Entry, campaign: Campaign, state: AppState) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             YText(entry.name, style = Yg.type.heading, maxLines = 2)
-            YText(entry.category.singular, style = Yg.type.small, color = colors.muted)
+            YText(entry.category.displaySingular(), style = Yg.type.small, color = colors.muted)
             entry.npc?.let { npc ->
                 if (npc.role != StoryRole.NONE) YText("Papel: ${npc.role.label}", style = Yg.type.small)
                 if (npc.life != LifeState.UNKNOWN) YText("Estado: ${npc.life.label}", style = Yg.type.small, color = if (npc.life == LifeState.DEAD) colors.danger else colors.text)

@@ -74,21 +74,23 @@ internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entr
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.Bottom,
     ) {
-        NumberBox("CA", s.armorClass, Modifier.width(80.dp)) { setS(s.copy(armorClass = it.coerceIn(0, 40))) }
+        NumberBox(termShort("ac"), s.armorClass, Modifier.width(80.dp)) { setS(s.copy(armorClass = it.coerceIn(0, 40))) }
         HpChipButton(s, onClick = { hpOpen = true })
-        YTextField(s.speed, { setS(s.copy(speed = it)) }, Modifier.width(120.dp), label = "Velocidad")
+        YTextField(s.speed, { setS(s.copy(speed = it)) }, Modifier.width(120.dp), label = term("speed"))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            YText("Iniciativa", style = Yg.type.small, color = colors.muted, maxLines = 1)
+            YText(term("initiative"), style = Yg.type.small, color = colors.muted, maxLines = 1)
             RollText(formatModifier(dexMod), Yg.type.heading) { state.roll("${e.name}: iniciativa" to formatModifier(dexMod)) }
         }
-        NumberBox("Competencia", p.proficiency(), Modifier.width(104.dp), maxDigits = 2) { v ->
+        NumberBox(termShort("prof"), p.proficiency(), Modifier.width(104.dp), maxDigits = 2) { v ->
             setP(p.copy(proficiencyBonus = v.coerceIn(0, 20)).withoutOverridesFor(null))
         }
     }
 
-    SectionTitle("Atributos")
+    SectionTitle(term("abilities"))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Ability.entries.forEach { ab ->
+            val shortName = termShort(ab.key)
+            val abilityName = term(ab.key)
             val score = s.abilities[ab.key] ?: 10
             Column(
                 Modifier.width(86.dp).clip(YShape).background(colors.bg)
@@ -97,8 +99,8 @@ internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entr
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                YText(ab.short, style = Yg.type.small, color = colors.muted)
-                RollText(formatModifier(abilityModifier(score)), Yg.type.title) { state.roll("${e.name}: prueba de ${ab.label}" to formatModifier(abilityModifier(score))) }
+                YText(shortName, style = Yg.type.small, color = colors.muted)
+                RollText(formatModifier(abilityModifier(score)), Yg.type.title) { state.roll("${e.name}: prueba de $abilityName" to formatModifier(abilityModifier(score))) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     YText(
                         "−",
@@ -122,9 +124,10 @@ internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entr
         }
     }
 
-    SectionTitle("Tiradas de salvación")
+    SectionTitle(term("saves"))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Ability.entries.forEach { ab ->
+            val abilityName = term(ab.key)
             val isSave = ab.key in s.savingThrows
             Row(
                 Modifier.widthIn(min = 172.dp).clip(YShape).background(colors.bg)
@@ -138,16 +141,18 @@ internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entr
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 YText(if (isSave) "●" else "○", style = Yg.type.label, color = if (isSave) colors.accent else colors.muted)
-                YText(ab.label, style = Yg.type.small, color = colors.text, modifier = Modifier.weight(1f))
-                RollText(formatModifier(e.saveTotal(ab)), Yg.type.label) { state.roll("${e.name}: salvación de ${ab.label}" to formatModifier(e.saveTotal(ab))) }
+                YText(abilityName, style = Yg.type.small, color = colors.text, modifier = Modifier.weight(1f))
+                RollText(formatModifier(e.saveTotal(ab)), Yg.type.label) { state.roll("${e.name}: salvación de $abilityName" to formatModifier(e.saveTotal(ab))) }
             }
         }
     }
 
-    SectionTitle("Habilidades")
+    SectionTitle(term("skills"))
     YText("Toca una habilidad para alternar: ○ sin competencia · ● competente · ◆ pericia", style = Yg.type.small, color = colors.muted)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Skill.entries.forEach { sk ->
+            val skillName = term(sk.key)
+            val abilityShort = termShort(sk.ability.key)
             val prof = p.skills[sk.key] ?: Proficiency.NONE
             val mark = when (prof) {
                 Proficiency.NONE -> "○"
@@ -159,7 +164,6 @@ internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entr
                 Proficiency.PROFICIENT -> Proficiency.EXPERTISE
                 Proficiency.EXPERTISE -> Proficiency.NONE
             }
-            val abShort = sk.ability.short.lowercase().replaceFirstChar { it.uppercase() }
             Row(
                 Modifier.widthIn(min = 224.dp).clip(YShape).background(colors.bg)
                     .border(1.dp, if (prof != Proficiency.NONE) colors.accent else colors.line, YShape)
@@ -172,8 +176,8 @@ internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entr
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 YText(mark, style = Yg.type.label, color = if (prof != Proficiency.NONE) colors.accent else colors.muted)
-                YText("${sk.label} ($abShort)", style = Yg.type.small, color = colors.text, modifier = Modifier.weight(1f))
-                RollText(formatModifier(e.skillTotal(sk)), Yg.type.label) { state.roll("${e.name}: ${sk.label}" to formatModifier(e.skillTotal(sk))) }
+                YText("$skillName ($abilityShort)", style = Yg.type.small, color = colors.text, modifier = Modifier.weight(1f))
+                RollText(formatModifier(e.skillTotal(sk)), Yg.type.label) { state.roll("${e.name}: $skillName" to formatModifier(e.skillTotal(sk))) }
             }
         }
     }

@@ -225,7 +225,7 @@ private fun DrawScope.drawCard(
         constraints = Constraints(maxWidth = maxW),
     )
     drawText(title, topLeft = Offset(textLeft, tl.y + 8f * scale))
-    val sub = n.entry.npc?.role?.takeIf { it.name != "NONE" }?.label ?: n.entry.category.singular
+    val sub = n.entry.npc?.role?.takeIf { it.name != "NONE" }?.label ?: n.entry.category.displaySingular()
     val subLayout = text.measure(
         sub,
         TextStyle(color = colors.muted.copy(alpha = a), fontSize = (11f * scale).toSp(), fontFamily = FontFamily.SansSerif),

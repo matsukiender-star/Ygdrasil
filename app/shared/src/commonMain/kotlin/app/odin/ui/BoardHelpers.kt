@@ -144,7 +144,7 @@ internal fun BoxScope.BoardStatusLine(
         )
     } else if (hoveredEntry != null) {
         // Descripción al pasar el mouse, como en el boceto aprobado.
-        val desc = hoveredEntry.summary.ifBlank { hoveredEntry.npc?.role?.takeIf { it.name != "NONE" }?.label ?: hoveredEntry.category.singular }
+        val desc = hoveredEntry.summary.ifBlank { hoveredEntry.npc?.role?.takeIf { it.name != "NONE" }?.label ?: hoveredEntry.category.displaySingular() }
         val flags = buildList {
             if (hoveredEntry.npc?.life == LifeState.DEAD) add("Muerto")
             if (hoveredEntry.isPrivate) add("Secreto")

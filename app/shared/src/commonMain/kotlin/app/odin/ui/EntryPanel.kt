@@ -93,7 +93,7 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            YText("FICHA · ${e.category.singular.uppercase()}", style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f))
+            YText("FICHA · ${e.category.displaySingular().uppercase()}", style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f))
             if (e.category != Category.PLAYER && e.npc != null) {
                 YButton(
                     "Generar al azar",
@@ -218,12 +218,12 @@ private fun Header(state: AppState, c: Campaign, e: Entry, save: (Entry) -> Unit
         // En el Copo: de qué ficha cuelga (solo las que la jerarquía permite y sin hacer círculos).
         val parents = remember(c.entries, e.id) { listOf<Entry?>(null) + Hierarchy.possibleParents(c, e) }
         val currentParent = Hierarchy.parentOf(e, c.entries.associateBy { it.id })?.let { id -> c.entries.firstOrNull { it.id == id } }
-        YPicker("En el copo cuelga de", currentParent?.name ?: "La campaña", parents, { it?.let { p -> "${p.name} (${p.category.singular})" } ?: "La campaña" }, { save(Hierarchy.attach(e, it)) })
+        YPicker("En el copo cuelga de", currentParent?.name ?: "La campaña", parents, { it?.let { p -> "${p.name} (${p.category.displaySingular()})" } ?: "La campaña" }, { save(Hierarchy.attach(e, it)) })
         val families = listOf<Entry?>(null) + c.entries.filter { it.category == Category.FAMILY && it.id != e.id }
         if (families.size > 1) {
             YPicker("Familia", c.entries.firstOrNull { it.id == e.familyId }?.name ?: "Ninguna", families, { it?.name ?: "Ninguna" }, { save(e.copy(familyId = it?.id)) })
         }
-        YPicker("Categoría", e.category.singular, Category.entries.toList(), { it.singular }, { cat ->
+        YPicker("Categoría", e.category.displaySingular(), Category.entries.toList(), { it.displaySingular() }, { cat ->
             save(e.withCategory(cat))
         })
         YPicker("¿Lo saben los jugadores?", if (e.isPrivate) "No, es secreto" else "Sí", listOf(false, true), { if (it) "No, es secreto" else "Sí" }, { save(e.copy(isPrivate = it)) })
@@ -328,7 +328,7 @@ internal fun MentionsRow(state: AppState, c: Campaign, e: Entry) {
 internal fun suggestMentions(entries: List<Entry>, text: String, cursor: Int): List<YMentionOption> {
     val q = Mentions.activeQuery(text, cursor) ?: return emptyList()
     return Mentions.suggest(entries, q).map { entry ->
-        YMentionOption(entry.id, entry.name, entry.category.singular, Color(entry.category.color))
+        YMentionOption(entry.id, entry.name, entry.category.displaySingular(), Color(entry.category.color))
     }
 }
 
@@ -348,7 +348,7 @@ private fun PlayerSummaryCard(state: AppState, e: Entry) {
     ) {
         if (line.isNotBlank()) YText(line, style = Yg.type.body, color = colors.text)
         if (s != null) {
-            YText("PG ${s.hitPoints} · CA ${s.armorClass} · Velocidad ${s.speed}", style = Yg.type.small, color = colors.muted)
+            YText("${termShort("hp")} ${s.hitPoints} · ${termShort("ac")} ${s.armorClass} · ${term("speed")} ${s.speed}", style = Yg.type.small, color = colors.muted)
         }
         YButton(
             "Abrir hoja completa",

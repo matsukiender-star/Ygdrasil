@@ -49,22 +49,6 @@ fun YTopBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> U
     )
 }
 
-/** Pestaña pensada para vivir sobre [YTopBar] (texto blanco legible en tema negro y blanco). */
-@Composable
-fun YTopBarTab(text: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
-    val fg = if (selected) YOnBar else YOnBar.copy(alpha = 0.86f)
-    Column(
-        Modifier.clip(YShape).clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 10.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            YIcon(icon, null, tint = fg, size = 18.dp)
-            YText(text.uppercase(), Modifier.padding(start = 6.dp), style = Yg.type.heading, color = fg, maxLines = 1)
-        }
-        Box(Modifier.padding(top = 4.dp).height(2.dp).width(if (selected) 48.dp else 0.dp).background(YOnBar))
-    }
-}
-
 /** Botón de ícono para [YTopBar] con borde suave y tooltip. */
 @Composable
 fun YTopBarIconButton(

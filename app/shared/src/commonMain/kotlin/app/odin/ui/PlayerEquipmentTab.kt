@@ -230,7 +230,7 @@ private fun EquipmentRow(
                         item.baseName.takeIf { it.isNotBlank() && !it.equals(displayName, true) }?.let { "Basado en $it" },
                         prof?.category?.takeIf { it.isNotBlank() },
                         prof?.damage?.takeIf { it.isNotBlank() }?.let { "$it ${prof.damageType}".trim() },
-                        prof?.armorClass?.takeIf { it.isNotBlank() }?.let { "CA $it" },
+                        prof?.armorClass?.takeIf { it.isNotBlank() }?.let { "${termShort("ac")} $it" },
                         item.note.takeIf { it.isNotBlank() },
                     ).joinToString(" · ")
                     if (quick.isNotBlank()) YText(quick, style = Yg.type.small, color = colors.muted, maxLines = 1)
@@ -298,7 +298,7 @@ private fun EquipmentDetails(p: app.odin.core.ItemProfile) {
         p.slot.takeIf { it.isNotBlank() }?.let { "Ranura" to it },
         p.range.takeIf { it.isNotBlank() }?.let { "Alcance" to it },
         p.attackBonus.takeIf { it.isNotBlank() }?.let { "Para golpear" to it },
-        p.armorClass.takeIf { it.isNotBlank() }?.let { "CA" to it },
+        p.armorClass.takeIf { it.isNotBlank() }?.let { termShort("ac") to it },
         p.price.takeIf { it.isNotBlank() }?.let { "Precio" to it },
         p.weight.takeIf { it.isNotBlank() }?.let { "Peso" to it },
     )
