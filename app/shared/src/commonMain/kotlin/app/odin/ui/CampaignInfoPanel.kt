@@ -30,7 +30,10 @@ import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
+import app.odin.ui.kit.YPicker
 import app.odin.ui.kit.Yg
+import app.odin.ui.kit.CampaignTheme
+import app.odin.core.nowMillis
 import app.odin.ui.shelf.CampaignFormDialog
 import app.odin.ui.shelf.CampaignInfo
 
@@ -62,6 +65,15 @@ fun CampaignInfoPanel(state: AppState, campaign: Campaign, modifier: Modifier = 
             }
             // En la vista para la mesa no salen las notas privadas.
             CampaignInfo(campaign, showPrivate = !state.tableView)
+            if (!state.tableView) {
+                YPicker(
+                    "Tema de la campaña",
+                    campaign.theme?.label ?: "El de la app",
+                    listOf<CampaignTheme?>(null) + CampaignTheme.entries,
+                    { it?.label ?: "El de la app" },
+                    { selected -> state.update { it.copy(theme = selected, updatedAt = nowMillis()) } },
+                )
+            }
         }
         if (!state.tableView) {
             YButton("Editar", onClick = { editing = true }, modifier = Modifier.fillMaxWidth(), icon = Icons.Outlined.Edit)

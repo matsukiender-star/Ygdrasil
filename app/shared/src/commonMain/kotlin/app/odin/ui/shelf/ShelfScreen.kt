@@ -28,7 +28,6 @@ import app.odin.resources.Res
 import app.odin.resources.ygdrasil
 import androidx.compose.ui.graphics.ColorFilter
 import app.odin.ui.AppState
-import app.odin.ui.SettingsDialog
 import app.odin.ui.createCampaign
 import app.odin.ui.kit.YOnBar
 import app.odin.ui.kit.YText
@@ -125,6 +124,5 @@ fun ShelfScreen(state: AppState) {
     if (trashOpen) {
         TrashDialog(state = state, onDismiss = { trashOpen = false })
     }
-    if (state.settingsOpen) SettingsDialog(state, null)
     YToast(state.toast)
 }

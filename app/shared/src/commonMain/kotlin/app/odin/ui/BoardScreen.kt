@@ -115,8 +115,13 @@ import kotlin.math.exp
 @Composable
 fun BoardScreen(state: AppState, c: Campaign) {
     var colorMode by remember { mutableStateOf(ColorMode.CATEGORY) }
-    var filter by remember { mutableStateOf(BoardFilter()) }
-    var showAllSnowRelations by remember { mutableStateOf(false) }
+    var filter by remember {
+        mutableStateOf(BoardFilter(
+            showMembership = state.settings.boardShowMembership,
+            showSecrets = state.settings.boardShowSecrets,
+        ))
+    }
+    var showAllSnowRelations by remember { mutableStateOf(state.settings.boardShowAllRelations) }
     var scale by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var hovered by remember { mutableStateOf<String?>(null) }
@@ -517,10 +522,21 @@ fun BoardScreen(state: AppState, c: Campaign) {
             c, skin, colorMode, filter, showAllSnowRelations,
             filtersOpen = state.boardFiltersOpen,
             onToggleFilters = { state.boardFiltersOpen = !state.boardFiltersOpen },
-            onSkin = { state.boardSkin = it },
+            onSkin = {
+                state.boardSkin = it
+                state.changeAppSettings(state.settings.copy(boardLayout = it.toBoardLayout()))
+            },
             onColorMode = { colorMode = it },
-            onFilter = { filter = it },
-            onShowAllSnowRelations = { showAllSnowRelations = it },
+            onFilter = {
+                filter = it
+                if (state.settings.boardShowSecrets != it.showSecrets || state.settings.boardShowMembership != it.showMembership) {
+                    state.changeAppSettings(state.settings.copy(boardShowSecrets = it.showSecrets, boardShowMembership = it.showMembership))
+                }
+            },
+            onShowAllSnowRelations = {
+                showAllSnowRelations = it
+                state.changeAppSettings(state.settings.copy(boardShowAllRelations = it))
+            },
             onRelayout = {
                 state.updateQuiet { camp -> camp.copy(board = emptyList()) }
                 layout.nodes.values.forEach { it.fixed = false; it.x = 0f; it.y = 0f }
