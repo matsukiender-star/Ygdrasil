@@ -1,5 +1,17 @@
 package app.odin.core
 
+// Fuera del objeto: `SrdCreatures.all` se arma al cargarlo y ya usa estos patrones; dentro aún serían null.
+private val sizePatterns: List<Pair<Regex, String>> = listOf(
+    Regex("""\bdiminut[oa]\b""", RegexOption.IGNORE_CASE) to "Diminuto",
+    Regex("""\bpequeñ[oa]\b""", RegexOption.IGNORE_CASE) to "Pequeño",
+    Regex("""\bmedian[oa]\b""", RegexOption.IGNORE_CASE) to "Mediano",
+    Regex("""\bgrande\b""", RegexOption.IGNORE_CASE) to "Grande",
+    Regex("""\benorme\b""", RegexOption.IGNORE_CASE) to "Enorme",
+    Regex("""\b(?:gargantuesc[oa]|gigantesc[oa]|colosal)\b""", RegexOption.IGNORE_CASE) to "Gargantuesco",
+)
+
+private val crPattern = Regex("""\b(\d+/\d+|\d+)\b""")
+
 /**
  * Criaturas del SRD 5.1 (Wizards of the Coast, CC-BY-4.0; ver THIRD_PARTY.md), traducidas y resumidas por nosotros.
  * Los ataques llevan la fórmula de daño tal cual para tirarla con un clic.
@@ -178,16 +190,6 @@ object SrdCreatures {
     const val SOURCE_SRD = "SRD"
     const val SOURCE_CUSTOM = "Propia"
 
-    private val sizePatterns: List<Pair<Regex, String>> = listOf(
-        Regex("""\bdiminut[oa]\b""", RegexOption.IGNORE_CASE) to "Diminuto",
-        Regex("""\bpequeñ[oa]\b""", RegexOption.IGNORE_CASE) to "Pequeño",
-        Regex("""\bmedian[oa]\b""", RegexOption.IGNORE_CASE) to "Mediano",
-        Regex("""\bgrande\b""", RegexOption.IGNORE_CASE) to "Grande",
-        Regex("""\benorme\b""", RegexOption.IGNORE_CASE) to "Enorme",
-        Regex("""\b(?:gargantuesc[oa]|gigantesc[oa]|colosal)\b""", RegexOption.IGNORE_CASE) to "Gargantuesco",
-    )
-
-    private val crPattern = Regex("""\b(\d+/\d+|\d+)\b""")
 
     /** Extrae `(tipo, tamaño)` de una línea descriptiva en español, ej. `"Humanoide pequeño (goblinoide), neutral"`. */
     fun parseCreatureTypeAndSize(line: String): Pair<String, String> {
