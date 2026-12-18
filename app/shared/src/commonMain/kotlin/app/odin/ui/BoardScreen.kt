@@ -183,7 +183,17 @@ fun BoardScreen(state: AppState, c: Campaign) {
     val ui = state.settings.scale.factor
     BoardGraph.categoryColors = state.settings.categoryColors
     // En la vista para la mesa no se agrega nada, así que el Copo va sin las bolitas (+).
-    val snow = remember(c.entries, filter, skin, ui, state.tableView) { if (skin == Skin.SNOW) BoardGraph.snowTree(c, filter, ui, withPlus = !state.tableView) else emptyList() }
+    val snowFull = remember(c.entries, filter, skin, ui, state.tableView) { if (skin == Skin.SNOW) BoardGraph.snowTree(c, filter, ui, withPlus = !state.tableView) else emptyList() }
+    // Ramas plegadas: se vuelve a acomodar sin lo que cuelga de ellas.
+    val snowHidden = remember(snowFull, state.snowCollapsed) { BoardGraph.snowHidden(snowFull, state.snowCollapsed) }
+    val snow = remember(snowFull, snowHidden) {
+        if (snowHidden.isEmpty()) snowFull
+        else {
+            val gone = snowHidden.values.flatten().toSet()
+            BoardGraph.snowTree(c.copy(entries = c.entries.filter { it.id !in gone }), filter, ui, withPlus = !state.tableView)
+        }
+    }
+    val snowParents = remember(snowFull) { BoardGraph.snowParents(snowFull) }
     snowPoints = snow.map { Offset(it.x, it.y) }
     val edges = if (skin == Skin.SNOW || skin == Skin.MANUAL) allEdges.filter { it.type != null } else allEdges
     val snowIcons = Category.entries.associateWith { rememberVectorPainter(if (it == Category.CHARACTER) Icons.Outlined.Person else categoryIcons.getValue(it)) }
@@ -260,6 +270,15 @@ fun BoardScreen(state: AppState, c: Campaign) {
     val currentPlusButtons = rememberUpdatedState({
         if (skin == Skin.SNOW) snowPlusButtons(snow, ui) else emptyList()
     })
+    // Botón de plegar: en cada ficha con rama; se ve al pasar el mouse o si ya está plegada ("+N").
+    val foldButtons = if (skin == Skin.SNOW && !state.tableView) {
+        snow.mapNotNull { n ->
+            val id = n.entryId?.takeIf { !n.plus && it in snowParents } ?: return@mapNotNull null
+            val e = entries[id] ?: return@mapNotNull null
+            snowFoldButton(id, Offset(n.x, n.y), snowRadius(e, ui), snowHidden[id]?.size ?: 0, ui)
+        }
+    } else emptyList()
+    val currentFoldButtons = rememberUpdatedState(foldButtons)
     val labelHits = remember { ArrayList<Pair<BoardEdge, Rect>>() }
 
     Box(
@@ -295,18 +314,25 @@ fun BoardScreen(state: AppState, c: Campaign) {
                                         scale = newScale
                                     } else if (dragging == null) {
                                         val world = (pos - center - pan) / scale
-                                        if (skin == Skin.SNOW) {
+                                        val foldHit = if (skin == Skin.SNOW) hitTestSnowFold(currentFoldButtons.value, world) else null
+                                        if (foldHit != null) {
+                                            hoveredPlusBtn = null
+                                            hovered = foldHit.entryId
+                                            hoveredPlusParent = foldHit.entryId
+                                        } else if (skin == Skin.SNOW) {
                                             val plusHit = hitTestSnowPlus(currentPlusButtons.value(), world)
                                             if (plusHit != null) {
                                                 hoveredPlusBtn = plusHit
-                                                hoveredPlusParent = plusHit.parentId
+                                                hoveredPlusParent = plusHit.parentId ?: SNOW_CENTER
                                                 hovered = null
                                             } else {
                                                 hoveredPlusBtn = null
                                                 val h = hitTest(currentNodes.value(), world, skin, scale)?.entry?.id
                                                 hovered = h
-                                                hoveredPlusParent = h
                                                 hoverCenter = h == null && world.getDistance() < 48f * ui
+                                                // La rama que enseña su (+) se queda hasta pasar por otra ficha o el núcleo:
+                                                // así da tiempo de llegar a la bolita, que está lejos de su ficha.
+                                                if (h != null) hoveredPlusParent = h else if (hoverCenter) hoveredPlusParent = SNOW_CENTER
                                             }
                                         } else {
                                             hoveredPlusBtn = null
@@ -387,6 +413,10 @@ fun BoardScreen(state: AppState, c: Campaign) {
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val world = (p - center - pan) / scale
                             if (skin == Skin.SNOW && !linkMode) {
+                                hitTestSnowFold(currentFoldButtons.value, world)?.let { f ->
+                                    state.snowCollapsed = if (f.entryId in state.snowCollapsed) state.snowCollapsed - f.entryId else state.snowCollapsed + f.entryId
+                                    return@detectTapGestures
+                                }
                                 val plusHit = hitTestSnowPlus(currentPlusButtons.value(), world)
                                 if (plusHit != null) {
                                     plusMenu = plusHit.parentId to p
@@ -458,9 +488,14 @@ fun BoardScreen(state: AppState, c: Campaign) {
                     null
                 }
                 val hasFocusedRel = activeNeighbors != null && activeNeighbors.size > 1
-                drawSnowBranches(snow, colors, toScreen, scale, ui, dim = hasFocusedRel)
+                // Las bolitas (+) solo se ven al pasar el mouse por su ficha (o por el núcleo); en el celular, siempre.
+                val plusVisible = { parent: String? ->
+                    state.platform.isMobile || hoveredPlusBtn?.parentId == parent && hoveredPlusBtn != null ||
+                        (parent ?: SNOW_CENTER) == hoveredPlusParent
+                }
+                drawSnowBranches(snow, colors, toScreen, scale, ui, dim = hasFocusedRel, plusVisible = plusVisible)
                 val relLabels = drawSnowRelations(edges, nodes, snowFocus, showAllSnowRelations, toScreen, scale, ui)
-                drawSnowCenter(bookIcon, campaignCover, colors, toScreen, scale, ui)
+                drawSnowCenter(bookIcon, campaignCover, colors, toScreen, scale, ui, c.name, text, titleFont)
                 drawSnowGroupNodes(snow, colors, toScreen, scale, text, titleFont, ui, dim = hasFocusedRel)
                 nodes.values.forEach { n ->
                     val sel = n.entry.id == state.openEntryId || n.entry.id == hovered || n.entry.id == linkFrom
@@ -484,7 +519,8 @@ fun BoardScreen(state: AppState, c: Campaign) {
                     drawCircle(ring, from.radius * scale, toScreen(pos), style = Stroke(3f))
                 }
                 val plusButtons = snowPlusButtons(snow, ui)
-                plusButtons.forEach { btn ->
+                foldButtons.forEach { f -> if (f.hidden > 0 || f.entryId == hovered) drawSnowFoldButton(f, colors, text, toScreen, scale, ui) }
+                plusButtons.filter { plusVisible(it.parentId) }.forEach { btn ->
                     drawSnowPlusButton(btn, hovered = hoveredPlusBtn?.parentId == btn.parentId && hoveredPlusBtn != null, colors, toScreen, scale, ui)
                 }
                 labelHits += drawRelationLabels(relLabels, colors, skin, scale, ui, text)
@@ -590,3 +626,6 @@ fun BoardScreen(state: AppState, c: Campaign) {
         }
     }
 }
+
+/** Marca del núcleo del Copo en [hoveredPlusParent] (su bolita (+) no tiene ficha padre). */
+private const val SNOW_CENTER = "@centro"

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import app.odin.board.BoardEdge
+import app.odin.board.shownLabel
 import app.odin.core.Category
 import app.odin.core.Entry
 import app.odin.core.LifeState
@@ -106,7 +107,7 @@ fun DrawScope.drawEdges(
             drawArrowHead(curve, b, skin, scale, ui, width, strokeColor)
         }
         if (lit && e.label.isNotBlank() && (focus != null || scale >= labelZoom)) {
-            labels += EdgeLabelItem(e, curve.midpoint(), e.label, base, alpha)
+            labels += EdgeLabelItem(e, curve.midpoint(), e.shownLabel(), base, alpha)
         }
     }
     return labels

@@ -127,6 +127,8 @@ class AppState(
     var entriesCategory by mutableStateOf(Category.FACTION)
     var searchOpen by mutableStateOf(false)
     var boardSkin by mutableStateOf(initialSettings.boardLayout.toSkin())
+    /** Fichas del Copo con su rama plegada (dura mientras la app esté abierta). */
+    var snowCollapsed by mutableStateOf(emptySet<String>())
     var boardFiltersOpen by mutableStateOf(false)
     var relationDraft by mutableStateOf<RelationDraft?>(null)
     var giveDraft by mutableStateOf<GiveDraft?>(null)
