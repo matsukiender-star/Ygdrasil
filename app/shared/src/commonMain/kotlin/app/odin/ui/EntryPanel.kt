@@ -21,7 +21,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Unarchive
@@ -82,6 +85,8 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
     val save: (Entry) -> Unit = { state.saveEntry(it) }
     var confirmDelete by remember(e.id) { mutableStateOf(false) }
     val colors = Yg.c
+    // Una ficha recién creada ("… sin nombre") abre en edición; las demás, en lectura.
+    var editing by remember(e.id) { mutableStateOf(e.name.endsWith(" sin nombre")) }
 
     Column(
         modifier.clip(YShape).background(colors.surface).border(1.dp, colors.line, YShape).padding(16.dp)
@@ -94,7 +99,7 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             YText("FICHA · ${e.category.displaySingular().uppercase()}", style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f))
-            if (e.category != Category.PLAYER && e.npc != null) {
+            if (editing && e.category != Category.PLAYER && e.npc != null) {
                 YButton(
                     "Generar al azar",
                     onClick = {
@@ -111,11 +116,18 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
                     icon = Icons.Outlined.Casino,
                 )
             }
+            YButton(
+                if (editing) "Listo" else "Editar",
+                onClick = { editing = !editing },
+                kind = if (editing) YButtonKind.FILLED else YButtonKind.OUTLINE,
+                icon = if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
+            )
             YIconButton(
                 if (e.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
                 if (e.archived) "Desarchivar" else "Archivar",
                 onClick = { toggleArchive(state, e.id); state.notify(if (e.archived) "\"${e.name}\" desarchivada" else "\"${e.name}\" archivada. Sigue en la campaña, solo se oculta.") },
             )
+            YIconButton(Icons.Outlined.ContentCopy, "Duplicar ficha", onClick = { duplicateEntry(state, e.id) })
             YIconButton(Icons.Outlined.Delete, "Eliminar ficha", onClick = { confirmDelete = true })
             YIconButton(Icons.Outlined.Close, "Cerrar (Esc)", onClick = { state.openEntryId = null })
         }
@@ -131,6 +143,11 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
             }
         }
         YDivider()
+        if (!editing) {
+            EntryReadView(state, c, e)
+            Spacer(Modifier.height(16.dp))
+            return@Column
+        }
         Header(state, c, e, save)
         if (e.category == Category.PLAYER) {
             PlayerSummaryCard(state, e)
@@ -191,7 +208,7 @@ private fun Header(state: AppState, c: Campaign, e: Entry, save: (Entry) -> Unit
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             YTextField(e.name, { save(e.copy(name = it)) }, label = "Nombre", placeholder = "Nombre de la ficha")
-            YTextField(e.nicknames, { save(e.copy(nicknames = it)) }, placeholder = "Apodo, alias…")
+            if (e.category != Category.CREATURE) YTextField(e.nicknames, { save(e.copy(nicknames = it)) }, placeholder = "Apodo, alias…")
             FlowRow {
                 e.npc?.let { p ->
                     if (p.role != StoryRole.NONE) {
@@ -216,9 +233,11 @@ private fun Header(state: AppState, c: Campaign, e: Entry, save: (Entry) -> Unit
         val places = listOf<Entry?>(null) + c.entries.filter { it.category == Category.PLACE && it.id != e.id }
         YPicker("Lugar", c.entries.firstOrNull { it.id == e.placeId }?.name ?: "Ninguno", places, { it?.name ?: "Ninguno" }, { save(e.copy(placeId = it?.id)) })
         // En el Copo: de qué ficha cuelga (solo las que la jerarquía permite y sin hacer círculos).
-        val parents = remember(c.entries, e.id) { listOf<Entry?>(null) + Hierarchy.possibleParents(c, e) }
-        val currentParent = Hierarchy.parentOf(e, c.entries.associateBy { it.id })?.let { id -> c.entries.firstOrNull { it.id == id } }
-        YPicker("En el copo cuelga de", currentParent?.name ?: "La campaña", parents, { it?.let { p -> "${p.name} (${p.category.displaySingular()})" } ?: "La campaña" }, { save(Hierarchy.attach(e, it)) })
+        if (e.category != Category.CREATURE) {
+            val parents = remember(c.entries, e.id) { listOf<Entry?>(null) + Hierarchy.possibleParents(c, e) }
+            val currentParent = Hierarchy.parentOf(e, c.entries.associateBy { it.id })?.let { id -> c.entries.firstOrNull { it.id == id } }
+            YPicker("En el copo cuelga de", currentParent?.name ?: "La campaña", parents, { it?.let { p -> "${p.name} (${p.category.displaySingular()})" } ?: "La campaña" }, { save(Hierarchy.attach(e, it)) })
+        }
         val families = listOf<Entry?>(null) + c.entries.filter { it.category == Category.FAMILY && it.id != e.id }
         if (families.size > 1) {
             YPicker("Familia", c.entries.firstOrNull { it.id == e.familyId }?.name ?: "Ninguna", families, { it?.name ?: "Ninguna" }, { save(e.copy(familyId = it?.id)) })
@@ -256,6 +275,7 @@ private fun NpcSection(e: Entry, p: NpcProfile, save: (Entry) -> Unit) {
         YPicker("Papel", p.role.label, StoryRole.entries.toList(), { it.label }, { setProfile(p.copy(role = it)) })
         YPicker("Estado", p.life.label, LifeState.entries.toList(), { it.label }, { setProfile(p.copy(life = it)) })
         YPicker("Arco", p.arc.label, Arc.entries.toList(), { it.label }, { setProfile(p.copy(arc = it)) })
+        YPicker("Importancia", p.importance.label, app.odin.core.Importance.entries.toList(), { it.label }, { setProfile(p.copy(importance = it)) })
     }
     YText(
         "Candado: secreto, los jugadores aún no lo saben · Chincheta: el generador no lo cambia · Dado: volver a tirar ese campo",
@@ -333,7 +353,7 @@ internal fun suggestMentions(entries: List<Entry>, text: String, cursor: Int): L
 }
 
 @Composable
-private fun PlayerSummaryCard(state: AppState, e: Entry) {
+internal fun PlayerSummaryCard(state: AppState, e: Entry) {
     val colors = Yg.c
     val p = e.player
     val s = e.stats

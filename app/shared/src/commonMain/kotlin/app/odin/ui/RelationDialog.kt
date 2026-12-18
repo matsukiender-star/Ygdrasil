@@ -160,6 +160,20 @@ fun RelationDialog(state: AppState, c: Campaign, draft: RelationDraft) {
             YPicker("De", entryName(sourceId), sorted.map { it.id }, ::entryName, onPick = { syncSlot(it, targetId, mutual) })
             YPicker("A", entryName(targetId), sorted.map { it.id }, ::entryName, onPick = { syncSlot(sourceId, it, mutual) })
         }
+        // Invertir: la misma relación, al revés (se guarda al dar Guardar). Si ya había una flecha de vuelta, se avisa.
+        if (!mutual && sourceId != null && targetId != null) {
+            val s = sourceId
+            val t = targetId
+            YButton("Invertir sentido", onClick = { sourceId = t; targetId = s; confirmDelete = false })
+            val back = if (s != null && t != null) RelationOps.find(c, s, t, false) else null
+            if (back != null && back.id != activeEditId) {
+                YText(
+                    "Ya hay una flecha de ${entryName(s)} a ${entryName(t)}; al guardar, esta la reemplaza.",
+                    style = Yg.type.small,
+                    color = colors.danger,
+                )
+            }
+        }
 
         // Paso 1: Tipo
         YText("1. TIPO DE RELACIÓN", style = Yg.type.small, color = colors.muted)

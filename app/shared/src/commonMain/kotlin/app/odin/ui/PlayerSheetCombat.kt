@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -58,9 +59,39 @@ import app.odin.ui.kit.YText
 import app.odin.ui.kit.YTextField
 import app.odin.ui.kit.Yg
 
-/** Pestaña Combate/Información de la hoja completa de PJ: CA, PG, salvaciones, 18 habilidades, competencias, ataques, acciones y compañeros. */
+/**
+ * Pestaña Combate de la hoja completa de PJ. Según el ancho disponible (ya en dp de la interfaz, así que Muy grande
+ * cuenta menos): una columna, dos (combate | salvaciones y habilidades) o tres (con los rasgos a la derecha).
+ */
 @Composable
 internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entry, save: (Entry) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cols = when {
+            maxWidth >= 1280.dp -> 3
+            maxWidth >= 860.dp -> 2
+            else -> 1
+        }
+        val gap = Arrangement.spacedBy(12.dp)
+        when (cols) {
+            1 -> Column(Modifier.fillMaxWidth(), verticalArrangement = gap) {
+                PlayerCombatMain(state, c, e, save)
+                PlayerSkillsColumn(state, e, save)
+            }
+            else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = gap) { PlayerCombatMain(state, c, e, save) }
+                Column(Modifier.weight(1f), verticalArrangement = gap) { PlayerSkillsColumn(state, e, save) }
+                if (cols == 3) Column(Modifier.weight(1f), verticalArrangement = gap) {
+                    SectionTitle("Rasgos")
+                    PlayerFeaturesTab(e, save)
+                }
+            }
+        }
+    }
+}
+
+/** Columna de combate: CA, PG, velocidad, características, ataques, acciones y compañeros. */
+@Composable
+private fun PlayerCombatMain(state: AppState, c: app.odin.core.Campaign, e: Entry, save: (Entry) -> Unit) {
     val colors = Yg.c
     val s = e.stats ?: StatBlock()
     val p = e.player ?: PlayerProfile()
@@ -124,6 +155,42 @@ internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entr
         }
     }
 
+    SectionTitle("Ataques")
+    s.attacks.forEachIndexed { idx, atk ->
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            YTextField(atk.name, { v -> setS(s.copy(attacks = s.attacks.replaceAt(idx, atk.copy(name = v)))) }, Modifier.weight(1f).widthIn(min = 140.dp), placeholder = "Espada larga")
+            YTextField(atk.bonus, { v -> setS(s.copy(attacks = s.attacks.replaceAt(idx, atk.copy(bonus = v)))) }, Modifier.width(74.dp), placeholder = "+5")
+            YTextField(atk.damage, { v -> setS(s.copy(attacks = s.attacks.replaceAt(idx, atk.copy(damage = v)))) }, Modifier.width(140.dp), placeholder = "1d8+3 cortante")
+            YIconButton(Icons.Outlined.Casino, "Tirar ataque y daño", onClick = {
+                state.roll(*listOfNotNull(
+                    atk.bonus.takeIf { it.isNotBlank() }?.let { "${atk.name}: ataque" to it },
+                    atk.damage.takeIf { it.isNotBlank() }?.let { "${atk.name}: daño" to it },
+                ).toTypedArray())
+            })
+            YIconButton(Icons.Outlined.Close, "Quitar ataque", onClick = {
+                setS(s.copy(attacks = s.attacks.filterIndexed { j, _ -> j != idx }))
+            })
+        }
+    }
+    YButton("Ataque", onClick = { setS(s.copy(attacks = s.attacks + Attack(""))) }, icon = Icons.Outlined.Add)
+    PlayerActionsSection(state, e, save)
+    PlayerCompanionsSection(state, c, e, save)
+    if (hpOpen) HpDialog(e.name, s, onSave = { setS(it) }, onDismiss = { hpOpen = false })
+}
+
+/** Columna de salvaciones, habilidades y otras competencias. */
+@Composable
+private fun PlayerSkillsColumn(state: AppState, e: Entry, save: (Entry) -> Unit) {
+    val colors = Yg.c
+    val s = e.stats ?: StatBlock()
+    val p = e.player ?: PlayerProfile()
+    fun setP(np: PlayerProfile) = save(e.copy(player = np))
+
     SectionTitle(term("saves"))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Ability.entries.forEach { ab ->
@@ -183,33 +250,6 @@ internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entr
     }
 
     OtherProficienciesSection(p, ::setP)
-
-    SectionTitle("Ataques")
-    s.attacks.forEachIndexed { idx, atk ->
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            YTextField(atk.name, { v -> setS(s.copy(attacks = s.attacks.replaceAt(idx, atk.copy(name = v)))) }, Modifier.weight(1f).widthIn(min = 140.dp), placeholder = "Espada larga")
-            YTextField(atk.bonus, { v -> setS(s.copy(attacks = s.attacks.replaceAt(idx, atk.copy(bonus = v)))) }, Modifier.width(74.dp), placeholder = "+5")
-            YTextField(atk.damage, { v -> setS(s.copy(attacks = s.attacks.replaceAt(idx, atk.copy(damage = v)))) }, Modifier.width(140.dp), placeholder = "1d8+3 cortante")
-            YIconButton(Icons.Outlined.Casino, "Tirar ataque y daño", onClick = {
-                state.roll(*listOfNotNull(
-                    atk.bonus.takeIf { it.isNotBlank() }?.let { "${atk.name}: ataque" to it },
-                    atk.damage.takeIf { it.isNotBlank() }?.let { "${atk.name}: daño" to it },
-                ).toTypedArray())
-            })
-            YIconButton(Icons.Outlined.Close, "Quitar ataque", onClick = {
-                setS(s.copy(attacks = s.attacks.filterIndexed { j, _ -> j != idx }))
-            })
-        }
-    }
-    YButton("Ataque", onClick = { setS(s.copy(attacks = s.attacks + Attack(""))) }, icon = Icons.Outlined.Add)
-    PlayerActionsSection(state, e, save)
-    PlayerCompanionsSection(state, c, e, save)
-    if (hpOpen) HpDialog(e.name, s, onSave = { setS(it) }, onDismiss = { hpOpen = false })
 }
 
 @Composable

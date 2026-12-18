@@ -221,7 +221,7 @@ Referencia: la pantalla de ajustes de Sumizuri (categorías a la izquierda, cont
 
 Codex queda en reserva (límite mensual). Reparto: agy (Gemini), dos subagentes Sonnet y Claude. Cada quien en su
 worktree y rama, sin commit (Claude revisa y hace commit). **Compilar:** una a la vez; antes de compilar espera con
-`until ! pgrep -f 'GradleWrapperMain.*(Test|snapshots|assemble|compile)' >/dev/null; do sleep 20; done`
+`until ! pgrep -f 'gradle-wrapper.jar.*(Test|snapshots|assemble|compile)' >/dev/null; do sleep 20; done`
 (la app abierta de Matsuki no cuenta) y compila con `systemd-run --user --scope -q -p MemoryMax=4G -- ./gradlew -q …`.
 
 ## E1 (agy, `Ygdrasil-agy`): bestiario

@@ -51,7 +51,8 @@ import app.odin.ui.kit.Yg
 @Composable
 fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
     val colors = Yg.c
-    SectionTitle("Hoja de personaje")
+    val creature = e.category == Category.CREATURE
+    SectionTitle(if (creature) "Estadísticas" else "Hoja de personaje")
     val s = e.stats
     if (s == null) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -73,6 +74,34 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
         }
         YTextField(s.level, { set(s.copy(level = it)) }, Modifier.width(150.dp), label = "${term("level")} o ${termShort("cr")}")
     }
+    if (creature) {
+        AttacksEdit(state, s, { importNivel20(state, e, save) }, ::set)
+        TraitsEdit(s, ::set)
+        AbilitiesEdit(state, e, s, ::set)
+    } else {
+        AbilitiesEdit(state, e, s, ::set)
+        AttacksEdit(state, s, { importNivel20(state, e, save) }, ::set)
+    }
+    YTextField(s.skills, { set(s.copy(skills = it)) }, label = "${term("skills")} y competencias", placeholder = "Percepción +4, Sigilo +6…", singleLine = false)
+    if (!creature) TraitsEdit(s, ::set)
+    YTextField(e.externalUrl, { save(e.copy(externalUrl = it)) }, label = "Enlace a la ficha externa", placeholder = "https://…")
+    if (e.externalUrl.startsWith("http")) {
+        YButton("Abrir ficha en el navegador", { state.platform.open(e.externalUrl) }, icon = Icons.AutoMirrored.Outlined.OpenInNew)
+    }
+    if (s.source == "nivel20") YText("Importada desde .json", style = Yg.type.small, color = colors.muted)
+    val unit = state.settings.distance
+    if (unit != app.odin.core.DistanceUnit.FEET && "pie" in s.speed) YText("${term("speed")}: ${unit.convertText(s.speed)}", style = Yg.type.small, color = colors.muted)
+    if (hpOpen) HpDialog(e.name, s, onSave = { set(it) }, onDismiss = { hpOpen = false })
+}
+
+@Composable
+private fun TraitsEdit(s: StatBlock, set: (StatBlock) -> Unit) {
+    YTextField(s.traits, { set(s.copy(traits = it)) }, label = "Rasgos y acciones", placeholder = "Ataque múltiple, resistencias…", singleLine = false)
+}
+
+@Composable
+private fun AbilitiesEdit(state: AppState, e: Entry, s: StatBlock, set: (StatBlock) -> Unit) {
+    val colors = Yg.c
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Ability.entries.forEach { ab ->
             val shortName = termShort(ab.key)
@@ -114,6 +143,11 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun AttacksEdit(state: AppState, s: StatBlock, onImport: () -> Unit, set: (StatBlock) -> Unit) {
+    val colors = Yg.c
     YText("ATAQUES", style = Yg.type.small, color = colors.muted)
     s.attacks.forEachIndexed { i, a ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -131,18 +165,8 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         YButton("Ataque", { set(s.copy(attacks = s.attacks + Attack(""))) }, icon = Icons.Outlined.Add)
-        YButton("Importar desde .json", { importNivel20(state, e, save) }, icon = Icons.Outlined.Upload)
+        YButton("Importar desde .json", { onImport() }, icon = Icons.Outlined.Upload)
     }
-    YTextField(s.skills, { set(s.copy(skills = it)) }, label = "${term("skills")} y competencias", placeholder = "Percepción +4, Sigilo +6…", singleLine = false)
-    YTextField(s.traits, { set(s.copy(traits = it)) }, label = "Rasgos y acciones", placeholder = "Ataque múltiple, resistencias…", singleLine = false)
-    YTextField(e.externalUrl, { save(e.copy(externalUrl = it)) }, label = "Enlace a la ficha externa", placeholder = "https://…")
-    if (e.externalUrl.startsWith("http")) {
-        YButton("Abrir ficha en el navegador", { state.platform.open(e.externalUrl) }, icon = Icons.AutoMirrored.Outlined.OpenInNew)
-    }
-    if (s.source == "nivel20") YText("Importada desde .json", style = Yg.type.small, color = colors.muted)
-    val unit = state.settings.distance
-    if (unit != app.odin.core.DistanceUnit.FEET && "pie" in s.speed) YText("${term("speed")}: ${unit.convertText(s.speed)}", style = Yg.type.small, color = colors.muted)
-    if (hpOpen) HpDialog(e.name, s, onSave = { set(it) }, onDismiss = { hpOpen = false })
 }
 
 /** Texto que tira dados al tocarlo (como en Nivel 20): subrayado punteado del acento y una descripción para el lector. */

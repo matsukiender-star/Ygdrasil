@@ -162,11 +162,18 @@ internal fun EntryCard(
                         YText(npc.role.label, style = Yg.type.small)
                     }
                 }
-                e.npc?.takeIf { it.life != LifeState.UNKNOWN }?.let { npc ->
+                // Estado, importancia y última sesión en la que salió, en un renglón.
+                val status = listOfNotNull(
+                    e.npc?.life?.takeIf { it != LifeState.UNKNOWN }?.label,
+                    e.npc?.importance?.takeIf { it != app.odin.core.Importance.NONE }?.label,
+                    app.odin.core.CampaignOps.lastSession(c, e.id)?.let { "Visto en la sesión ${it.number}" },
+                ).joinToString(" · ")
+                if (status.isNotBlank()) {
                     YText(
-                        npc.life.label,
+                        status,
                         style = Yg.type.small,
-                        color = if (npc.life == LifeState.DEAD) colors.danger else colors.muted,
+                        color = if (e.npc?.life == LifeState.DEAD) colors.danger else colors.muted,
+                        maxLines = 1,
                     )
                 }
                 val subtitle = listOfNotNull(
@@ -196,6 +203,7 @@ internal fun EntryCard(
             menuOpen = false
             toggleArchive(state, e.id)
         })
+        app.odin.ui.kit.YMenuItem("Duplicar", onClick = { menuOpen = false; duplicateEntry(state, e.id) })
         app.odin.ui.kit.YMenuItem("Copiar nombre", onClick = {
             menuOpen = false
             clipboard.setText(androidx.compose.ui.text.AnnotatedString(e.name))
@@ -270,6 +278,7 @@ internal fun EntryTable(
                         menuOpen = false
                         toggleArchive(state, entry.id)
                     })
+                    app.odin.ui.kit.YMenuItem("Duplicar", onClick = { menuOpen = false; duplicateEntry(state, entry.id) })
                     app.odin.ui.kit.YMenuItem("Copiar nombre", onClick = { menuOpen = false; clipboard.setText(androidx.compose.ui.text.AnnotatedString(entry.name)) })
                     app.odin.ui.kit.YMenuItem("Eliminar", onClick = { menuOpen = false; confirmDelete = true })
                 }

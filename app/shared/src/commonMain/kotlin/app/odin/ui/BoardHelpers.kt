@@ -1,5 +1,6 @@
 package app.odin.ui
 
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.foundation.layout.BoxScope
 
 import app.odin.ui.kit.YgColors
@@ -162,12 +163,16 @@ internal fun BoxScope.BoardStatusLine(
             Skin.MANUAL -> "Rueda: zoom · Arrastrar ficha: acomodar · Doble clic: quitar del mapa · Clic en una línea: editarla"
             else -> "Rueda: zoom · Arrastrar fondo: mover · Arrastrar ficha: clavarla · Doble clic: soltar · Clic en una línea: editarla"
         }
-        YText(
-            hint,
-            style = Yg.type.small,
-            color = colors.muted,
-            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-        )
+        // Ayuda plegable: un clic la esconde y queda solo el "?" para volver a verla.
+        var helpOpen by remember { mutableStateOf(true) }
+        Row(
+            Modifier.align(Alignment.BottomStart).padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            YIconButton(Icons.AutoMirrored.Outlined.HelpOutline, if (helpOpen) "Ocultar la ayuda" else "Ver la ayuda", onClick = { helpOpen = !helpOpen })
+            if (helpOpen) YText(hint, style = Yg.type.small, color = colors.muted)
+        }
     }
 }
 

@@ -74,6 +74,7 @@ fun CampaignInfoPanel(state: AppState, campaign: Campaign, modifier: Modifier = 
                     { selected -> state.update { it.copy(theme = selected, updatedAt = nowMillis()) } },
                 )
             }
+            if (!state.tableView) CampaignHealthSection(state, campaign)
         }
         if (!state.tableView) {
             YButton("Editar", onClick = { editing = true }, modifier = Modifier.fillMaxWidth(), icon = Icons.Outlined.Edit)

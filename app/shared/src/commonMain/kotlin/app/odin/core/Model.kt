@@ -247,10 +247,20 @@ enum class NpcField(val key: String, val label: String, val hint: String) {
     DEATH("death", "Causa de muerte", "Cómo y cuándo murió…"),
 }
 
+/** Qué tanto pesa un NPC en la historia. */
+@Serializable
+enum class Importance(val label: String) {
+    NONE("Sin definir"),
+    MAIN("Principal"),
+    SECONDARY("Secundario"),
+    BACKGROUND("De fondo"),
+}
+
 @Serializable
 data class NpcProfile(
     val fields: Map<String, String> = emptyMap(),
     val role: StoryRole = StoryRole.NONE,
+    val importance: Importance = Importance.NONE,
     val life: LifeState = LifeState.UNKNOWN,
     val arc: Arc = Arc.NONE,
     /** Claves de [NpcField] que solo ve el DM. El secreto empieza privado. */

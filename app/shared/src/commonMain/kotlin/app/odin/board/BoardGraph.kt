@@ -23,6 +23,9 @@ data class BoardEdge(
     val relationId: String? = null,
 )
 
+/** Lo que se lee en la línea: el tipo (o subtipo) y, si pasa de 1, la intensidad. */
+fun BoardEdge.shownLabel(): String = if (level > 1) "$label · $level/5" else label
+
 data class BoardFilter(
     val query: String = "",
     val categories: Set<Category> = Category.entries.toSet(),
@@ -77,6 +80,28 @@ object BoardGraph {
      */
     fun snowTree(c: Campaign, f: BoardFilter, ui: Float = 1f, withPlus: Boolean = false): List<SnowNode> =
         SnowflakeLayout.layout(c.copy(entries = visibleEntries(c, f)), ringGap = 190f * ui, minGap = 170f * ui, withPlus = withPlus)
+
+    /**
+     * Ramas plegadas del Copo: para cada ficha de [collapsed] que tenga algo colgando en [snow], las fichas que oculta
+     * (toda su rama). Se quita la rama entera, así ninguna ficha se queda sin padre y salta al centro.
+     */
+    fun snowHidden(snow: List<SnowNode>, collapsed: Set<String>): Map<String, Set<String>> {
+        if (collapsed.isEmpty()) return emptyMap()
+        val children = snow.filter { !it.plus && it.entryId != null }.groupBy({ it.parentId }, { it.entryId!! })
+        return collapsed.associateWith { root ->
+            val out = LinkedHashSet<String>()
+            val stack = ArrayDeque(children[root].orEmpty())
+            while (stack.isNotEmpty()) {
+                val id = stack.removeLast()
+                if (out.add(id)) stack.addAll(children[id].orEmpty())
+            }
+            out
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    /** Fichas del Copo que tienen algo colgando (las que se pueden plegar). */
+    fun snowParents(snow: List<SnowNode>): Set<String> =
+        snow.filter { !it.plus && it.entryId != null }.mapNotNullTo(HashSet()) { it.parentId }
 
     fun degrees(edges: List<BoardEdge>): Map<String, Int> {
         val d = HashMap<String, Int>()

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import app.odin.board.BoardEdge
+import app.odin.board.shownLabel
 import app.odin.board.SnowNode
 import app.odin.core.Entry
 import app.odin.core.LifeState
@@ -46,6 +47,32 @@ fun snowPlusButtons(snow: List<SnowNode>, ui: Float): List<SnowPlusButton> =
 
 fun hitTestSnowPlus(buttons: List<SnowPlusButton>, world: Offset): SnowPlusButton? =
     buttons.lastOrNull { (it.worldPos - world).getDistance() <= it.radius + 6f }
+
+/** Botón para plegar o desplegar la rama de una ficha; [hidden] = cuántas oculta (0 = está abierta). */
+data class SnowFoldButton(val entryId: String, val worldPos: Offset, val radius: Float, val hidden: Int)
+
+/** Va abajo a la izquierda de la ficha, del lado contrario al nombre. */
+fun snowFoldButton(id: String, pos: Offset, entryRadius: Float, hidden: Int, ui: Float) =
+    SnowFoldButton(id, pos + Offset(-entryRadius * 0.85f, entryRadius * 0.85f), 13f * ui, hidden)
+
+fun hitTestSnowFold(buttons: List<SnowFoldButton>, world: Offset): SnowFoldButton? =
+    buttons.lastOrNull { (it.worldPos - world).getDistance() <= it.radius + 4f }
+
+/** "−" para plegar; "+N" (cuántas oculta) para desplegar. */
+fun DrawScope.drawSnowFoldButton(btn: SnowFoldButton, colors: YgColors, text: TextMeasurer, toScreen: (Offset) -> Offset, scale: Float, ui: Float) {
+    val c = toScreen(btn.worldPos)
+    val r = btn.radius * scale
+    if (c.x < -r || c.x > size.width + r || c.y < -r || c.y > size.height + r) return
+    val folded = btn.hidden > 0
+    drawCircle(if (folded) colors.accent else colors.surface, r, c)
+    drawCircle(colors.accent, r, c, style = Stroke(1.6f * ui * scale.coerceIn(0.7f, 1.4f)))
+    val layout = text.measure(
+        if (folded) "+${btn.hidden}" else "−",
+        TextStyle(color = if (folded) colors.onAccent else colors.text, fontWeight = FontWeight.Bold, fontSize = max((11f * ui * scale).toSp().value, 9f).sp),
+        maxLines = 1,
+    )
+    drawText(layout, topLeft = Offset(c.x - layout.size.width / 2f, c.y - layout.size.height / 2f))
+}
 
 /** Dibuja el círculo punteado (+) para agregar fichas en el Copo. */
 fun DrawScope.drawSnowPlusButton(
@@ -82,6 +109,7 @@ fun DrawScope.drawSnowBranches(
     scale: Float,
     ui: Float,
     dim: Boolean = false,
+    plusVisible: (String?) -> Boolean = { true },
 ) {
     val pos = snow.associate { it.entryId to Offset(it.x, it.y) }
     val width = 2f * ui * scale.coerceIn(0.6f, 1.6f)
@@ -90,6 +118,7 @@ fun DrawScope.drawSnowBranches(
         if (n.entryId == null) continue
         val parent = pos[n.parentId] ?: Offset.Zero
         if (n.plus) {
+            if (!plusVisible(n.parentId)) continue
             drawLine(colors.muted.copy(alpha = alpha * 0.7f), toScreen(parent), toScreen(Offset(n.x, n.y)), strokeWidth = width * 0.8f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * scale, 5f * scale)))
         } else {
             drawLine(colors.muted.copy(alpha = alpha), toScreen(parent), toScreen(Offset(n.x, n.y)), strokeWidth = width)
@@ -148,7 +177,7 @@ fun DrawScope.drawSnowRelations(
         }
 
         if ((lit || (showAll && focusId == null && scale >= 0.95f)) && e.label.isNotBlank()) {
-            labels += EdgeLabelItem(e, curve.midpoint(), e.label, color, alpha)
+            labels += EdgeLabelItem(e, curve.midpoint(), e.shownLabel(), color, alpha)
         }
     }
     return labels
@@ -193,7 +222,17 @@ fun DrawScope.drawSnowGroupNodes(
 }
 
 /** La campaña al centro: aro del color de acento con su carátula (recortada al centro) o, sin carátula, el libro. */
-fun DrawScope.drawSnowCenter(icon: Painter, cover: ImageBitmap?, colors: YgColors, toScreen: (Offset) -> Offset, scale: Float, ui: Float) {
+fun DrawScope.drawSnowCenter(
+    icon: Painter,
+    cover: ImageBitmap?,
+    colors: YgColors,
+    toScreen: (Offset) -> Offset,
+    scale: Float,
+    ui: Float,
+    name: String,
+    text: TextMeasurer,
+    font: FontFamily?,
+) {
     val c = toScreen(Offset.Zero)
     val r = 56f * ui * scale
     if (c.x < -r || c.x > size.width + r || c.y < -r || c.y > size.height + r) return
@@ -213,6 +252,17 @@ fun DrawScope.drawSnowCenter(icon: Painter, cover: ImageBitmap?, colors: YgColor
         drawIcon(icon, c, r * 1.2f, colors.accent)
     }
     drawCircle(colors.accent, r, c, style = Stroke(7f * ui * scale))
+    // El nombre de la campaña debajo del núcleo, con fondo para que se lea sobre las líneas.
+    val layout = text.measure(
+        name.uppercase(),
+        TextStyle(color = colors.text, fontFamily = font, fontWeight = FontWeight.Bold, fontSize = max((14f * ui * scale).toSp().value, 11f).sp, textAlign = TextAlign.Center),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        constraints = Constraints(maxWidth = (r * 4f).toInt().coerceAtLeast(1)),
+    )
+    val tl = Offset(c.x - layout.size.width / 2f, c.y + r + 8f * ui * scale)
+    drawRoundRect(colors.bg.copy(alpha = 0.85f), tl - Offset(6f, 3f), Size(layout.size.width + 12f, layout.size.height + 6f), CornerRadius(4f))
+    drawText(layout, topLeft = tl)
 }
 
 /** Ficha redonda de tablero 2D: aro de categoría, retrato o silueta "???" si es secreta, esquinas al seleccionar y nombre arriba. */
