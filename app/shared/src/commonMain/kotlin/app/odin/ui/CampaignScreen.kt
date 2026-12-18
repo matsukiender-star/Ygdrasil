@@ -405,7 +405,8 @@ private fun quickActionPresentation(action: QuickButtonAction): Pair<String, Ima
 @Composable
 private fun fanItems(state: AppState): List<FanItem> {
     val categories = when (navigationSectionFor(state)) {
-        NavigationSection.CAMPAIGN -> listOf(Category.THEME, Category.QUEST)
+        // En el Tablero, todos los puntos; en Tramas/Misiones, solo esos dos.
+        NavigationSection.CAMPAIGN -> if (state.tab == Tab.BOARD) Category.entries else listOf(Category.THEME, Category.QUEST)
         NavigationSection.PEOPLE -> listOf(Category.PLAYER, Category.CHARACTER, Category.FACTION, Category.FAMILY, Category.CREATURE)
         NavigationSection.WORLD -> listOf(Category.PLACE, Category.SHOP, Category.ITEM, Category.FACTION)
         NavigationSection.TOOLS -> listOf(Category.NOTE)
