@@ -205,7 +205,6 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     ItemDragGhost(state)
     Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { DiceTray(state) }
     if (state.diceRollerOpen) DiceRollerDialog(state)
-    if (state.settingsOpen) SettingsDialog(state, campaign)
     SessionEditorDialog(state, campaign)
     state.pendingChanges?.let { ChangesDialog(state, it) }
     YToast(state.toast)

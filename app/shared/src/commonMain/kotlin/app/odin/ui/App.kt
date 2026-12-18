@@ -19,12 +19,16 @@ import app.odin.ui.shelf.ShelfScreen
 
 @Composable
 fun App(state: AppState) {
-    YgTheme(state.settings, state.campaign?.theme) {
+    YgTheme(state.settings, state.campaign?.theme.takeUnless { state.settingsOpen }) {
         val system = state.campaign?.rules ?: BuiltInSystems.dnd5e2014
         CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system) {
             Box(Modifier.fillMaxSize().background(Yg.c.bg)) {
                 val c = state.campaign
-                if (c == null) ShelfScreen(state) else CampaignScreen(state, c)
+                when {
+                    state.settingsOpen -> SettingsScreen(state)
+                    c == null -> ShelfScreen(state)
+                    else -> CampaignScreen(state, c)
+                }
             }
             if (state.unsavedPrompt != null) UnsavedDialog(state)
         }

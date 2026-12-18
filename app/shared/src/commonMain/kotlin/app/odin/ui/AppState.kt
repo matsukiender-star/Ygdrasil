@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import app.odin.core.AppSettings
+import app.odin.core.BoardLayout
 import app.odin.core.BackupInfo
 import app.odin.core.STALE_BACKUP_DAYS
 import app.odin.core.backupLabel
@@ -125,7 +126,7 @@ class AppState(
     var fullPlayerSheetId by mutableStateOf<String?>(null)
     var entriesCategory by mutableStateOf(Category.FACTION)
     var searchOpen by mutableStateOf(false)
-    var boardSkin by mutableStateOf(Skin.SNOW)
+    var boardSkin by mutableStateOf(initialSettings.boardLayout.toSkin())
     var boardFiltersOpen by mutableStateOf(false)
     var relationDraft by mutableStateOf<RelationDraft?>(null)
     var giveDraft by mutableStateOf<GiveDraft?>(null)
@@ -437,6 +438,7 @@ class AppState(
     /** Esc: primero el menú o ventana de hasta arriba, luego búsqueda, borradores, hoja completa y ficha lateral. */
     private fun closeTop(): Boolean = when {
         escape.closeTop() -> true
+        settingsOpen -> true.also { settingsOpen = false; capturingShortcut = null }
         searchOpen -> true.also { searchOpen = false }
         relationDraft != null -> true.also { relationDraft = null }
         giveDraft != null -> true.also { giveDraft = null }
@@ -629,6 +631,18 @@ class AppState(
             notify(e.message ?: "No se pudo importar")
         }
     }
+}
+
+internal fun BoardLayout.toSkin(): Skin = when (this) {
+    BoardLayout.SNOW -> Skin.SNOW
+    BoardLayout.CORK -> Skin.CORK
+    BoardLayout.MANUAL -> Skin.MANUAL
+}
+
+internal fun Skin.toBoardLayout(): BoardLayout = when (this) {
+    Skin.SNOW -> BoardLayout.SNOW
+    Skin.CORK -> BoardLayout.CORK
+    Skin.MANUAL -> BoardLayout.MANUAL
 }
 
 data class PendingChanges(val title: String, val entryId: String, val after: Entry, val changes: List<app.odin.core.Change>)

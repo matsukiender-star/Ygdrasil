@@ -11,6 +11,13 @@ enum class UiScale(val factor: Float, val label: String) {
     XLARGE(1.5f, "Muy grande"),
 }
 
+@Serializable
+enum class BoardLayout(val label: String) {
+    SNOW("Copo"),
+    CORK("Cartas"),
+    MANUAL("Libre"),
+}
+
 /** Ajustes de la app (no de una campaña). Se guardan en `ajustes.json`. */
 @Serializable
 data class AppSettings(
@@ -35,6 +42,11 @@ data class AppSettings(
         QuickButtonAction.SESSION,
         QuickButtonAction.EMPTY,
     ),
+    /** Vista y opciones de relaciones iniciales del tablero. */
+    val boardLayout: BoardLayout = BoardLayout.SNOW,
+    val boardShowSecrets: Boolean = true,
+    val boardShowMembership: Boolean = true,
+    val boardShowAllRelations: Boolean = false,
 )
 
 @Serializable
