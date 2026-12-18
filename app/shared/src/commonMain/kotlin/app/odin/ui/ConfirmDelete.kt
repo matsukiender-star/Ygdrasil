@@ -18,6 +18,13 @@ fun ConfirmDeleteDialog(state: AppState, title: String, what: String, onConfirm:
     }) { YText("Se eliminará $what. Puedes deshacerlo con ${state.undoKey()}.") }
 }
 
+/** Duplica una ficha (se puede deshacer) y abre la copia. */
+fun duplicateEntry(state: AppState, id: String) {
+    var copyId: String? = null
+    state.update { camp -> app.odin.core.CampaignOps.duplicate(camp, id, app.odin.core.nowMillis())?.let { (c, nid) -> copyId = nid; c } ?: camp }
+    copyId?.let { state.openEntryId = it; state.notify("Se duplicó la ficha; la copia ya está abierta") }
+}
+
 /** Archiva o desarchiva una ficha (se puede deshacer). */
 fun toggleArchive(state: AppState, id: String) = state.update { camp ->
     camp.copy(entries = camp.entries.map { if (it.id == id) it.copy(archived = !it.archived) else it })

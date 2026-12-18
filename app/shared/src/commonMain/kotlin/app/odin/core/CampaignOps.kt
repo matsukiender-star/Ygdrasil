@@ -5,6 +5,19 @@ package app.odin.core
  * así el guardado y el deshacer son triviales.
  */
 object CampaignOps {
+    /**
+     * Copia de una ficha con id nuevo y "(copia)" en el nombre. Conserva dónde cuelga, su hoja e inventario;
+     * las relaciones no se copian (serían de otra persona). Devuelve la campaña y el id de la copia.
+     */
+    fun duplicate(c: Campaign, id: String, now: Long): Pair<Campaign, String>? {
+        val e = c.entries.firstOrNull { it.id == id } ?: return null
+        val copy = e.copy(id = newId("e"), name = "${e.name} (copia)", relationOrder = emptyList(), archived = false)
+        return upsertEntry(c, copy, now) to copy.id
+    }
+
+    /** La última sesión en la que aparece la ficha (por número), o null. */
+    fun lastSession(c: Campaign, id: String): SessionLog? = c.sessions.filter { id in it.entryIds }.maxByOrNull { it.number }
+
     fun upsertEntry(c: Campaign, entry: Entry, now: Long): Campaign {
         val stamped = entry.copy(updatedAt = now)
         val exists = c.entries.any { it.id == entry.id }
