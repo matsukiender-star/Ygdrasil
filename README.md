@@ -10,7 +10,7 @@
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4.20-7f52ff?logo=kotlin&logoColor=white">
   <img alt="Compose Multiplatform" src="https://img.shields.io/badge/Compose_Multiplatform-1.12.1-4285f4?logo=jetpackcompose&logoColor=white">
   <a href="https://github.com/matsukiender-star/Ygdrasil/actions/workflows/compilar.yml"><img alt="Compilar" src="https://github.com/matsukiender-star/Ygdrasil/actions/workflows/compilar.yml/badge.svg"></a>
-  <a href="https://github.com/matsukiender-star/Ygdrasil/releases"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.3.1-c33838"></a>
+  <a href="https://github.com/matsukiender-star/Ygdrasil/releases"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.3.2-c33838"></a>
 </p>
 
 <p align="center">
