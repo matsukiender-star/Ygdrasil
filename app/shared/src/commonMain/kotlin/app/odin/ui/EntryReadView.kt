@@ -94,6 +94,7 @@ private fun ReadHeader(state: AppState, c: Campaign, e: Entry) {
                 e.npc?.let { p ->
                     if (p.role != StoryRole.NONE) Seal(p.role.label, if (p.role == StoryRole.ANTAGONIST || p.role == StoryRole.RIVAL) colors.danger else colors.accent)
                     if (p.life != LifeState.UNKNOWN) Seal(p.life.label, if (p.life == LifeState.ALIVE) colors.accent else colors.muted)
+                    if (p.importance != app.odin.core.Importance.NONE) Seal(p.importance.label, colors.muted)
                 }
                 c.entries.firstOrNull { it.id == e.factionId }?.let { f -> Seal(f.name, Yg.cat(f.category)) { state.openEntryId = f.id } }
                 c.entries.firstOrNull { it.id == e.placeId }?.let { f -> Seal(f.name, Yg.cat(f.category)) { state.openEntryId = f.id } }

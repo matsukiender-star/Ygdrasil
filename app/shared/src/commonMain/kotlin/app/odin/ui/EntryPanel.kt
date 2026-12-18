@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
@@ -126,6 +127,7 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
                 if (e.archived) "Desarchivar" else "Archivar",
                 onClick = { toggleArchive(state, e.id); state.notify(if (e.archived) "\"${e.name}\" desarchivada" else "\"${e.name}\" archivada. Sigue en la campaña, solo se oculta.") },
             )
+            YIconButton(Icons.Outlined.ContentCopy, "Duplicar ficha", onClick = { duplicateEntry(state, e.id) })
             YIconButton(Icons.Outlined.Delete, "Eliminar ficha", onClick = { confirmDelete = true })
             YIconButton(Icons.Outlined.Close, "Cerrar (Esc)", onClick = { state.openEntryId = null })
         }
@@ -273,6 +275,7 @@ private fun NpcSection(e: Entry, p: NpcProfile, save: (Entry) -> Unit) {
         YPicker("Papel", p.role.label, StoryRole.entries.toList(), { it.label }, { setProfile(p.copy(role = it)) })
         YPicker("Estado", p.life.label, LifeState.entries.toList(), { it.label }, { setProfile(p.copy(life = it)) })
         YPicker("Arco", p.arc.label, Arc.entries.toList(), { it.label }, { setProfile(p.copy(arc = it)) })
+        YPicker("Importancia", p.importance.label, app.odin.core.Importance.entries.toList(), { it.label }, { setProfile(p.copy(importance = it)) })
     }
     YText(
         "Candado: secreto, los jugadores aún no lo saben · Chincheta: el generador no lo cambia · Dado: volver a tirar ese campo",
