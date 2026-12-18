@@ -214,3 +214,48 @@ Referencia: la pantalla de ajustes de Sumizuri (categorías a la izquierda, cont
 
 ## Para la 0.5 (anotado)
 - Configuración: límites del Copo (separación, tamaño del texto), días de la papelera, qué se abre al iniciar.
+
+---
+
+# Fase 3: lo que falta de la lista original de la 0.3.2 (hoja de ruta del 16-12)
+
+Codex queda en reserva (límite mensual). Reparto: agy (Gemini), dos subagentes Sonnet y Claude. Cada quien en su
+worktree y rama, sin commit (Claude revisa y hace commit). **Compilar:** una a la vez; antes de compilar espera con
+`until ! pgrep -f 'GradleWrapperMain.*(Test|snapshots|assemble|compile)' >/dev/null; do sleep 20; done`
+(la app abierta de Matsuki no cuenta) y compila con `systemd-run --user --scope -q -p MemoryMax=4G -- ./gradlew -q …`.
+
+## E1 (agy, `Ygdrasil-agy`): bestiario
+1. La criatura guarda VD, tamaño, tipo y fuente (`SRD` o `Propia`): campos nuevos con valor por defecto en
+   `StatBlock` (formato v5 sin cambio de versión: la v5 aún no sale), llenados por `SrdCreatures.toEntry`, el lector de
+   bloques pegados y `SrdCreatures.reroll`.
+2. Lista del Bestiario (tarjetas y tabla) con VD, PG, tamaño y tipo; filtros por VD, tipo y fuente; orden por VD.
+3. "Variante": duplica la criatura con nombre "<nombre> (variante)" y abre su ficha.
+Archivos: `BestiaryScreen.kt`, `core/SrdCreatures.kt`, `core/CreatureTextParser.kt` (o donde viva), `core/Model.kt`
+(solo `StatBlock`), pruebas en `BestiaryTest.kt`. No toques `EntryPanel.kt` ni `EntryCards.kt`.
+
+## E2 (Sonnet A, `Ygdrasil-sonnet`): fichas en modo lectura
+1. El panel de ficha abre **en modo lectura** (texto, no campos) con botón **Editar**; Editar pasa a los campos de hoy
+   y "Listo" vuelve. Ficha nueva abre en edición.
+2. Criatura: bloque de estadísticas arriba con **ataques y acciones primero**; sin Apodo, "En el copo cuelga de" ni
+   "Hoja de personaje".
+Archivos: `EntryPanel.kt`, `StatBlockSection.kt` (y uno nuevo para la vista de lectura). No toques `EntryCards.kt`.
+
+## E3 (Sonnet B, `Ygdrasil-pjcol`): hoja del PJ en columnas
+La hoja completa en 2 columnas (ventana ancha) o 3 (muy ancha): combate y características a la izquierda, salvaciones y
+habilidades al centro, rasgos/notas a la derecha. Angosta o Muy grande: una columna como hoy.
+Archivos: `PlayerSheet*.kt` solamente.
+
+## E4 (Claude, `v032-claude`): Copo y relaciones
+1. Copo: (+) solo al pasar el mouse; centro con el nombre de la campaña; ajustar a pantalla al abrir; colapsar una
+   rama (clic en su punta); ayuda plegable; tipo e intensidad en las líneas.
+2. Relaciones: botón para invertir el sentido.
+3. Bug "cerrar ficha no deja abrir otra" (con los pasos de Matsuki).
+
+## E5 (Claude, después de E2): fichas
+1. Duplicar ficha (clic derecho y panel). 2. Salud de la campaña en la Ficha de la campaña (huérfanas, `@` rotos, con
+   botón para ir a cada una). 3. NPC: importancia (principal/secundario/de fondo) y "última aparición" (de Sesiones).
+
+## Fuera de la 0.3.2 (anotado)
+- Plantillas de campos por tipo de ficha (Lugar, Facción…): a la lluvia de ideas de los puntos.
+- Física del Copo editable y ramas fijas: con los límites del Copo en la 0.5.
+- Varios mapas de relaciones por facción o arco: a la 0.4.
