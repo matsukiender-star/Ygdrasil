@@ -179,6 +179,7 @@ fun LibraryScreen(state: AppState, c: Campaign) {
                             }
                         }
                     }
+                    var confirmRemove by remember(l.id) { mutableStateOf(false) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         YButton(
                             "Abrir",
@@ -188,10 +189,10 @@ fun LibraryScreen(state: AppState, c: Campaign) {
                             },
                             icon = Icons.AutoMirrored.Outlined.OpenInNew,
                         )
-                        YButton("Quitar", {
+                        YButton("Eliminar", { confirmRemove = true }, kind = YButtonKind.DANGER)
+                        if (confirmRemove) ConfirmDeleteDialog(state, "Eliminar recurso", "\"${l.title}\"", {
                             state.update { it.copy(library = it.library.filter { x -> x.id != l.id }) }
-                            state.notify("\"${l.title}\" quitado. Ctrl+Z para deshacer.")
-                        }, kind = YButtonKind.DANGER)
+                        }, { confirmRemove = false })
                     }
                 }
             }

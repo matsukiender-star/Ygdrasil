@@ -142,7 +142,7 @@ class TrashTest {
         )
         assertFalse("status" in meta.readText())
         val loaded = store().load(c.id)!!
-        assertEquals(4, loaded.version)
+        assertEquals(5, loaded.version)
         assertEquals(CampaignStatus.ACTIVE, loaded.status)
         assertNull(loaded.coverPath)
         assertEquals("", loaded.description)

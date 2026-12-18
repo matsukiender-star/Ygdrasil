@@ -194,7 +194,7 @@ internal fun EntryCard(
         app.odin.ui.kit.YMenuItem("Abrir", onClick = { menuOpen = false; onClick() })
         app.odin.ui.kit.YMenuItem(if (e.archived) "Desarchivar" else "Archivar", onClick = {
             menuOpen = false
-            state.update { campaign -> campaign.copy(entries = campaign.entries.map { if (it.id == e.id) it.copy(archived = !it.archived) else it }) }
+            toggleArchive(state, e.id)
         })
         app.odin.ui.kit.YMenuItem("Copiar nombre", onClick = {
             menuOpen = false
@@ -205,7 +205,7 @@ internal fun EntryCard(
     if (confirmDelete) app.odin.ui.kit.YDialog("Eliminar ficha", { confirmDelete = false }, actions = {
         app.odin.ui.kit.YButton("Eliminar", onClick = { confirmDelete = false; state.deleteEntry(e.id) }, kind = app.odin.ui.kit.YButtonKind.DANGER)
         app.odin.ui.kit.YButton("Cancelar", onClick = { confirmDelete = false })
-    }) { YText("Se eliminará ${e.name}. Puedes deshacer esta acción con Ctrl+Z.") }
+    }) { YText("Se eliminará ${e.name}. Puedes deshacerlo con ${state.undoKey()}.") }
     }
 }
 
@@ -268,7 +268,7 @@ internal fun EntryTable(
                     app.odin.ui.kit.YMenuItem("Abrir", onClick = { menuOpen = false; onOpen(entry) })
                     app.odin.ui.kit.YMenuItem(if (entry.archived) "Desarchivar" else "Archivar", onClick = {
                         menuOpen = false
-                        state.update { camp -> camp.copy(entries = camp.entries.map { if (it.id == entry.id) it.copy(archived = !it.archived) else it }) }
+                        toggleArchive(state, entry.id)
                     })
                     app.odin.ui.kit.YMenuItem("Copiar nombre", onClick = { menuOpen = false; clipboard.setText(androidx.compose.ui.text.AnnotatedString(entry.name)) })
                     app.odin.ui.kit.YMenuItem("Eliminar", onClick = { menuOpen = false; confirmDelete = true })
@@ -276,7 +276,7 @@ internal fun EntryTable(
                 if (confirmDelete) app.odin.ui.kit.YDialog("Eliminar ficha", { confirmDelete = false }, actions = {
                     app.odin.ui.kit.YButton("Eliminar", onClick = { confirmDelete = false; state.deleteEntry(entry.id) }, kind = app.odin.ui.kit.YButtonKind.DANGER)
                     app.odin.ui.kit.YButton("Cancelar", onClick = { confirmDelete = false })
-                }) { YText("Se eliminará ${entry.name}. Puedes deshacer esta acción con Ctrl+Z.") }
+                }) { YText("Se eliminará ${entry.name}. Puedes deshacerlo con ${state.undoKey()}.") }
                 }
             }
         }

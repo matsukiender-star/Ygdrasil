@@ -36,7 +36,7 @@ class MigrationTest {
         File(root, "${c.id}.json").writeText(legacyJson(c))
         val s = FolderCampaignStore(root)
         val loaded = s.load(c.id)!!
-        assertEquals(4, loaded.version)
+        assertEquals(5, loaded.version)
         val rel = loaded.entries[0].portraitPath!!
         assertTrue(rel.startsWith("imagenes/"), rel)
         assertContentEquals(byteArrayOf(1, 2, 3), File(s.absolutePath(c.id, rel)).readBytes())
@@ -100,7 +100,7 @@ class MigrationTest {
         val loaded = s.load(c.id)!!
         assertEquals(c.entries.size, loaded.entries.size)
         assertTrue(loaded.entries.all { it.inventory == Inventory() && it.player == null })
-        assertEquals(4, loaded.version)
+        assertEquals(5, loaded.version)
         assertTrue(s.lastWarnings.isEmpty(), s.lastWarnings.toString())
     }
 
@@ -154,5 +154,21 @@ class MigrationTest {
             "\"relations\": [{\"id\":\"r1\",\"sourceId\":\"$a\",\"targetId\":\"$b\",\"type\":\"ENEMY\",\"attitude\":-100}]")
         val c = FolderCampaignStore(root).importLegacyJson(text)
         assertEquals(app.odin.core.RelationKind.NEMESIS, c.relations.single().kind)
+    }
+
+    /** Una campaña v4 guardaba el sistema como enum; al abrirla pasa a v5 con el id de la plantilla. */
+    @Test
+    fun campaignV4GetsItsSystemId() {
+        val c = SampleCampaign.build("De la 0.3.1", 1L)
+        val pf2 = c.copy(id = c.id + "-pf2", name = "Con PF2", system = app.odin.core.GameSystem.PF2, systemId = "", version = 4)
+        FolderCampaignStore(root).apply { save(c.copy(systemId = "", version = 4)); save(pf2) }
+        val s = FolderCampaignStore(root)
+        val five = s.load(c.id)!!
+        assertEquals(5, five.version)
+        assertEquals("dnd5e-2014", five.systemId)
+        assertTrue(s.lastWarnings.isEmpty(), s.lastWarnings.toString())
+        val other = s.load(pf2.id)!!
+        assertEquals("dnd5e-2014", other.systemId)
+        assertTrue(s.lastWarnings.any { "Pathfinder 2" in it }, s.lastWarnings.toString())
     }
 }

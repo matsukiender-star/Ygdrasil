@@ -8,7 +8,10 @@ data class Campaign(
     val id: String,
     val name: String,
     val summary: String = "",
+    /** Solo para leer campañas v4 y anteriores; el sistema de verdad es [systemId]. */
     val system: GameSystem = GameSystem.DND5E_2014,
+    /** Id de la plantilla de reglas (ver `core/system`), p. ej. `"dnd5e-2014"`. */
+    val systemId: String = "dnd5e-2014",
     val coverColor: Long = 0xFF7A2E2E,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
@@ -35,8 +38,8 @@ data class Campaign(
     val description: String = "",
     /** Solo para el DM; no sale en la vista para la mesa ni en archivos de jugador. */
     val privateNotes: String = "",
-    /** Formato de guardado: 1 = un JSON (v0.0.2), 2 = una carpeta por campaña, 3 = relaciones de dos lados, 4 = carátula, estado y descripciones. */
-    val version: Int = 4,
+    /** Formato de guardado: 1 = un JSON (v0.0.2), 2 = una carpeta por campaña, 3 = relaciones de dos lados, 4 = carátula, estado y descripciones, 5 = sistema por id. */
+    val version: Int = 5,
 )
 
 @Serializable
@@ -105,6 +108,11 @@ data class Entry(
     /** Ranking de relaciones de esta ficha (ids, en orden). Las que no están van al final. */
     val relationOrder: List<String> = emptyList(),
     val events: List<PersonalEvent> = emptyList(),
+    /**
+     * Valores de la hoja para sistemas que no son 5e (5e usa [stats] y [player]). Clave = id de la plantilla o la
+     * ruta `sheet.<clave>` de su campo `guardar`. ponytail: todo como texto; un contador es `pg` + `pg.max`.
+     */
+    val sheet: Map<String, String> = emptyMap(),
     val externalUrl: String = "",
     val importedAt: Long = 0,
     val updatedAt: Long = 0,

@@ -22,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PushPin
@@ -48,6 +50,7 @@ import app.odin.core.Hierarchy
 import app.odin.core.LifeState
 import app.odin.core.Mentions
 import app.odin.core.RelationOps
+import app.odin.core.SrdCreatures
 import app.odin.core.text
 import app.odin.core.NpcField
 import app.odin.core.NpcGenerator
@@ -95,14 +98,25 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
                 YButton(
                     "Generar al azar",
                     onClick = {
-                        val r = NpcGenerator.fill(if (e.name.endsWith(" sin nombre")) "" else e.name, e.npc)
-                        save(e.copy(name = r.name.ifBlank { e.name }, npc = r.profile))
-                        state.notify("Se llenaron los campos vacíos sin chincheta")
+                        if (e.category == Category.CREATURE) {
+                            val r = SrdCreatures.reroll(e)
+                            if (r == null) state.notify("Esta criatura ya tiene hoja propia; para otra, búscala en el Bestiario")
+                            else save(r)
+                        } else {
+                            val r = NpcGenerator.fill(if (e.name.endsWith(" sin nombre")) "" else e.name, e.npc)
+                            save(e.copy(name = r.name.ifBlank { e.name }, npc = r.profile))
+                            state.notify("Se llenaron los campos vacíos sin chincheta")
+                        }
                     },
                     icon = Icons.Outlined.Casino,
                 )
             }
-            YIconButton(Icons.Outlined.Delete, "Borrar ficha", onClick = { confirmDelete = true })
+            YIconButton(
+                if (e.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+                if (e.archived) "Desarchivar" else "Archivar",
+                onClick = { toggleArchive(state, e.id); state.notify(if (e.archived) "\"${e.name}\" desarchivada" else "\"${e.name}\" archivada. Sigue en la campaña, solo se oculta.") },
+            )
+            YIconButton(Icons.Outlined.Delete, "Eliminar ficha", onClick = { confirmDelete = true })
             YIconButton(Icons.Outlined.Close, "Cerrar (Esc)", onClick = { state.openEntryId = null })
         }
         if (confirmDelete) {
@@ -111,8 +125,8 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                YText("¿Borrar \"${e.name}\" y sus relaciones?", style = Yg.type.small, color = colors.danger, modifier = Modifier.weight(1f))
-                YButton("Sí, borrar", { state.deleteEntry(e.id) }, kind = YButtonKind.DANGER)
+                YText("¿Eliminar \"${e.name}\" y sus relaciones? Se puede deshacer con ${state.undoKey()}.", style = Yg.type.small, color = colors.danger, modifier = Modifier.weight(1f))
+                YButton("Sí, eliminar", { state.deleteEntry(e.id) }, kind = YButtonKind.DANGER)
                 YButton("No", { confirmDelete = false })
             }
         }
@@ -123,7 +137,9 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
         }
         // En una criatura la hoja va primero; en un NPC, primero quién es.
         if (e.category == Category.CREATURE) StatBlockSection(state, e, save)
-        if (e.category != Category.PLAYER && e.npc != null) NpcSection(e, e.npc, save)
+        // Una criatura no es una persona: sin "Quién es", salvo que ya tenga algo escrito ahí.
+        val creatureWithoutNpc = e.category == Category.CREATURE && e.npc?.fields.orEmpty().values.all { it.isBlank() }
+        if (e.category != Category.PLAYER && e.npc != null && !creatureWithoutNpc) NpcSection(e, e.npc, save)
         if (e.category != Category.PLAYER && e.category.hasInventory) {
             if (e.category != Category.CREATURE && e.category != Category.SHOP) StatBlockSection(state, e, save)
             InventorySection(state, c, e)

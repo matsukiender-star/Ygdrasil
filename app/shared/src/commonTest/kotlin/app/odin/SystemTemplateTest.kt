@@ -1,6 +1,7 @@
 package app.odin
 
 import app.odin.core.system.SystemRegistry
+import app.odin.core.system.computeFor
 import app.odin.core.system.TemplateError
 import app.odin.core.system.term
 import kotlin.test.Test
@@ -46,6 +47,16 @@ class SystemTemplateTest {
         assertEquals(30.0, v.getValue("esquivar"))
         assertEquals(10.0, v.getValue("aguante"))
         assertEquals("1d100", t.dados.prueba)
+    }
+
+    /** Una ficha de otro sistema guarda sus valores en `sheet` y el motor los lee de ahí. */
+    @Test
+    fun otherSystemReadsTheGenericSheet() {
+        val t = SystemRegistry.parse(d100)
+        val e = app.odin.core.Entry("x", app.odin.core.Category.CHARACTER, "Ana", sheet = mapOf("fue" to "60", "sheet.des" to "40", "entrenado" to "10"))
+        val v = t.computeFor(e)
+        assertEquals(30.0, v.getValue("esquivar"))
+        assertEquals(10.0, v.getValue("aguante"))
     }
 
     @Test
