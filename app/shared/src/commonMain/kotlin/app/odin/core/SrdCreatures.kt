@@ -30,6 +30,7 @@ object SrdCreatures {
     ): Creature {
         val (str, dex, con, int, wis, cha) = ab.split(" ").map { it.toInt() }
         val keys = listOf("str", "dex", "con", "int", "wis", "cha")
+        val (creatureType, size) = parseCreatureTypeAndSize(type)
         return Creature(
             name, type, cr,
             StatBlock(
@@ -43,6 +44,10 @@ object SrdCreatures {
                 attacks = attacks.map { a -> a.split("|").let { Attack(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "" }) } },
                 traits = traits,
                 source = "srd",
+                cr = cr,
+                size = size,
+                creatureType = creatureType,
+                creatureSource = SOURCE_SRD,
             ),
         )
     }
@@ -168,5 +173,135 @@ object SrdCreatures {
     fun search(query: String): List<Creature> {
         val q = query.trim().lowercase()
         return if (q.isEmpty()) all else all.filter { q in it.name.lowercase() || q in it.type.lowercase() }
+    }
+
+    const val SOURCE_SRD = "SRD"
+    const val SOURCE_CUSTOM = "Propia"
+
+    private val sizePatterns: List<Pair<Regex, String>> = listOf(
+        Regex("""\bdiminut[oa]\b""", RegexOption.IGNORE_CASE) to "Diminuto",
+        Regex("""\bpequeñ[oa]\b""", RegexOption.IGNORE_CASE) to "Pequeño",
+        Regex("""\bmedian[oa]\b""", RegexOption.IGNORE_CASE) to "Mediano",
+        Regex("""\bgrande\b""", RegexOption.IGNORE_CASE) to "Grande",
+        Regex("""\benorme\b""", RegexOption.IGNORE_CASE) to "Enorme",
+        Regex("""\b(?:gargantuesc[oa]|gigantesc[oa]|colosal)\b""", RegexOption.IGNORE_CASE) to "Gargantuesco",
+    )
+
+    private val crPattern = Regex("""\b(\d+/\d+|\d+)\b""")
+
+    /** Extrae `(tipo, tamaño)` de una línea descriptiva en español, ej. `"Humanoide pequeño (goblinoide), neutral"`. */
+    fun parseCreatureTypeAndSize(line: String): Pair<String, String> {
+        val head = line.substringBefore(",").substringBefore("(").trim()
+        if (head.isEmpty()) return "" to ""
+        for ((regex, canonical) in sizePatterns) {
+            val match = regex.find(head)
+            if (match != null) {
+                val rawType = head.substring(0, match.range.first).trim().trimEnd(',', ';', '-')
+                val type = rawType.replaceFirstChar { it.uppercase() }
+                return type to canonical
+            }
+        }
+        return head.replaceFirstChar { it.uppercase() } to ""
+    }
+
+    /** Extrae solo el valor numérico o fracción del VD (ej. `"1/4 (50 PX)"` -> `"1/4"`). */
+    fun extractCr(raw: String): String = crPattern.find(raw.trim())?.groupValues?.get(1).orEmpty()
+
+    /** Convierte un VD en número para ordenar; sin VD queda al final. */
+    fun crToNumeric(cr: String): Double {
+        val clean = extractCr(cr)
+        if (clean.isEmpty()) return Double.MAX_VALUE
+        if ("/" in clean) {
+            val parts = clean.split("/")
+            val num = parts.getOrNull(0)?.toDoubleOrNull() ?: return Double.MAX_VALUE
+            val den = parts.getOrNull(1)?.toDoubleOrNull()?.takeIf { it != 0.0 } ?: return Double.MAX_VALUE
+            return num / den
+        }
+        return clean.toDoubleOrNull() ?: Double.MAX_VALUE
+    }
+
+    fun effectiveCr(e: Entry): String =
+        e.stats?.cr?.takeIf { it.isNotBlank() } ?: extractCr(e.stats?.level.orEmpty())
+
+    fun effectiveSize(e: Entry): String =
+        e.stats?.size?.takeIf { it.isNotBlank() } ?: parseCreatureTypeAndSize(e.summary).second
+
+    fun effectiveType(e: Entry): String =
+        e.stats?.creatureType?.takeIf { it.isNotBlank() } ?: parseCreatureTypeAndSize(e.summary).first
+
+    fun effectiveSource(e: Entry): String {
+        val st = e.stats ?: return SOURCE_CUSTOM
+        if (st.creatureSource.equals(SOURCE_SRD, ignoreCase = true)) return SOURCE_SRD
+        if (st.source.equals("srd", ignoreCase = true)) return SOURCE_SRD
+        return st.creatureSource.ifBlank { SOURCE_CUSTOM }
+    }
+
+    /** Crea una copia editable de la criatura marcada como `"Propia"` con nombre `"<nombre> (variante)"`. */
+    fun duplicateAsVariant(entry: Entry, now: Long): Entry {
+        val baseStats = entry.stats ?: StatBlock()
+        return entry.copy(
+            id = newId("e"),
+            name = "${entry.name} (variante)",
+            archived = false,
+            updatedAt = now,
+            stats = baseStats.copy(
+                source = "manual",
+                cr = effectiveCr(entry),
+                size = effectiveSize(entry),
+                creatureType = effectiveType(entry),
+                creatureSource = SOURCE_CUSTOM,
+            ),
+        )
+    }
+}
+
+enum class BestiarySort(val label: String) {
+    NAME("Nombre"),
+    CR_ASC("VD (menor a mayor)"),
+    CR_DESC("VD (mayor a menor)"),
+    UPDATED("Modificación"),
+}
+
+/** Filtra y ordena criaturas para la pantalla del Bestiario. */
+fun filterAndSortBestiary(
+    entries: List<Entry>,
+    query: String = "",
+    cr: String? = null,
+    type: String? = null,
+    source: String? = null,
+    sort: BestiarySort = BestiarySort.NAME,
+): List<Entry> {
+    val q = query.trim()
+    val filtered = entries.filter { e ->
+        val eCr = SrdCreatures.effectiveCr(e)
+        val eType = SrdCreatures.effectiveType(e)
+        val eSize = SrdCreatures.effectiveSize(e)
+        val eSource = SrdCreatures.effectiveSource(e)
+        val matchesQuery = q.isEmpty() ||
+            e.name.contains(q, true) ||
+            e.summary.contains(q, true) ||
+            eType.contains(q, true) ||
+            eSize.contains(q, true) ||
+            e.tags.any { it.contains(q, true) }
+        matchesQuery &&
+            (cr == null || eCr == cr) &&
+            (type == null || eType.equals(type, ignoreCase = true)) &&
+            (source == null || eSource.equals(source, ignoreCase = true))
+    }
+    return when (sort) {
+        BestiarySort.NAME -> filtered.sortedBy { it.name.lowercase() }
+        BestiarySort.CR_ASC -> filtered.sortedWith(
+            compareBy<Entry> { SrdCreatures.crToNumeric(SrdCreatures.effectiveCr(it)) }
+                .thenBy { it.name.lowercase() },
+        )
+        BestiarySort.CR_DESC -> filtered.sortedWith(
+            compareBy<Entry> { SrdCreatures.effectiveCr(it).isBlank() }
+                .thenByDescending {
+                    val v = SrdCreatures.crToNumeric(SrdCreatures.effectiveCr(it))
+                    if (v == Double.MAX_VALUE) -1.0 else v
+                }
+                .thenBy { it.name.lowercase() },
+        )
+        BestiarySort.UPDATED -> filtered.sortedByDescending { it.updatedAt }
     }
 }

@@ -77,6 +77,8 @@ object CreatureTextParser {
             if (hp == null) add("Puntos de golpe")
             if (abilities == null) add("Características")
         }
+        val (creatureType, size) = SrdCreatures.parseCreatureTypeAndSize(type)
+        val parsedCr = SrdCreatures.extractCr(cr)
         val stats = StatBlock(
             armorClass = ac ?: 10,
             hitPoints = hp ?: 1,
@@ -88,6 +90,10 @@ object CreatureTextParser {
             attacks = attacks,
             traits = extra.joinToString("\n"),
             source = "texto",
+            cr = parsedCr,
+            size = size,
+            creatureType = creatureType,
+            creatureSource = SrdCreatures.SOURCE_CUSTOM,
         )
         return Result(name, type, stats, missing)
     }

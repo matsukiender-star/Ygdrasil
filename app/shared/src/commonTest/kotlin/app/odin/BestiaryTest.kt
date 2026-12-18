@@ -1,11 +1,16 @@
 package app.odin
 
+import app.odin.core.BestiarySort
 import app.odin.core.Category
 import app.odin.core.CreatureTextParser
 import app.odin.core.DiceFormula
+import app.odin.core.Entry
 import app.odin.core.SrdCreatures
+import app.odin.core.StatBlock
+import app.odin.core.filterAndSortBestiary
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -92,5 +97,93 @@ class BestiaryTest {
         kotlin.test.assertEquals("Bestia del pantano", named.name)
         val edited = r.copy(stats = r.stats!!.copy(armorClass = r.stats!!.armorClass + 5))
         kotlin.test.assertNull(app.odin.core.SrdCreatures.reroll(edited))
+    }
+
+    @Test
+    fun creatureFieldsAreFilledBySrdParserAndReroll() {
+        SrdCreatures.all.forEach { c ->
+            assertTrue(c.stats.cr.isNotBlank(), "${c.name}: falta VD")
+            assertTrue(c.stats.size.isNotBlank(), "${c.name}: falta tamaño")
+            assertTrue(c.stats.creatureType.isNotBlank(), "${c.name}: falta tipo")
+            assertEquals(SrdCreatures.SOURCE_SRD, c.stats.creatureSource, c.name)
+        }
+        val goblinEntry = SrdCreatures.search("Goblin").first().toEntry(10L)
+        assertEquals("1/4", goblinEntry.stats!!.cr)
+        assertEquals("Pequeño", goblinEntry.stats!!.size)
+        assertEquals("Humanoide", goblinEntry.stats!!.creatureType)
+        assertEquals("SRD", goblinEntry.stats!!.creatureSource)
+
+        val parsed = CreatureTextParser.parse(goblin)
+        assertEquals("1/4", parsed.stats.cr)
+        assertEquals("Pequeño", parsed.stats.size)
+        assertEquals("Humanoide", parsed.stats.creatureType)
+        assertEquals("Propia", parsed.stats.creatureSource)
+
+        val rerolled = SrdCreatures.reroll(Entry("c1", Category.CREATURE, "Criatura sin nombre"), kotlin.random.Random(3))!!
+        assertTrue(rerolled.stats!!.cr.isNotBlank())
+        assertTrue(rerolled.stats!!.size.isNotBlank())
+        assertTrue(rerolled.stats!!.creatureType.isNotBlank())
+        assertEquals("SRD", rerolled.stats!!.creatureSource)
+    }
+
+    @Test
+    fun bestiaryFiltersAndSortsByCrAndSource() {
+        val kobold = SrdCreatures.search("Kobold").first().toEntry(1L) // VD 1/8, Humanoide, SRD
+        val lobo = SrdCreatures.search("Lobo").first().toEntry(2L) // VD 1/4, Bestia, SRD
+        val dragon = SrdCreatures.search("Dragón rojo").first().toEntry(3L) // VD 10, Dragón, SRD
+        val propia = Entry(
+            id = "e_propia",
+            category = Category.CREATURE,
+            name = "Bestia del pantano",
+            stats = StatBlock(hitPoints = 45, cr = "2", size = "Grande", creatureType = "Bestia", creatureSource = "Propia"),
+            updatedAt = 4L,
+        )
+        val sinVd = Entry(
+            id = "e_sinvd",
+            category = Category.CREATURE,
+            name = "Sombra misteriosa",
+            stats = StatBlock(hitPoints = 12, creatureSource = "Propia"),
+            updatedAt = 5L,
+        )
+        val all = listOf(dragon, propia, sinVd, lobo, kobold)
+
+        assertEquals(
+            listOf("Kobold", "Lobo", "Bestia del pantano", "Dragón rojo joven", "Sombra misteriosa"),
+            filterAndSortBestiary(all, sort = BestiarySort.CR_ASC).map { it.name },
+        )
+        assertEquals(
+            listOf("Dragón rojo joven", "Bestia del pantano", "Lobo", "Kobold", "Sombra misteriosa"),
+            filterAndSortBestiary(all, sort = BestiarySort.CR_DESC).map { it.name },
+        )
+        assertEquals(listOf("Bestia del pantano"), filterAndSortBestiary(all, type = "Bestia", source = "Propia").map { it.name })
+        assertEquals(listOf("Lobo"), filterAndSortBestiary(all, cr = "1/4", type = "Bestia", source = "SRD").map { it.name })
+        assertTrue(filterAndSortBestiary(emptyList(), cr = "1", type = "Bestia").isEmpty())
+    }
+
+    @Test
+    fun variantDuplicatesCreatureAsCustomAndLegacyFallbackWorks() {
+        val lobo = SrdCreatures.search("Lobo terrible").first().toEntry(1L)
+        val variant = SrdCreatures.duplicateAsVariant(lobo, 99L)
+        assertNotEquals(lobo.id, variant.id)
+        assertEquals("Lobo terrible (variante)", variant.name)
+        assertEquals(99L, variant.updatedAt)
+        assertEquals("1", variant.stats!!.cr)
+        assertEquals("Grande", variant.stats!!.size)
+        assertEquals("Bestia", variant.stats!!.creatureType)
+        assertEquals("Propia", variant.stats!!.creatureSource)
+        assertEquals(lobo.stats!!.hitPoints, variant.stats!!.hitPoints)
+
+        // Criatura guardada antes de E1 (sin cr/size/creatureType explícitos).
+        val legacy = Entry(
+            id = "old",
+            category = Category.CREATURE,
+            name = "Esqueleto viejo",
+            summary = "No muerto mediano, legal malvado",
+            stats = StatBlock(level = "VD 1/4 (50 PX)", source = "srd", cr = "", size = "", creatureType = "", creatureSource = ""),
+        )
+        assertEquals("1/4", SrdCreatures.effectiveCr(legacy))
+        assertEquals("Mediano", SrdCreatures.effectiveSize(legacy))
+        assertEquals("No muerto", SrdCreatures.effectiveType(legacy))
+        assertEquals("SRD", SrdCreatures.effectiveSource(legacy))
     }
 }

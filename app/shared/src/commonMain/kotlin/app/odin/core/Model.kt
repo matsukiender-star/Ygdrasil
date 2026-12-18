@@ -284,6 +284,14 @@ data class StatBlock(
     val attacks: List<Attack> = emptyList(),
     val traits: String = "",
     val source: String = "manual",
+    /** Valor de desafío (ej. `"1/4"`, `"3"`). */
+    val cr: String = "",
+    /** Tamaño de la criatura (ej. `"Pequeño"`, `"Mediano"`, `"Grande"`). */
+    val size: String = "",
+    /** Tipo de criatura (ej. `"Humanoide"`, `"Bestia"`, `"No muerto"`). */
+    val creatureType: String = "",
+    /** Origen en el bestiario: `"SRD"` o `"Propia"`. */
+    val creatureSource: String = "Propia",
 )
 
 enum class Ability(val key: String, val short: String, val label: String) {
