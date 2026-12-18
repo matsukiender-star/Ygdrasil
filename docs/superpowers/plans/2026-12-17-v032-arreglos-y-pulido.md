@@ -196,3 +196,21 @@ Ya existen `ConfirmDeleteDialog`, `AppState.undoKey()` y `toggleArchive` en `ui/
 4. `CampaignScreen.kt`: Deshacer, Rehacer, F1 y Ctrl+K leen el atajo del registro (`Shortcuts.describe(...)`).
 5. Repisa: engrane de Configuración; `SettingsDialog` acepta campaña nula (sin tema ni respaldos de campaña).
 6. `kit/Bar.kt`: borrar `YTopBarTab`. 7. Repaso "Personajes" en títulos y "PJ" solo en botones cortos.
+
+## Tarea D6 (Codex, después de D4b y vocabulario): Configuración como pantalla completa
+Referencia: la pantalla de ajustes de Sumizuri (categorías a la izquierda, contenido a la derecha). Estilo de Ygdrasil.
+1. **Pantalla completa** (no diálogo) que se abre con el engrane de la campaña **y** de la repisa. Esc o "‹ Volver"
+   regresa a donde estaba. En ventana angosta o celular: primero la lista de categorías y al tocar una, su contenido.
+2. **Categorías** (solo con lo que ya existe, acomodado): General (sistema por defecto para campañas nuevas, si existe;
+   si no, se omite la categoría), Apariencia (negro/blanco, tamaño de letra, colores por categoría), Tablero (lo que ya
+   haya de vista y relaciones), Barra y botones (botones rápidos), Dados (distancias, bandeja 3D), Atajos de teclado,
+   Vista para la mesa, Datos y respaldos (`BackupSettings`), **Acerca de** (versión, licencia GPL-3.0 y créditos:
+   SRD 5.1 de Wizards of the Coast bajo CC-BY-4.0, lo de `THIRD_PARTY.md`).
+3. **Buscador** arriba: filtra opciones por nombre y salta a su categoría.
+4. **El tema de la campaña sale de Configuración** y pasa a la Ficha de la campaña (núcleo del Copo,
+   `CampaignInfoPanel`). Configuración queda solo para cosas de toda la app.
+5. Archivos de menos de 400 líneas: una carpeta `ui/settings/` con un archivo por categoría si hace falta.
+6. Capturas nuevas de la pantalla (normal y Muy grande, negro y blanco); no borres escenas.
+
+## Para la 0.5 (anotado)
+- Configuración: límites del Copo (separación, tamaño del texto), días de la papelera, qué se abre al iniciar.
