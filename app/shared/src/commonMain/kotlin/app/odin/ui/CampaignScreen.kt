@@ -351,12 +351,10 @@ private fun BottomBar(state: AppState) {
 
 @Composable
 private fun QuickActionSlot(action: QuickButtonAction, onClick: () -> Unit) {
-    if (action == QuickButtonAction.EMPTY) {
-        Spacer(Modifier.width(84.dp).height(36.dp))
-    } else {
-        val (label, icon) = quickActionPresentation(action)
-        BottomAction(icon, label, onClick)
-    }
+    // Un espacio vacío no ocupa lugar: así los botones siempre quedan pegados al d20.
+    if (action == QuickButtonAction.EMPTY) return
+    val (label, icon) = quickActionPresentation(action)
+    BottomAction(icon, label, onClick)
 }
 
 @Composable
@@ -404,6 +402,7 @@ private fun quickActionPresentation(action: QuickButtonAction): Pair<String, Ima
     QuickButtonAction.NOTES -> "Notas" to Icons.Outlined.Description
 }
 
+@Composable
 private fun fanItems(state: AppState): List<FanItem> {
     val categories = when (navigationSectionFor(state)) {
         NavigationSection.CAMPAIGN -> listOf(Category.THEME, Category.QUEST)

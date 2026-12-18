@@ -20,14 +20,14 @@ import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.odin.core.Category
 
-internal enum class NavigationSection(val label: String) {
+enum class NavigationSection(val label: String) {
     CAMPAIGN("Campaña"),
     PEOPLE("Personas"),
     WORLD("Mundo"),
     TOOLS("Herramientas"),
 }
 
-internal data class NavigationItem(
+data class NavigationItem(
     val label: String,
     val icon: ImageVector,
     val tab: Tab? = null,
@@ -65,7 +65,7 @@ internal data class NavigationItem(
     }
 }
 
-internal data class NavigationGroup(
+data class NavigationGroup(
     val section: NavigationSection,
     val icon: ImageVector,
     val items: List<NavigationItem>,

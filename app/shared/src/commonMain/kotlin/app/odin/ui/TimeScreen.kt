@@ -72,7 +72,7 @@ import app.odin.ui.kit.YTextField
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.cat
 
-internal enum class TimeView {
+enum class TimeView {
     CALENDAR,
     TIMELINE,
     SESSIONS,
