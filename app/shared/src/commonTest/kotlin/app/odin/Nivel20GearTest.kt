@@ -87,7 +87,7 @@ class Nivel20GearTest {
 
     @Test
     fun aNewPlayerTakesTheNameFromNivel20() {
-        val fresh = Entry("pj", Category.PLAYER, "PJ sin nombre").withCategory(Category.PLAYER)
+        val fresh = Entry("pj", Category.PLAYER, "Personaje sin nombre").withCategory(Category.PLAYER)
         assertEquals("Aria", fresh.withNivel20(Nivel20Import.parse(sample), "", 10).name)
         val named = Entry("pj", Category.PLAYER, "Aria la Roja").withCategory(Category.PLAYER)
         assertEquals("Aria la Roja", named.withNivel20(Nivel20Import.parse(sample), "", 10).name)

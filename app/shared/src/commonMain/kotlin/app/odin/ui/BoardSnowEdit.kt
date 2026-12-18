@@ -17,7 +17,7 @@ import app.odin.ui.kit.YgColors
 
 /** Crea una ficha de [cat] colgando de [parent] (null = la campaña) y la abre. */
 internal fun addEntryUnder(state: AppState, parent: Entry?, cat: Category): String {
-    val e = Hierarchy.attach(Entry(id = newId("e"), category = cat, name = "${cat.singular} sin nombre").withCategory(cat), parent)
+    val e = Hierarchy.attach(Entry(id = newId("e"), category = cat, name = "${cat.displaySingular()} sin nombre").withCategory(cat), parent)
     state.update { CampaignOps.upsertEntry(it, e, nowMillis()) }
     state.openEntryId = e.id
     return e.id

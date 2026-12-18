@@ -392,8 +392,8 @@ fun Entry.withNivel20(r: Nivel20Import.Result, url: String, now: Long): Entry {
         )
     } else inventory
     return copy(
-        // Una ficha recién creada se llama "PJ sin nombre": ese nombre de fábrica también se reemplaza.
-        name = if (name.isBlank() || name == "${category.singular} sin nombre") r.name else name,
+        // Una ficha recién creada se llama "<algo> sin nombre": ese nombre de fábrica también se reemplaza.
+        name = if (name.isBlank() || name.endsWith(" sin nombre")) r.name else name,
         npc = profile?.copy(fields = fields),
         // Lo que lleva el DM en la sesión (PG actuales, temporales, estados y notas) no viene de Nivel 20: se queda.
         stats = r.stats.copy(

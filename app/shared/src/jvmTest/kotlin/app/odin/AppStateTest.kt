@@ -161,7 +161,7 @@ class AppStateTest {
         assertNotNull(e.player)
         assertNotNull(e.stats)
         assertNull(e.npc)
-        assertEquals("PJ sin nombre", e.name)
+        assertEquals("Personaje sin nombre", e.name)
     }
 
     @Test
