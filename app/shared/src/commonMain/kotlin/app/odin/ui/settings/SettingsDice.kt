@@ -29,9 +29,9 @@ internal fun DiceSettings(state: AppState) {
             }
         }
     }
-    YPicker("Distancias", settings.distance.label, DistanceUnit.entries, { it.label }) {
+    YPicker("Distancias", settings.distance.label, DistanceUnit.entries, { it.label }, onPick = {
         state.changeAppSettings(settings.copy(distance = it))
-    }
+    })
     YText("Las distancias se guardan en pies; 1 casilla = 5 pies y 1 pie = 0.3 m.", style = Yg.type.small, color = colors.muted)
     YText("La bandeja 3D aparece automáticamente después de cada tirada.", style = Yg.type.small, color = colors.muted)
 }

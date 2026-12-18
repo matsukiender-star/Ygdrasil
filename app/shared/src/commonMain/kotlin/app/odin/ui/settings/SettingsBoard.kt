@@ -21,10 +21,11 @@ internal fun BoardSettings(state: AppState) {
             settings.boardLayout.label,
             BoardLayout.entries,
             { it.label },
-        ) { layout ->
-            state.boardSkin = layout.toSkin()
-            state.changeAppSettings(settings.copy(boardLayout = layout))
-        }
+            onPick = { layout ->
+                state.boardSkin = layout.toSkin()
+                state.changeAppSettings(settings.copy(boardLayout = layout))
+            },
+        )
         YCheckbox(settings.boardShowSecrets, {
             state.changeAppSettings(settings.copy(boardShowSecrets = it))
         }, "Mostrar relaciones secretas")

@@ -22,10 +22,11 @@ internal fun QuickButtonsSettings(state: AppState) {
                 configured[index].label,
                 QuickButtonAction.entries,
                 { it.label },
-            ) { selected ->
-                val updated = configured.toMutableList().also { it[index] = selected }
-                state.changeAppSettings(settings.copy(quickButtons = updated))
-            }
+                onPick = { selected ->
+                    val updated = configured.toMutableList().also { it[index] = selected }
+                    state.changeAppSettings(settings.copy(quickButtons = updated))
+                },
+            )
         }
     }
 }
