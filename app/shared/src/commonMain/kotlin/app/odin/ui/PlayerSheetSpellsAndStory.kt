@@ -90,7 +90,7 @@ internal fun PlayerSpellsTab(state: AppState, e: Entry, save: (Entry) -> Unit) {
             itemVerticalAlignment = Alignment.Bottom,
         ) {
             YTextField(sc.ability, { setSc(sc.copy(ability = it)) }, Modifier.width(130.dp), label = "Aptitud", placeholder = "Sabiduría")
-            NumberBox("CD salvación", sc.saveDc ?: 0, Modifier.width(104.dp), maxDigits = 2) { v ->
+            NumberBox("${termShort("spell_dc")} salvación", sc.saveDc ?: 0, Modifier.width(104.dp), maxDigits = 2) { v ->
                 setSc(sc.copy(saveDc = v.takeIf { it > 0 }))
             }
             NumberBox("Ataque conj.", sc.attackBonus ?: 0, Modifier.width(104.dp), maxDigits = 2) { v ->
@@ -121,7 +121,7 @@ internal fun PlayerSpellsTab(state: AppState, e: Entry, save: (Entry) -> Unit) {
         }
     }
 
-    SectionTitle("Conjuros")
+    SectionTitle(term("spells"))
     if (sc.spells.isEmpty()) {
         YText("Sin conjuros registrados todavía.", style = Yg.type.small, color = colors.muted)
     } else {
@@ -193,7 +193,7 @@ private fun ClassCastingCard(cc: ClassCasting) {
         YText(cc.name.uppercase(), style = Yg.type.heading, color = colors.accent)
         val details = listOfNotNull(
             cc.ability.takeIf { it.isNotBlank() }?.let { "Aptitud: $it" },
-            cc.saveDc?.let { "CD $it" },
+            cc.saveDc?.let { "${termShort("spell_dc")} $it" },
             cc.attackBonus?.let { "Ataque ${formatModifier(it)}" },
             cc.known?.let { "Conocidos: $it" },
             cc.prepared?.let { "Preparados: $it" },

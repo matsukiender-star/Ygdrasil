@@ -140,11 +140,11 @@ internal fun EntryCard(
                     e.player?.race?.takeIf { it.isNotBlank() },
                     e.player?.classText()?.takeIf { it.isNotBlank() }
                         ?: e.stats?.level?.takeIf { it.isNotBlank() },
-                ).joinToString(" · ").ifBlank { e.category.singular }
+                ).joinToString(" · ").ifBlank { e.category.displaySingular() }
                 YText(subtitle, style = Yg.type.small, color = colors.muted, maxLines = 1)
                 e.stats?.let { stats ->
                     YText(
-                        "PG ${stats.hitPoints} · CA ${stats.armorClass}",
+                        "${termShort("hp")} ${stats.hitPoints} · ${termShort("ac")} ${stats.armorClass}",
                         style = Yg.type.small,
                         color = colors.text,
                         maxLines = 1,

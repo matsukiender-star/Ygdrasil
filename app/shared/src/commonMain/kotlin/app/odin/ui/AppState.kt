@@ -295,6 +295,7 @@ class AppState(
     }
 
     fun undoLast() {
+        if (tableView) return
         val prev = undo.removeLastOrNull() ?: return notify("Nada que deshacer")
         campaign?.let { redo.add(it) }
         campaign = prev
@@ -307,6 +308,7 @@ class AppState(
     fun canUndo() = undo.isNotEmpty()
 
     fun redoLast() {
+        if (tableView) return
         val next = redo.removeLastOrNull() ?: return notify("Nada que rehacer")
         campaign?.let { undo.add(it) }
         campaign = next
@@ -511,7 +513,7 @@ class AppState(
         var e = Entry(
             id = newId("e"),
             category = category,
-            name = name.ifBlank { "${category.singular} sin nombre" },
+            name = name.ifBlank { "${category.displaySingular()} sin nombre" },
         ).withCategory(category)
         val npc = e.npc
         if (random && npc != null) {
@@ -530,7 +532,7 @@ class AppState(
         update { CampaignOps.deleteEntry(it, id, nowMillis()) }
         if (openEntryId == id) openEntryId = null
         if (fullPlayerSheetId == id) fullPlayerSheetId = null
-        notify("\"$name\" borrado. Ctrl+Z para deshacer.")
+        notify("\"$name\" eliminado. ${undoKey()} para deshacer.")
     }
 
     /** Al soltar un objeto sobre una tarjeta: si es 1 pasa directo; si son más pregunta cuántos; si no vale, avisa. */

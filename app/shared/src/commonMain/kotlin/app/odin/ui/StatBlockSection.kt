@@ -63,18 +63,20 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
     fun set(ns: StatBlock) = save(e.copy(stats = ns))
     var hpOpen by remember(e.id) { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        NumberBox("CA", s.armorClass) { set(s.copy(armorClass = it.coerceIn(0, 40))) }
+        NumberBox(termShort("ac"), s.armorClass) { set(s.copy(armorClass = it.coerceIn(0, 40))) }
         HpChipButton(s, onClick = { hpOpen = true })
-        YTextField(s.speed, { set(s.copy(speed = it)) }, Modifier.width(120.dp), label = "Velocidad")
+        YTextField(s.speed, { set(s.copy(speed = it)) }, Modifier.width(120.dp), label = term("speed"))
         val dex = abilityModifier(s.abilities["dex"] ?: 10)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            YText("Iniciativa", style = Yg.type.small, color = colors.muted)
+            YText(term("initiative"), style = Yg.type.small, color = colors.muted)
             RollText(formatModifier(dex), Yg.type.title) { state.roll("${e.name}: iniciativa" to formatModifier(dex)) }
         }
-        YTextField(s.level, { set(s.copy(level = it)) }, Modifier.width(150.dp), label = "Nivel o VD")
+        YTextField(s.level, { set(s.copy(level = it)) }, Modifier.width(150.dp), label = "${term("level")} o ${termShort("cr")}")
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Ability.entries.forEach { ab ->
+            val shortName = termShort(ab.key)
+            val abilityName = term(ab.key)
             val score = s.abilities[ab.key] ?: 10
             val isSave = ab.key in s.savingThrows
             Column(
@@ -84,9 +86,9 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                YText(ab.short, style = Yg.type.small, color = colors.muted)
+                YText(shortName, style = Yg.type.small, color = colors.muted)
                 RollText(formatModifier(abilityModifier(score)), Yg.type.title) {
-                    state.roll("${e.name}: prueba de ${ab.label}" to formatModifier(abilityModifier(score)))
+                    state.roll("${e.name}: prueba de $abilityName" to formatModifier(abilityModifier(score)))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     YText(
@@ -104,7 +106,7 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
                     )
                 }
                 YText(
-                    if (isSave) "● salv." else "○ salv.",
+                    if (isSave) "● ${termShort("saves")}" else "○ ${termShort("saves")}",
                     style = Yg.type.small,
                     color = if (isSave) colors.accent else colors.muted,
                     modifier = Modifier.clickable { set(s.copy(savingThrows = if (isSave) s.savingThrows - ab.key else s.savingThrows + ab.key)) },
@@ -131,7 +133,7 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
         YButton("Ataque", { set(s.copy(attacks = s.attacks + Attack(""))) }, icon = Icons.Outlined.Add)
         YButton("Importar desde .json", { importNivel20(state, e, save) }, icon = Icons.Outlined.Upload)
     }
-    YTextField(s.skills, { set(s.copy(skills = it)) }, label = "Habilidades y competencias", placeholder = "Percepción +4, Sigilo +6…", singleLine = false)
+    YTextField(s.skills, { set(s.copy(skills = it)) }, label = "${term("skills")} y competencias", placeholder = "Percepción +4, Sigilo +6…", singleLine = false)
     YTextField(s.traits, { set(s.copy(traits = it)) }, label = "Rasgos y acciones", placeholder = "Ataque múltiple, resistencias…", singleLine = false)
     YTextField(e.externalUrl, { save(e.copy(externalUrl = it)) }, label = "Enlace a la ficha externa", placeholder = "https://…")
     if (e.externalUrl.startsWith("http")) {
@@ -139,7 +141,7 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
     }
     if (s.source == "nivel20") YText("Importada desde .json", style = Yg.type.small, color = colors.muted)
     val unit = state.settings.distance
-    if (unit != app.odin.core.DistanceUnit.FEET && "pie" in s.speed) YText("Velocidad: ${unit.convertText(s.speed)}", style = Yg.type.small, color = colors.muted)
+    if (unit != app.odin.core.DistanceUnit.FEET && "pie" in s.speed) YText("${term("speed")}: ${unit.convertText(s.speed)}", style = Yg.type.small, color = colors.muted)
     if (hpOpen) HpDialog(e.name, s, onSave = { set(it) }, onDismiss = { hpOpen = false })
 }
 

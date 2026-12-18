@@ -52,7 +52,7 @@ import app.odin.ui.kit.cat
  * tema de la campaña (etapa 8) y datos y respaldos. Todo se guarda al momento.
  */
 @Composable
-fun SettingsDialog(state: AppState, c: Campaign) {
+fun SettingsDialog(state: AppState, c: Campaign? = null) {
     val s = state.settings
     fun set(ns: AppSettings) = state.changeAppSettings(ns)
     val colors = Yg.c
@@ -73,11 +73,13 @@ fun SettingsDialog(state: AppState, c: Campaign) {
                 }
             }
 
-            SectionTitle("Tema de esta campaña")
-            YText("Si la campaña tiene tema, manda sobre el fondo y el acento de arriba. Cada campaña puede tener el suyo.", style = Yg.type.small, color = colors.muted)
-            YPicker(null, c.theme?.label ?: "Sin tema (el de la app)", listOf<CampaignTheme?>(null) + CampaignTheme.entries, { it?.label ?: "Sin tema (el de la app)" }, { t ->
-                state.update { it.copy(theme = t, updatedAt = nowMillis()) }
-            })
+            if (c != null) {
+                SectionTitle("Tema de esta campaña")
+                YText("Si la campaña tiene tema, manda sobre el fondo y el acento de arriba. Cada campaña puede tener el suyo.", style = Yg.type.small, color = colors.muted)
+                YPicker(null, c.theme?.label ?: "Sin tema (el de la app)", listOf<CampaignTheme?>(null) + CampaignTheme.entries, { it?.label ?: "Sin tema (el de la app)" }, { t ->
+                    state.update { it.copy(theme = t, updatedAt = nowMillis()) }
+                })
+            }
 
             SectionTitle("Colores por categoría")
             Category.entries.forEach { cat ->
@@ -144,8 +146,10 @@ fun SettingsDialog(state: AppState, c: Campaign) {
             )
             YButton(if (state.tableView) "Salir de la vista para la mesa" else "Entrar a la vista para la mesa", { state.settingsOpen = false; state.toggleTableView() })
 
-            SectionTitle("Datos y respaldos")
-            BackupSection(state, c)
+            if (c != null) {
+                SectionTitle("Datos y respaldos")
+                BackupSection(state, c)
+            }
         }
     }
 }

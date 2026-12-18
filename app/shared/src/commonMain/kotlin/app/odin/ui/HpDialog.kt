@@ -48,7 +48,7 @@ internal fun HpChipButton(stats: StatBlock, onClick: () -> Unit, modifier: Modif
     val max = stats.hitPoints.coerceAtLeast(1)
     val low = cur <= max / 4
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        YText("PG", style = Yg.type.small, color = colors.muted)
+        YText(termShort("hp"), style = Yg.type.small, color = colors.muted)
         Row(
             Modifier.widthIn(min = 104.dp).clip(YShape).background(colors.bg)
                 .border(1.dp, if (low) colors.danger else colors.line, YShape)
@@ -85,7 +85,7 @@ internal fun HpDialog(
     val amount = amountText.trim().toIntOrNull() ?: 0
 
     YDialog(
-        title = "Puntos de golpe · $entryName",
+        title = "${term("hp")} · $entryName",
         onDismiss = onDismiss,
         actions = {
             YButton("Cancelar", onDismiss)
@@ -95,7 +95,7 @@ internal fun HpDialog(
         // Resumen y barra de vida
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             YText(
-                "$cur / ${draft.hitPoints} PG" + if (draft.tempHp > 0) " (+${draft.tempHp} temp.)" else "",
+                "$cur / ${draft.hitPoints} ${termShort("hp")}" + if (draft.tempHp > 0) " (+${draft.tempHp} ${termShort("hp_temp")})" else "",
                 style = Yg.type.title,
                 color = if (ratio <= 0.25f) colors.danger else colors.text,
             )
@@ -135,7 +135,7 @@ internal fun HpDialog(
                     amountText = ""
                 }
             }, kind = YButtonKind.FILLED, enabled = amount > 0)
-            YButton("PG temp.", onClick = {
+            YButton(termShort("hp_temp"), onClick = {
                 if (amount >= 0) {
                     draft = draft.withTempHp(amount)
                     amountText = ""

@@ -77,7 +77,7 @@ private fun SrdCreatureDialog(state: AppState, onDismiss: () -> Unit) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         YText(cr.name, style = Yg.type.label, color = colors.text)
-                        YText("${cr.type} · VD ${cr.cr} · CA ${cr.stats.armorClass} · PG ${cr.stats.hitPoints}", style = Yg.type.small, color = colors.muted)
+                        YText("${cr.type} · ${termShort("cr")} ${cr.cr} · ${termShort("ac")} ${cr.stats.armorClass} · ${termShort("hp")} ${cr.stats.hitPoints}", style = Yg.type.small, color = colors.muted)
                     }
                     YButton("Agregar", { addCreature(state, cr.toEntry(nowMillis())) }, icon = Icons.Outlined.Add)
                 }
@@ -92,6 +92,7 @@ private fun PasteCreatureDialog(state: AppState, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val parsed = remember(text) { if (text.isBlank()) null else runCatching { CreatureTextParser.parse(text) }.getOrNull() }
     val colors = Yg.c
+    val abilityNames = listOf(termShort("str"), termShort("dex"), termShort("con"), termShort("int"), termShort("wis"), termShort("cha")).joinToString(" ")
     YDialog(
         title = "Pegar el bloque de una criatura",
         onDismiss = onDismiss,
@@ -105,7 +106,7 @@ private fun PasteCreatureDialog(state: AppState, onDismiss: () -> Unit) {
         },
     ) {
         YText(
-            "Copia todo el bloque de la criatura (desde el nombre hasta las acciones) y pégalo aquí. La app lo separa por sus etiquetas: Clase de armadura, Puntos de golpe, Velocidad, FUE DES CON…",
+            "Copia todo el bloque de la criatura (desde el nombre hasta las acciones) y pégalo aquí. La app lo separa por sus etiquetas: ${term("ac")}, ${term("hp")}, ${term("speed")}, $abilityNames…",
             style = Yg.type.small,
             color = colors.muted,
         )
@@ -113,7 +114,7 @@ private fun PasteCreatureDialog(state: AppState, onDismiss: () -> Unit) {
         parsed?.let { p ->
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 YText(p.name, style = Yg.type.label, color = colors.text)
-                YText("CA ${p.stats.armorClass} · PG ${p.stats.hitPoints} · ${p.stats.level.ifBlank { "sin VD" }} · ${p.stats.attacks.size} ataque(s)", style = Yg.type.small, color = colors.muted)
+                YText("${termShort("ac")} ${p.stats.armorClass} · ${termShort("hp")} ${p.stats.hitPoints} · ${p.stats.level.ifBlank { "sin ${termShort("cr")}" }} · ${p.stats.attacks.size} ataque(s)", style = Yg.type.small, color = colors.muted)
             }
             if (p.missing.isNotEmpty()) YText("No encontré: ${p.missing.joinToString(", ")}. Puedes llenarlo a mano después.", style = Yg.type.small, color = colors.danger)
         }

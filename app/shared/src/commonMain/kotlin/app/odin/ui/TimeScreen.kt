@@ -104,7 +104,7 @@ private fun ColumnScope.CalendarView(state: AppState, c: Campaign) {
     var showSecrets by remember { mutableStateOf(true) }
 
     if (cal.months.isEmpty()) {
-        YText("El calendario no tiene meses. Ábrelo en Ajustes del calendario.", color = colors.muted)
+        YText("El calendario no tiene meses. Ábrelo en Configuración del calendario.", color = colors.muted)
     }
     val m = cal.months.getOrNull(month) ?: Month("—", 30)
     FlowRow(
@@ -133,7 +133,7 @@ private fun ColumnScope.CalendarView(state: AppState, c: Campaign) {
         YButton("-1 día", { state.update { it.copy(calendar = retreat(it.calendar)) } })
         YButton("+1 día", { state.update { it.copy(calendar = advance(it.calendar)) } }, kind = YButtonKind.FILLED)
         YButton("Ir a hoy", { year = cal.currentYear; month = cal.currentMonth.coerceIn(0, (cal.months.size - 1).coerceAtLeast(0)) }, icon = Icons.Outlined.Today)
-        YButton("Ajustes", { settings = !settings }, icon = Icons.Outlined.Settings)
+        YButton("Configuración", { settings = !settings }, icon = Icons.Outlined.Settings)
     }
 
     // Estación actual, lunas y filtro de secretos
@@ -241,6 +241,7 @@ private fun currentSeason(cal: CalendarDef, monthIdx: Int): String? {
 @Composable
 private fun EventDialog(state: AppState, c: Campaign, ev: CalendarEvent, onClose: () -> Unit) {
     val exists = c.calendarEvents.any { it.id == ev.id }
+    var confirmDelete by remember(ev.id) { mutableStateOf(false) }
     var title by remember(ev.id) { mutableStateOf(ev.title) }
     var detail by remember(ev.id) { mutableStateOf(ev.detail) }
     var secret by remember(ev.id) { mutableStateOf(ev.secret) }
@@ -257,11 +258,8 @@ private fun EventDialog(state: AppState, c: Campaign, ev: CalendarEvent, onClose
             })
             if (exists) {
                 YButton(
-                    "Borrar",
-                    onClick = {
-                        state.update { it.copy(calendarEvents = it.calendarEvents.filter { x -> x.id != ev.id }) }
-                        onClose()
-                    },
+                    "Eliminar evento",
+                    onClick = { confirmDelete = true },
                     kind = YButtonKind.DANGER,
                 )
             }
@@ -294,6 +292,17 @@ private fun EventDialog(state: AppState, c: Campaign, ev: CalendarEvent, onClose
         }
         YCheckbox(secret, { secret = it }, "Secreto: los jugadores aún no lo saben")
     }
+    if (confirmDelete) ConfirmDeleteDialog(
+        state,
+        title = "Eliminar evento",
+        what = "el evento",
+        onConfirm = {
+            state.update { it.copy(calendarEvents = it.calendarEvents.filter { x -> x.id != ev.id }) }
+            state.notify("Evento eliminado. ${state.undoKey()} para deshacer.")
+            onClose()
+        },
+        onDismiss = { confirmDelete = false },
+    )
 }
 
 @Composable
@@ -351,6 +360,8 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
     val colors = Yg.c
     var selectedId by remember { mutableStateOf(c.timelines.firstOrNull()?.id) }
     var confirmDelete by remember(selectedId) { mutableStateOf(false) }
+    var deleteEraIndex by remember(selectedId) { mutableStateOf<Int?>(null) }
+    var deleteItem by remember(selectedId) { mutableStateOf<Pair<Int, Int>?>(null) }
     val t = c.timelines.firstOrNull { it.id == selectedId } ?: c.timelines.firstOrNull()
     fun save(nt: Timeline) = state.update("timeline:${nt.id}") { CampaignOps.upsertTimeline(it, nt, nowMillis()) }
 
@@ -369,15 +380,7 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
         YTextField(t.name, { save(t.copy(name = it)) }, Modifier.width(320.dp), label = "Nombre")
         YButton("Era", { save(t.copy(eras = t.eras + Era(newId("era"), "Era nueva"))) }, icon = Icons.Outlined.Add)
-        if (!confirmDelete) {
-            YButton("Borrar línea", { confirmDelete = true }, kind = YButtonKind.DANGER)
-        } else {
-            YButton("Sí, borrar", {
-                state.update { it.copy(timelines = it.timelines.filter { x -> x.id != t.id }) }
-                confirmDelete = false
-            }, kind = YButtonKind.DANGER)
-            YButton("Cancelar", { confirmDelete = false })
-        }
+        YButton("Eliminar línea", { confirmDelete = true }, kind = YButtonKind.DANGER)
     }
     Row(Modifier.weight(1f).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         t.eras.forEachIndexed { i, era ->
@@ -408,7 +411,7 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
                             YTextField(item.title, { setItem(item.copy(title = it)) }, Modifier.weight(1f), placeholder = "Qué pasó")
                             if (k > 0) YIconButton(Icons.Outlined.KeyboardArrowUp, "Subir hecho", onClick = { moveItem(-1) })
                             if (k < era.items.lastIndex) YIconButton(Icons.Outlined.KeyboardArrowDown, "Bajar hecho", onClick = { moveItem(1) })
-                            YIconButton(Icons.Outlined.Close, "Quitar hecho", onClick = { setEra(era.copy(items = era.items.filterIndexed { j, _ -> j != k })) })
+                            YIconButton(Icons.Outlined.Close, "Eliminar hecho", onClick = { deleteItem = i to k })
                         }
                         YTextField(item.date, { setItem(item.copy(date = it)) }, placeholder = "Cuándo (año, época…)")
                         YTextField(item.detail, { setItem(item.copy(detail = it)) }, placeholder = "Detalle opcional…", singleLine = false)
@@ -424,10 +427,61 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     YButton("Hecho", { setEra(era.copy(items = era.items + TimelineItem(newId("ti"), ""))) }, icon = Icons.Outlined.Add)
-                    YButton("Quitar era", { save(t.copy(eras = t.eras.filterIndexed { j, _ -> j != i })) }, kind = YButtonKind.DANGER)
+                    YButton("Eliminar era", { deleteEraIndex = i }, kind = YButtonKind.DANGER)
                 }
             }
         }
+    }
+    if (confirmDelete) ConfirmDeleteDialog(
+        state,
+        title = "Eliminar línea de tiempo",
+        what = "la línea de tiempo «${t.name}»",
+        onConfirm = {
+            state.update { it.copy(timelines = it.timelines.filter { x -> x.id != t.id }) }
+            state.notify("Línea de tiempo eliminada. ${state.undoKey()} para deshacer.")
+            confirmDelete = false
+            selectedId = state.campaign?.timelines?.firstOrNull()?.id
+        },
+        onDismiss = { confirmDelete = false },
+    )
+    deleteEraIndex?.let { eraIndex ->
+        val era = t.eras.getOrNull(eraIndex)
+        if (era != null) ConfirmDeleteDialog(
+            state,
+            title = "Eliminar era",
+            what = "la era «${era.name}» y sus hechos",
+            onConfirm = {
+                state.update { current ->
+                    current.copy(timelines = current.timelines.map { line ->
+                        if (line.id == t.id) line.copy(eras = line.eras.filterIndexed { idx, _ -> idx != eraIndex }) else line
+                    })
+                }
+                state.notify("Era eliminada. ${state.undoKey()} para deshacer.")
+                deleteEraIndex = null
+            },
+            onDismiss = { deleteEraIndex = null },
+        )
+    }
+    deleteItem?.let { (eraIndex, itemIndex) ->
+        val era = t.eras.getOrNull(eraIndex)
+        val item = era?.items?.getOrNull(itemIndex)
+        if (item != null) ConfirmDeleteDialog(
+            state,
+            title = "Eliminar hecho",
+            what = "el hecho «${item.title.ifBlank { "sin título" }}»",
+            onConfirm = {
+                state.update { current ->
+                    current.copy(timelines = current.timelines.map { line ->
+                        if (line.id != t.id) line else line.copy(eras = line.eras.mapIndexed { idx, currentEra ->
+                            if (idx == eraIndex) currentEra.copy(items = currentEra.items.filterIndexed { itemIdx, _ -> itemIdx != itemIndex }) else currentEra
+                        })
+                    })
+                }
+                state.notify("Hecho eliminado. ${state.undoKey()} para deshacer.")
+                deleteItem = null
+            },
+            onDismiss = { deleteItem = null },
+        )
     }
 }
 
@@ -435,6 +489,7 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
 private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
     val colors = Yg.c
     var query by remember { mutableStateOf("") }
+    var deletingSession by remember { mutableStateOf<SessionLog?>(null) }
     val ordered = remember(c.sessions) { c.sessions.sortedByDescending { it.number } }
     val filtered = ordered.filter { s ->
         query.isBlank() ||
@@ -462,7 +517,7 @@ private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
                 color = colors.muted,
             )
         }
-        filtered.forEachIndexed { idx, s ->
+        filtered.forEach { s ->
             Column(
                 Modifier.fillMaxWidth().clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -475,10 +530,7 @@ private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
                     YText("SESIÓN ${s.number}", style = Yg.type.heading)
                     YText(listOf(s.realDate, s.worldDate).filter { it.isNotBlank() }.joinToString(" · "), style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f))
                     YButton("Editar", { openSessionEditor(state, s) })
-                    YIconButton(Icons.Outlined.Delete, "Borrar sesión", onClick = {
-                        state.update { it.copy(sessions = it.sessions.filter { x -> x.id != s.id }) }
-                        state.notify("Sesión ${s.number} borrada. Ctrl+Z para deshacer.")
-                    })
+                    YIconButton(Icons.Outlined.Delete, "Eliminar sesión", onClick = { deletingSession = s })
                 }
                 YText(s.summary.ifBlank { "Sin resumen todavía" }, style = Yg.type.body, color = if (s.summary.isBlank()) colors.muted else colors.text)
                 val participants = c.entries.filter { it.id in s.entryIds }
@@ -489,6 +541,19 @@ private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+    deletingSession?.let { session ->
+        ConfirmDeleteDialog(
+            state,
+            title = "Eliminar sesión ${session.number}",
+            what = "la sesión ${session.number}",
+            onConfirm = {
+                state.update { it.copy(sessions = it.sessions.filter { current -> current.id != session.id }) }
+                state.notify("Sesión ${session.number} eliminada. ${state.undoKey()} para deshacer.")
+                deletingSession = null
+            },
+            onDismiss = { deletingSession = null },
+        )
     }
 }
 
@@ -538,7 +603,7 @@ internal fun SessionEditorDialog(state: AppState, c: Campaign) {
                 val checked = entry.id in draft.entryIds
                 YCheckbox(checked, {
                     draft = draft.copy(entryIds = if (checked) draft.entryIds - entry.id else (draft.entryIds + entry.id).distinct())
-                }, "${entry.category.singular} · ${entry.name}")
+                }, "${entry.category.displaySingular()} · ${entry.name}")
             }
         }
     }

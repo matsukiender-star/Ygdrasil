@@ -51,7 +51,7 @@ fun SearchDialog(state: AppState, c: Campaign) {
     val quickActions = buildList {
         if (query.isNotEmpty()) {
             Category.entries.forEach { category ->
-                val label = "Nueva ${category.singular}"
+                val label = if (category == Category.PLAYER) "Nuevo personaje" else "Nueva ${category.singular}"
                 if (label.contains(query, ignoreCase = true) || category.plural.contains(query, ignoreCase = true)) {
                     add(label to { if (category == Category.PLAYER) state.openPlayerSheet(state.newEntry(category).id) else state.newEntry(category); state.searchOpen = false })
                 }
@@ -104,7 +104,7 @@ fun SearchDialog(state: AppState, c: Campaign) {
                 ) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Yg.cat(e.category)))
                     YText(e.name, modifier = Modifier.weight(1f), maxLines = 1)
-                    YText(e.category.singular, style = Yg.type.small, color = colors.muted, maxLines = 1)
+                    YText(e.category.displaySingular(), style = Yg.type.small, color = colors.muted, maxLines = 1)
                 }
             }
             if (results.isEmpty()) YText("Sin resultados.", color = colors.muted, modifier = Modifier.padding(8.dp))
