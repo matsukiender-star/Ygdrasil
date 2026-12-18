@@ -214,7 +214,9 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
 private fun TopBar(state: AppState, c: Campaign) {
     var menu by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val iconsOnly = maxWidth < 1250.dp
+        // Lo que ocupa la barra con textos crece con el tamaño de letra: en Normal caben desde ~1000 dp y en
+        // Muy grande hace falta 1.5 veces eso; si no, los menús quedan solo con íconos y nada se corta.
+        val iconsOnly = maxWidth < 1000.dp * state.settings.scale.factor
         YTopBar {
             TopBarMenu(state, menu) { menu = it }
             CampaignName(
