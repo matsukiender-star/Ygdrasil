@@ -27,9 +27,11 @@ import app.odin.core.LibraryItem
 import app.odin.core.LibraryKind
 import app.odin.core.NpcGenerator
 import app.odin.core.Platform
+import app.odin.core.GeneratorKind
 import app.odin.core.RelationKind
 import app.odin.core.RelationOps
 import app.odin.core.SampleCampaign
+import app.odin.core.SessionLog
 import app.odin.core.TRASH_DAYS
 import app.odin.core.TrashedCampaign
 import app.odin.core.label
@@ -51,6 +53,8 @@ enum class Tab(val label: String) {
     ENTRIES("Catálogo"),
     GENERATORS("Generadores"),
     TIME("Calendario"),
+    TIMELINE("Línea de tiempo"),
+    SESSIONS("Sesiones"),
     LIBRARY("Biblioteca"),
 }
 
@@ -106,6 +110,10 @@ class AppState(
     private var _openEntryId by mutableStateOf<String?>(null)
     /** Ficha de la campaña (clic en el núcleo del Copo); se cierra al abrir una ficha. */
     var campaignInfoOpen by mutableStateOf(false)
+    var navigationSection by mutableStateOf(NavigationSection.CAMPAIGN)
+    var catalogAll by mutableStateOf(false)
+    var requestedGeneratorKind by mutableStateOf<GeneratorKind?>(null)
+    var sessionDraft by mutableStateOf<SessionLog?>(null)
 
     var openEntryId: String?
         get() = _openEntryId
@@ -161,6 +169,10 @@ class AppState(
         }
         tableView = false
         tab = Tab.BOARD
+        navigationSection = NavigationSection.CAMPAIGN
+        catalogAll = false
+        requestedGeneratorKind = null
+        sessionDraft = null
         openEntryId = null
         fullPlayerSheetId = null
         boardFiltersOpen = false
@@ -190,6 +202,8 @@ class AppState(
     private fun forceClose() {
         campaign = null
         playerFilePath = null
+        requestedGeneratorKind = null
+        sessionDraft = null
         openEntryId = null
         fullPlayerSheetId = null
         boardFiltersOpen = false
@@ -505,7 +519,7 @@ class AppState(
             e = e.copy(name = r.name, npc = r.profile)
         }
         update { CampaignOps.upsertEntry(it, e, now) }
-        openEntryId = e.id
+        if (category == Category.PLAYER) openPlayerSheet(e.id) else openEntryId = e.id
         return e
     }
 

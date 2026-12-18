@@ -30,6 +30,8 @@ data class BoardFilter(
     val showMembership: Boolean = true,
     val showSecrets: Boolean = true,
     val showArchived: Boolean = false,
+    /** Número de sesión elegido para atenuar las fichas que no aparecen en ella. */
+    val sessionNumber: Int? = null,
 )
 
 enum class ColorMode(val label: String) { CATEGORY("Por categoría"), FACTION("Por facción") }

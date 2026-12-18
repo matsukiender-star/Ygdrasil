@@ -23,19 +23,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.odin.core.CalendarDef
 import app.odin.core.CalendarEvent
@@ -65,40 +61,30 @@ import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YCheckbox
 import app.odin.ui.kit.YDialog
-import app.odin.ui.kit.YDivider
 import app.odin.ui.kit.YIcon
 import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YMentionField
 import app.odin.ui.kit.YMentionOption
 import app.odin.ui.kit.YPicker
 import app.odin.ui.kit.YShape
-import app.odin.ui.kit.YTab
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.YTextField
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.cat
 
-private enum class TimeView(val label: String, val icon: ImageVector) {
-    CALENDAR("Calendario", Icons.Outlined.CalendarMonth),
-    TIMELINE("Línea de tiempo", Icons.Outlined.Timeline),
-    SESSIONS("Sesiones", Icons.Outlined.EventNote),
+internal enum class TimeView {
+    CALENDAR,
+    TIMELINE,
+    SESSIONS,
 }
 
 @Composable
-fun TimeScreen(state: AppState, c: Campaign) {
-    var view by remember { mutableStateOf(TimeView.CALENDAR) }
+fun TimeScreen(state: AppState, c: Campaign, view: TimeView) {
     val colors = Yg.c
     Column(
         Modifier.fillMaxSize().clip(YShape).background(colors.surface).border(1.dp, colors.line, YShape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TimeView.entries.forEach { v -> YTab(v.label, v.icon, v == view) { view = v } }
-        }
-        YDivider()
         when (view) {
             TimeView.CALENDAR -> CalendarView(state, c)
             TimeView.TIMELINE -> TimelineView(state, c)
@@ -450,7 +436,6 @@ private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
     val colors = Yg.c
     var query by remember { mutableStateOf("") }
     val ordered = remember(c.sessions) { c.sessions.sortedByDescending { it.number } }
-    val collapsed = remember { mutableStateMapOf<String, Boolean>() }
     val filtered = ordered.filter { s ->
         query.isBlank() ||
             "sesión ${s.number}".contains(query, true) ||
@@ -468,11 +453,7 @@ private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
         ) {
             YTextField(c.nextSession, { v -> state.update("next") { it.copy(nextSession = v) } }, Modifier.width(300.dp), label = "Próxima sesión")
             YTextField(query, { query = it }, Modifier.width(240.dp), label = "Buscar (${filtered.size})", placeholder = "Texto, número o fecha…")
-            YButton("Sesión", {
-                val n = (c.sessions.maxOfOrNull { it.number } ?: 0) + 1
-                val fresh = SessionLog(newId("s"), n, worldDate = formatWorldDate(c.calendar))
-                state.update { CampaignOps.upsertSession(it, fresh, nowMillis()) }
-            }, kind = YButtonKind.FILLED, icon = Icons.Outlined.Add)
+            YButton("Sesión", { openSessionEditor(state) }, kind = YButtonKind.FILLED, icon = Icons.Outlined.Add)
         }
         if (filtered.isEmpty()) {
             YText(
@@ -482,67 +463,83 @@ private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
             )
         }
         filtered.forEachIndexed { idx, s ->
-            fun save(ns: SessionLog) = state.update("session:${s.id}") { CampaignOps.upsertSession(it, ns, nowMillis()) }
-            val isCollapsed = collapsed[s.id] ?: (idx > 0 && ordered.size > 3)
             Column(
                 Modifier.fillMaxWidth().clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().clickable { collapsed[s.id] = !isCollapsed },
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    YIcon(if (isCollapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, null, tint = colors.muted, size = 18.dp)
                     YText("SESIÓN ${s.number}", style = Yg.type.heading)
-                    if (isCollapsed) {
-                        val preview = listOfNotNull(s.worldDate.ifBlank { null }, s.summary.lineSequence().firstOrNull()?.take(80)?.ifBlank { null }).joinToString(" · ")
-                        YText(preview.ifBlank { "Sin resumen todavía" }, style = Yg.type.small, color = colors.muted, maxLines = 1, modifier = Modifier.weight(1f))
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
+                    YText(listOf(s.realDate, s.worldDate).filter { it.isNotBlank() }.joinToString(" · "), style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f))
+                    YButton("Editar", { openSessionEditor(state, s) })
                     YIconButton(Icons.Outlined.Delete, "Borrar sesión", onClick = {
                         state.update { it.copy(sessions = it.sessions.filter { x -> x.id != s.id }) }
                         state.notify("Sesión ${s.number} borrada. Ctrl+Z para deshacer.")
                     })
                 }
-                if (!isCollapsed) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        itemVerticalAlignment = Alignment.Bottom,
-                    ) {
-                        YTextField(s.realDate, { save(s.copy(realDate = it)) }, Modifier.width(160.dp), label = "Fecha real", placeholder = "26/11/2026")
-                        YTextField(s.worldDate, { save(s.copy(worldDate = it)) }, Modifier.width(220.dp), label = "Fecha en el mundo", placeholder = "Día, mes, año")
-                        YButton("Usar hoy", { save(s.copy(worldDate = formatWorldDate(c.calendar))) }, icon = Icons.Outlined.Today)
-                    }
-                    val catColors = app.odin.core.Category.entries.associateWith { Yg.cat(it) }
-                    YMentionField(
-                        value = s.summary,
-                        onChange = { save(s.copy(summary = it)) },
-                        suggest = { text, cursor ->
-                            val q = Mentions.activeQuery(text, cursor) ?: return@YMentionField emptyList()
-                            Mentions.suggest(c.entries, q).map { e -> YMentionOption(e.id, e.name, e.category.singular, catColors.getValue(e.category)) }
-                        },
-                        complete = { text, cursor, opt -> Mentions.complete(text, cursor, opt.name) },
-                        label = "Resumen",
-                        placeholder = "Qué pasó. Escribe @ para enlazar fichas…",
-                        singleLine = false,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        YTextField(s.openThreads, { save(s.copy(openThreads = it)) }, Modifier.weight(1f), label = "Hilos abiertos", singleLine = false)
-                        YTextField(s.closedThreads, { save(s.copy(closedThreads = it)) }, Modifier.weight(1f), label = "Hilos resueltos", singleLine = false)
-                    }
-                    val mentioned = Mentions.find(s.summary, c.entries)
-                    if (mentioned.isNotEmpty()) {
-                        FlowRow {
-                            YText("Aparecen: ", style = Yg.type.small, color = colors.muted, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
-                            mentioned.forEach { e -> EntryHoverSeal(e, c, state) { state.openEntryId = e.id } }
-                        }
-                    }
+                YText(s.summary.ifBlank { "Sin resumen todavía" }, style = Yg.type.body, color = if (s.summary.isBlank()) colors.muted else colors.text)
+                val participants = c.entries.filter { it.id in s.entryIds }
+                if (participants.isNotEmpty()) FlowRow {
+                    YText("Aparecen: ", style = Yg.type.small, color = colors.muted)
+                    participants.forEach { entry -> EntryHoverSeal(entry, c, state) { state.openEntryId = entry.id } }
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+internal fun openSessionEditor(state: AppState, existing: SessionLog? = null) {
+    val c = state.campaign ?: return
+    val next = (c.sessions.maxOfOrNull { it.number } ?: 0) + 1
+    state.sessionDraft = existing ?: SessionLog(newId("s"), next, worldDate = formatWorldDate(c.calendar))
+}
+
+private fun saveSession(state: AppState, session: SessionLog) {
+    state.update("session:${session.id}") { CampaignOps.upsertSession(it, session, nowMillis()) }
+    state.sessionDraft = null
+    state.tab = Tab.SESSIONS
+    state.navigationSection = NavigationSection.TOOLS
+}
+
+@Composable
+internal fun SessionEditorDialog(state: AppState, c: Campaign) {
+    val original = state.sessionDraft ?: return
+    var draft by remember(original.id) { mutableStateOf(original) }
+    val participantCategories = setOf(
+        app.odin.core.Category.PLACE,
+        app.odin.core.Category.PLAYER,
+        app.odin.core.Category.CHARACTER,
+        app.odin.core.Category.THEME,
+    )
+    YDialog(
+        title = if (c.sessions.any { it.id == original.id }) "Editar sesión ${original.number}" else "Nueva sesión ${original.number}",
+        onDismiss = { state.sessionDraft = null },
+        actions = {
+            YButton("Cancelar", { state.sessionDraft = null })
+            YButton("Guardar", { saveSession(state, draft) }, kind = YButtonKind.FILLED)
+        },
+    ) {
+        Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                YTextField(draft.number.toString(), { it.toIntOrNull()?.let { n -> draft = draft.copy(number = n.coerceAtLeast(1)) } }, Modifier.width(100.dp), label = "Número")
+                YTextField(draft.realDate, { draft = draft.copy(realDate = it) }, Modifier.width(170.dp), label = "Fecha real", placeholder = "17/12/2026")
+                YTextField(draft.worldDate, { draft = draft.copy(worldDate = it) }, Modifier.width(240.dp), label = "Fecha del mundo")
+                YButton("Usar fecha del calendario", { draft = draft.copy(worldDate = formatWorldDate(c.calendar)) }, icon = Icons.Outlined.Today)
+            }
+            YTextField(draft.summary, { draft = draft.copy(summary = it) }, label = "Resumen", placeholder = "Qué pasó en la sesión…", singleLine = false)
+            YTextField(draft.openThreads, { draft = draft.copy(openThreads = it) }, label = "Hilos abiertos", singleLine = false)
+            YTextField(draft.closedThreads, { draft = draft.copy(closedThreads = it) }, label = "Hilos resueltos", singleLine = false)
+            YText("Aparecen", style = Yg.type.heading)
+            c.entries.filter { it.category in participantCategories }.sortedBy { it.name.lowercase() }.forEach { entry ->
+                val checked = entry.id in draft.entryIds
+                YCheckbox(checked, {
+                    draft = draft.copy(entryIds = if (checked) draft.entryIds - entry.id else (draft.entryIds + entry.id).distinct())
+                }, "${entry.category.singular} · ${entry.name}")
+            }
+        }
     }
 }

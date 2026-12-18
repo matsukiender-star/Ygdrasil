@@ -1,0 +1,145 @@
+package app.odin.ui
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.EventNote
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.odin.core.Category
+
+internal enum class NavigationSection(val label: String) {
+    CAMPAIGN("Campaña"),
+    PEOPLE("Personas"),
+    WORLD("Mundo"),
+    TOOLS("Herramientas"),
+}
+
+internal data class NavigationItem(
+    val label: String,
+    val icon: ImageVector,
+    val tab: Tab? = null,
+    val category: Category? = null,
+    val catalogAll: Boolean = false,
+) {
+    fun isSelected(state: AppState, section: NavigationSection): Boolean = when {
+        category != null -> state.tab == Tab.ENTRIES && !state.catalogAll &&
+            state.entriesCategory == category && navigationSectionFor(state) == section
+        catalogAll -> state.tab == Tab.ENTRIES && state.catalogAll && navigationSectionFor(state) == section
+        tab == Tab.ENTRIES -> state.tab == Tab.ENTRIES && state.catalogAll && navigationSectionFor(state) == section
+        else -> state.tab == tab
+    }
+
+    fun open(state: AppState, section: NavigationSection) {
+        state.navigationSection = section
+        when {
+            category != null -> {
+                state.tab = Tab.ENTRIES
+                state.entriesCategory = category
+                state.catalogAll = false
+            }
+            catalogAll || tab == Tab.ENTRIES -> {
+                state.tab = Tab.ENTRIES
+                state.catalogAll = true
+            }
+            tab != null -> {
+                state.tab = tab
+                state.catalogAll = false
+            }
+        }
+        state.fullPlayerSheetId = null
+        state.openEntryId = null
+        state.campaignInfoOpen = false
+    }
+}
+
+internal data class NavigationGroup(
+    val section: NavigationSection,
+    val icon: ImageVector,
+    val items: List<NavigationItem>,
+) {
+    val label: String get() = section.label
+}
+
+/** Única fuente para los menús superiores y la navegación lateral de cada sección. */
+internal val navigationGroups = listOf(
+    NavigationGroup(
+        NavigationSection.CAMPAIGN,
+        Icons.Outlined.AccountTree,
+        listOf(
+            NavigationItem("Tablero", tabIcons.getValue(Tab.BOARD), tab = Tab.BOARD),
+            NavigationItem("Tramas", categoryIcons.getValue(Category.THEME), category = Category.THEME),
+            NavigationItem("Misiones", Icons.Outlined.Flag, category = Category.QUEST),
+        ),
+    ),
+    NavigationGroup(
+        NavigationSection.PEOPLE,
+        Icons.Outlined.Groups,
+        listOf(
+            NavigationItem("Personajes", tabIcons.getValue(Tab.PLAYERS), tab = Tab.PLAYERS),
+            NavigationItem("NPC", tabIcons.getValue(Tab.NPCS), tab = Tab.NPCS),
+            NavigationItem("Facciones", categoryIcons.getValue(Category.FACTION), category = Category.FACTION),
+            NavigationItem("Familias", categoryIcons.getValue(Category.FAMILY), category = Category.FAMILY),
+            NavigationItem("Bestiario", tabIcons.getValue(Tab.BESTIARY), tab = Tab.BESTIARY),
+        ),
+    ),
+    NavigationGroup(
+        NavigationSection.WORLD,
+        Icons.Outlined.Place,
+        listOf(
+            NavigationItem("Lugares", tabIcons.getValue(Tab.PLACES), tab = Tab.PLACES),
+            NavigationItem("Tiendas", categoryIcons.getValue(Category.SHOP), category = Category.SHOP),
+            NavigationItem("Objetos", Icons.Outlined.Inventory2, category = Category.ITEM),
+            NavigationItem("Facciones", categoryIcons.getValue(Category.FACTION), category = Category.FACTION),
+        ),
+    ),
+    NavigationGroup(
+        NavigationSection.TOOLS,
+        Icons.Outlined.AutoAwesome,
+        listOf(
+            NavigationItem("Calendario", Icons.Outlined.CalendarMonth, tab = Tab.TIME),
+            NavigationItem("Línea de tiempo", Icons.Outlined.Timeline, tab = Tab.TIMELINE),
+            NavigationItem("Sesiones", Icons.Outlined.EventNote, tab = Tab.SESSIONS),
+            NavigationItem("Notas", categoryIcons.getValue(Category.NOTE), category = Category.NOTE),
+            NavigationItem("Biblioteca", Icons.AutoMirrored.Outlined.MenuBook, tab = Tab.LIBRARY),
+            NavigationItem("Generadores", tabIcons.getValue(Tab.GENERATORS), tab = Tab.GENERATORS),
+            NavigationItem("Catálogo", tabIcons.getValue(Tab.ENTRIES), tab = Tab.ENTRIES, catalogAll = true),
+        ),
+    ),
+)
+
+internal fun navigationSectionFor(state: AppState): NavigationSection = when (state.tab) {
+    Tab.BOARD -> NavigationSection.CAMPAIGN
+    Tab.PLAYERS, Tab.NPCS, Tab.BESTIARY -> NavigationSection.PEOPLE
+    Tab.PLACES -> NavigationSection.WORLD
+    Tab.ENTRIES -> if (state.catalogAll) NavigationSection.TOOLS else when (state.entriesCategory) {
+        Category.THEME, Category.QUEST -> NavigationSection.CAMPAIGN
+        Category.SHOP, Category.ITEM -> NavigationSection.WORLD
+        Category.NOTE -> NavigationSection.TOOLS
+        Category.FACTION -> state.navigationSection.takeIf {
+            it == NavigationSection.PEOPLE || it == NavigationSection.WORLD
+        } ?: NavigationSection.PEOPLE
+        else -> NavigationSection.PEOPLE
+    }
+    Tab.GENERATORS, Tab.TIME, Tab.TIMELINE, Tab.SESSIONS, Tab.LIBRARY -> NavigationSection.TOOLS
+}
+
+internal fun navigateToTab(state: AppState, tab: Tab) {
+    val group = navigationGroups.firstOrNull { section ->
+        section.items.any { it.tab == tab && (tab != Tab.ENTRIES || it.catalogAll) }
+    }
+    val item = group?.items?.firstOrNull { it.tab == tab && (tab != Tab.ENTRIES || it.catalogAll) }
+    if (group != null && item != null) item.open(state, group.section) else state.tab = tab
+}

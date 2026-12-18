@@ -28,7 +28,27 @@ data class AppSettings(
     val shortcuts: Map<String, StoredKey> = emptyMap(),
     /** Carpeta elegida para los respaldos (por ejemplo, una de Google Drive); null = la de fábrica. */
     val backupFolder: String? = null,
+    /** Acciones rápidas a los lados del d20, en orden de izquierda a derecha. */
+    val quickButtons: List<QuickButtonAction> = listOf(
+        QuickButtonAction.RELATION,
+        QuickButtonAction.EMPTY,
+        QuickButtonAction.SESSION,
+        QuickButtonAction.EMPTY,
+    ),
 )
+
+@Serializable
+enum class QuickButtonAction(val label: String) {
+    EMPTY("Vacío"),
+    RELATION("Relación"),
+    SESSION("Sesión"),
+    ROLL("Tirar dados"),
+    CALENDAR("Calendario"),
+    TIMELINE("Línea de tiempo"),
+    GENERATORS("Generadores"),
+    SEARCH("Buscar"),
+    NOTES("Notas"),
+}
 
 /** Una tecla guardada: el código de la tecla y si va con Ctrl o Mayús. */
 @Serializable

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
@@ -61,6 +62,7 @@ import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +77,8 @@ import app.odin.core.Campaign
 import app.odin.core.CampaignOps
 import app.odin.core.Category
 import app.odin.core.SessionLog
+import app.odin.core.GeneratorKind
+import app.odin.core.QuickButtonAction
 import app.odin.core.UiScale
 import app.odin.core.newId
 import app.odin.core.nowMillis
@@ -120,30 +124,9 @@ internal val tabIcons = mapOf(
     Tab.ENTRIES to Icons.Outlined.Folder,
     Tab.GENERATORS to Icons.Outlined.AutoAwesome,
     Tab.TIME to Icons.Outlined.CalendarMonth,
+    Tab.TIMELINE to Icons.Outlined.Timeline,
+    Tab.SESSIONS to Icons.Outlined.EventNote,
     Tab.LIBRARY to Icons.AutoMirrored.Outlined.MenuBook,
-)
-
-private enum class QuickAction { NPC, RANDOM_NPC, STORY, RELATION, SESSION, NOTE, PLAYER, PLACE, CREATURE, CATALOG_ENTRY }
-private data class QuickActionSpec(val label: String, val icon: ImageVector, val action: QuickAction)
-private val actionsByTab = mapOf(
-    Tab.BOARD to listOf(
-        QuickActionSpec("Nuevo NPC", Icons.Outlined.PersonAdd, QuickAction.NPC),
-        QuickActionSpec("Trama", Icons.Outlined.Layers, QuickAction.STORY),
-        QuickActionSpec("Relación", Icons.Outlined.Link, QuickAction.RELATION),
-        QuickActionSpec("Sesión", Icons.Outlined.Event, QuickAction.SESSION),
-        QuickActionSpec("Nota", Icons.Outlined.Description, QuickAction.NOTE),
-    ),
-    Tab.NPCS to listOf(
-        QuickActionSpec("Nuevo NPC", Icons.Outlined.PersonAdd, QuickAction.NPC),
-        QuickActionSpec("NPC al azar", Icons.Outlined.Casino, QuickAction.RANDOM_NPC),
-    ),
-    Tab.PLAYERS to listOf(QuickActionSpec("Nuevo PJ", Icons.Outlined.Face, QuickAction.PLAYER)),
-    Tab.PLACES to listOf(QuickActionSpec("Nuevo lugar", Icons.Outlined.Place, QuickAction.PLACE)),
-    Tab.BESTIARY to listOf(QuickActionSpec("Nueva criatura", Icons.Outlined.Pets, QuickAction.CREATURE)),
-    Tab.TIME to listOf(QuickActionSpec("Sesión", Icons.Outlined.Event, QuickAction.SESSION)),
-    Tab.ENTRIES to listOf(QuickActionSpec("Nueva ficha", Icons.Outlined.Add, QuickAction.CATALOG_ENTRY)),
-    Tab.GENERATORS to emptyList(),
-    Tab.LIBRARY to emptyList(),
 )
 
 @Composable
@@ -156,16 +139,12 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
             TopBar(state, c)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (state.playerFilePath == null) {
+                    if (state.playerFilePath == null && state.tab != Tab.BOARD) {
                         SideNav(
-                            selected = state.tab,
+                            state = state,
+                            section = navigationSectionFor(state),
                             collapsedByDefault = narrow,
-                            onSelect = { tab ->
-                                state.tab = tab
-                                state.fullPlayerSheetId = null
-                                state.openEntryId = null
-                                state.campaignInfoOpen = false
-                            },
+                            onSelect = { section, item -> item.open(state, section) },
                         )
                     }
                     val fullSheet = if (state.tab == Tab.PLAYERS && !state.tableView) {
@@ -180,15 +159,17 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                                 EntryListScreen(
                                     state, c, listOf(Category.PLAYER),
                                     onOpen = { state.openPlayerSheet(it.id) },
-                                    onNew = { state.openPlayerSheet(state.newEntry(Category.PLAYER).id) },
+                                    showNew = false,
                                 )
                             }
                             Tab.NPCS -> EntryListScreen(state, c, listOf(Category.CHARACTER))
-                            Tab.PLACES -> EntryListScreen(state, c, listOf(Category.PLACE))
+                            Tab.PLACES -> EntryListScreen(state, c, listOf(Category.PLACE), showNew = false)
                             Tab.BESTIARY -> BestiaryScreen(state, c)
-                            Tab.ENTRIES -> EntryListScreen(state, c, Category.entries.toList(), chooser = true)
+                            Tab.ENTRIES -> EntryListScreen(state, c, Category.entries.toList(), chooser = !state.catalogAll)
                             Tab.GENERATORS -> GeneratorsScreen(state)
-                            Tab.TIME -> TimeScreen(state, c)
+                            Tab.TIME -> TimeScreen(state, c, TimeView.CALENDAR)
+                            Tab.TIMELINE -> TimeScreen(state, c, TimeView.TIMELINE)
+                            Tab.SESSIONS -> TimeScreen(state, c, TimeView.SESSIONS)
                             Tab.LIBRARY -> LibraryScreen(state, c)
                         }
                     }
@@ -225,6 +206,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { DiceTray(state) }
     if (state.diceRollerOpen) DiceRollerDialog(state)
     if (state.settingsOpen) SettingsDialog(state, campaign)
+    SessionEditorDialog(state, campaign)
     state.pendingChanges?.let { ChangesDialog(state, it) }
     YToast(state.toast)
 }
@@ -233,27 +215,17 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
 private fun TopBar(state: AppState, c: Campaign) {
     var menu by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth < 1250.dp
+        val iconsOnly = maxWidth < 1250.dp
         YTopBar {
-            if (compact) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TopBarMenu(state, menu, { menu = it }, compact)
-                        CampaignName(c.name, Modifier.padding(horizontal = 6.dp).widthIn(max = 180.dp))
-                        Spacer(Modifier.weight(1f))
-                        TopBarActions(state)
-                    }
-                    if (state.playerFilePath == null) {
-                        NavigationTabs(state, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()))
-                    }
-                }
-            } else {
-                TopBarMenu(state, menu, { menu = it }, compact)
-                CampaignName(c.name, Modifier.widthIn(max = 240.dp).padding(horizontal = 6.dp))
-                if (state.playerFilePath == null) NavigationTabs(state)
-                Spacer(Modifier.weight(1f))
-                TopBarActions(state)
-            }
+            TopBarMenu(state, menu) { menu = it }
+            CampaignName(
+                c.name,
+                Modifier.widthIn(max = if (iconsOnly) 190.dp else 280.dp).padding(horizontal = 6.dp),
+            )
+            Box(Modifier.width(1.dp).height(30.dp).background(YOnBar.copy(alpha = 0.7f)))
+            if (state.playerFilePath == null) NavigationMenus(state, iconsOnly)
+            Spacer(Modifier.weight(1f))
+            TopBarActions(state)
         }
     }
 }
@@ -264,7 +236,7 @@ private fun CampaignName(name: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TopBarMenu(state: AppState, open: Boolean, setOpen: (Boolean) -> Unit, compact: Boolean) {
+private fun TopBarMenu(state: AppState, open: Boolean, setOpen: (Boolean) -> Unit) {
     Box {
         YTopBarIconButton(Icons.Outlined.Menu, "Menú") { setOpen(true) }
         YMenu(open, { setOpen(false) }) {
@@ -272,11 +244,6 @@ private fun TopBarMenu(state: AppState, open: Boolean, setOpen: (Boolean) -> Uni
             YMenuItem("Exportar campaña (.ygd)", { setOpen(false); state.exportCampaign() }, Icons.Outlined.Download)
             YMenuItem("Configuración", { setOpen(false); state.settingsOpen = true }, Icons.Outlined.Settings)
             YMenuItem("Atajos de teclado (F1)", { setOpen(false); state.shortcutsOpen = true }, Icons.Outlined.Keyboard)
-            if (compact) {
-                YMenuItem(if (state.tableView) "Salir de vista para la mesa" else "Vista para la mesa", { setOpen(false); state.toggleTableView() }, Icons.Outlined.Visibility)
-                YMenuItem("Tirar dados", { setOpen(false); state.diceRollerOpen = true }, Icons.Outlined.Casino)
-                YMenuItem("Buscar", { setOpen(false); state.searchOpen = true }, Icons.Outlined.Search)
-            }
             YMenuDivider()
             YMenuItem("Deshacer (Ctrl+Z)", { setOpen(false); state.undoLast() }, Icons.AutoMirrored.Outlined.Undo)
             YMenuItem("Rehacer (Ctrl+Shift+Z)", { setOpen(false); state.redoLast() }, Icons.AutoMirrored.Outlined.Redo)
@@ -308,94 +275,33 @@ private fun TopBarActions(state: AppState) {
 }
 
 @Composable
-private fun NavigationTabs(state: AppState, modifier: Modifier = Modifier) {
-    val groups = listOf(
-        NavigationGroup(
-            "Campaña", Icons.Outlined.AccountTree,
-            listOf(
-                NavigationOption("Tablero", tabIcons.getValue(Tab.BOARD), tab = Tab.BOARD),
-                NavigationOption("Calendario", tabIcons.getValue(Tab.TIME), tab = Tab.TIME),
-                NavigationOption("Biblioteca", tabIcons.getValue(Tab.LIBRARY), tab = Tab.LIBRARY),
-            ),
-        ),
-        NavigationGroup(
-            "Personas", Icons.Outlined.Groups,
-            listOf(
-                NavigationOption("Personajes", tabIcons.getValue(Tab.PLAYERS), tab = Tab.PLAYERS),
-                NavigationOption("NPC", tabIcons.getValue(Tab.NPCS), tab = Tab.NPCS),
-                NavigationOption("Facciones", categoryIcons.getValue(Category.FACTION), category = Category.FACTION),
-                NavigationOption("Bestiario", tabIcons.getValue(Tab.BESTIARY), tab = Tab.BESTIARY),
-            ),
-        ),
-        NavigationGroup(
-            "Mundo", Icons.Outlined.Place,
-            listOf(
-                NavigationOption("Lugares", tabIcons.getValue(Tab.PLACES), tab = Tab.PLACES),
-            ),
-        ),
-        NavigationGroup(
-            "Herramientas", Icons.Outlined.AutoAwesome,
-            listOf(
-                NavigationOption("Catálogo", tabIcons.getValue(Tab.ENTRIES), tab = Tab.ENTRIES),
-                NavigationOption("Generadores", tabIcons.getValue(Tab.GENERATORS), tab = Tab.GENERATORS),
-            ),
-        ),
-    )
+private fun NavigationMenus(state: AppState, iconsOnly: Boolean) {
     Row(
-        modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        groups.forEach { group -> NavigationGroupMenu(group, state) }
-    }
-}
-
-private data class NavigationGroup(
-    val label: String,
-    val icon: ImageVector,
-    val options: List<NavigationOption>,
-)
-
-private data class NavigationOption(
-    val label: String,
-    val icon: ImageVector,
-    val tab: Tab? = null,
-    val category: Category? = null,
-) {
-    fun isSelected(state: AppState): Boolean = when {
-        category != null -> state.tab == Tab.ENTRIES && state.entriesCategory == category
-        tab == Tab.ENTRIES -> state.tab == Tab.ENTRIES && state.entriesCategory != Category.FACTION
-        else -> state.tab == tab
-    }
-
-    fun open(state: AppState) {
-        if (category != null) {
-            state.tab = Tab.ENTRIES
-            state.entriesCategory = category
-            state.fullPlayerSheetId = null
-            state.openEntryId = null
-        } else if (tab != null) {
-            state.tab = tab
-            state.fullPlayerSheetId = null
-            state.openEntryId = null
-        }
+        navigationGroups.forEach { group -> NavigationGroupMenu(group, state, iconsOnly) }
     }
 }
 
 @Composable
-private fun NavigationGroupMenu(group: NavigationGroup, state: AppState, modifier: Modifier = Modifier) {
+private fun NavigationGroupMenu(group: NavigationGroup, state: AppState, iconsOnly: Boolean) {
     var open by remember { mutableStateOf(false) }
-    val activeOption = group.options.firstOrNull { it.isSelected(state) }
-    Box(modifier) {
-        YTopBarButton(
-            text = if (activeOption != null) "${group.label} · ${activeOption.label} ▾" else "${group.label} ▾",
-            onClick = { open = true },
-            icon = group.icon,
-            selected = activeOption != null,
-        )
+    val selected = navigationSectionFor(state) == group.section
+    Box {
+        if (iconsOnly) {
+            YTopBarIconButton(group.icon, group.label, selected = selected) { open = true }
+        } else {
+            YTopBarButton(
+                text = "${group.label} ▾",
+                onClick = { open = true },
+                icon = group.icon,
+                selected = selected,
+            )
+        }
         YMenu(open, { open = false }) {
-            group.options.forEach { option ->
-                YMenuItem(option.label, { open = false; option.open(state) }, option.icon, option.isSelected(state))
+            group.items.forEach { item ->
+                YMenuItem(item.label, { open = false; item.open(state, group.section) }, item.icon, item.isSelected(state, group.section))
             }
         }
     }
@@ -411,7 +317,7 @@ private fun MenuSectionLabel(text: String) {
     )
 }
 
-/** Barra de abajo plana: acciones rápidas a los lados y menú central para crear cualquier categoría. */
+/** Barra de abajo plana: cuatro espacios personalizables y el d20 fijo al centro. */
 @Composable
 private fun BottomBar(state: AppState) {
     var more by remember { mutableStateOf(false) }
@@ -420,29 +326,36 @@ private fun BottomBar(state: AppState) {
         Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // El d20 (+) siempre al centro: la mitad de las acciones a cada lado, como estaba antes de la C3.
-        val actions = actionsByTab[state.tab].orEmpty()
-        val left = actions.take((actions.size + 1) / 2)
-        val right = actions.drop(left.size)
+        val configured = state.settings.quickButtons.take(4).let { it + List(4 - it.size) { QuickButtonAction.EMPTY } }
+        val left = configured.take(2)
+        val right = configured.drop(2)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                left.forEach { spec -> BottomAction(spec.icon, spec.label) { runQuickAction(state, spec.action) } }
+                left.forEach { action -> QuickActionSlot(action) { runQuickAction(state, action) } }
             }
             Box(Modifier.padding(horizontal = 8.dp)) {
-                YFab(more, "Crear: NPC, facción, lugar…") { more = !more }
+                YFab(more, "Crear en ${navigationSectionFor(state).label}") { more = !more }
                 YFanMenu(
                     open = more,
                     onDismiss = { more = false },
-                    items = Category.entries.map { cat ->
-                        FanItem(cat.singular, categoryIcons.getValue(cat), Yg.cat(cat)) { state.newEntry(cat) }
-                    },
+                    items = fanItems(state),
                     horizontal = !state.platform.isMobile,
                 )
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)) {
-                right.forEach { spec -> BottomAction(spec.icon, spec.label) { runQuickAction(state, spec.action) } }
+                right.forEach { action -> QuickActionSlot(action) { runQuickAction(state, action) } }
             }
         }
+    }
+}
+
+@Composable
+private fun QuickActionSlot(action: QuickButtonAction, onClick: () -> Unit) {
+    if (action == QuickButtonAction.EMPTY) {
+        Spacer(Modifier.width(84.dp).height(36.dp))
+    } else {
+        val (label, icon) = quickActionPresentation(action)
+        BottomAction(icon, label, onClick)
     }
 }
 
@@ -460,25 +373,72 @@ private fun BottomAction(icon: ImageVector, label: String, onClick: () -> Unit) 
     }
 }
 
-private fun runQuickAction(state: AppState, action: QuickAction) {
+private fun runQuickAction(state: AppState, action: QuickButtonAction) {
     when (action) {
-        QuickAction.NPC -> state.newEntry(Category.CHARACTER)
-        QuickAction.RANDOM_NPC -> state.newEntry(Category.CHARACTER, random = true)
-        QuickAction.STORY -> state.newEntry(Category.THEME)
-        QuickAction.RELATION -> state.relationDraft = RelationDraft(state.openEntryId, null)
-        QuickAction.SESSION -> newSession(state)
-        QuickAction.NOTE -> state.newEntry(Category.NOTE)
-        QuickAction.PLAYER -> state.openPlayerSheet(state.newEntry(Category.PLAYER).id)
-        QuickAction.PLACE -> state.newEntry(Category.PLACE)
-        QuickAction.CREATURE -> state.newEntry(Category.CREATURE)
-        QuickAction.CATALOG_ENTRY -> state.newEntry(state.entriesCategory)
+        QuickButtonAction.EMPTY -> Unit
+        QuickButtonAction.RELATION -> state.relationDraft = RelationDraft(state.openEntryId, null)
+        QuickButtonAction.SESSION -> newSession(state)
+        QuickButtonAction.ROLL -> state.diceRollerOpen = true
+        QuickButtonAction.CALENDAR -> { state.tab = Tab.TIME; state.navigationSection = NavigationSection.TOOLS }
+        QuickButtonAction.TIMELINE -> { state.tab = Tab.TIMELINE; state.navigationSection = NavigationSection.TOOLS }
+        QuickButtonAction.GENERATORS -> { state.tab = Tab.GENERATORS; state.navigationSection = NavigationSection.TOOLS }
+        QuickButtonAction.SEARCH -> state.searchOpen = true
+        QuickButtonAction.NOTES -> {
+            state.tab = Tab.ENTRIES
+            state.navigationSection = NavigationSection.TOOLS
+            state.entriesCategory = Category.NOTE
+            state.catalogAll = false
+        }
     }
 }
 
-internal fun newSession(state: AppState) {
-    val c = state.campaign ?: return
-    val number = (c.sessions.maxOfOrNull { it.number } ?: 0) + 1
-    state.update { CampaignOps.upsertSession(it, SessionLog(newId("s"), number), nowMillis()) }
-    state.tab = Tab.TIME
-    state.notify("Sesión $number creada en Calendario > Sesiones")
+private fun quickActionPresentation(action: QuickButtonAction): Pair<String, ImageVector> = when (action) {
+    QuickButtonAction.EMPTY -> "" to Icons.Outlined.Add
+    QuickButtonAction.RELATION -> "Relación" to Icons.Outlined.Link
+    QuickButtonAction.SESSION -> "Sesión" to Icons.Outlined.EventNote
+    QuickButtonAction.ROLL -> "Tirar dados" to Icons.Outlined.Casino
+    QuickButtonAction.CALENDAR -> "Calendario" to Icons.Outlined.CalendarMonth
+    QuickButtonAction.TIMELINE -> "Línea de tiempo" to Icons.Outlined.Timeline
+    QuickButtonAction.GENERATORS -> "Generadores" to Icons.Outlined.AutoAwesome
+    QuickButtonAction.SEARCH -> "Buscar" to Icons.Outlined.Search
+    QuickButtonAction.NOTES -> "Notas" to Icons.Outlined.Description
 }
+
+private fun fanItems(state: AppState): List<FanItem> {
+    val categories = when (navigationSectionFor(state)) {
+        NavigationSection.CAMPAIGN -> listOf(Category.THEME, Category.QUEST)
+        NavigationSection.PEOPLE -> listOf(Category.PLAYER, Category.CHARACTER, Category.FACTION, Category.FAMILY, Category.CREATURE)
+        NavigationSection.WORLD -> listOf(Category.PLACE, Category.SHOP, Category.ITEM, Category.FACTION)
+        NavigationSection.TOOLS -> listOf(Category.NOTE)
+    }
+    val items = categories.map { category ->
+        FanItem(category.singular, categoryIcons.getValue(category), Yg.cat(category)) {
+            createEntry(state, category)
+        }
+    }.toMutableList()
+    when (navigationSectionFor(state)) {
+        NavigationSection.CAMPAIGN -> Unit
+        NavigationSection.PEOPLE -> items += FanItem("Generar NPC", Icons.Outlined.AutoAwesome, Yg.c.accent) {
+            state.requestedGeneratorKind = GeneratorKind.NPC
+            state.tab = Tab.GENERATORS
+            state.navigationSection = NavigationSection.TOOLS
+        }
+        NavigationSection.WORLD -> items += FanItem("Generar tienda", Icons.Outlined.AutoAwesome, Yg.c.accent) {
+            state.requestedGeneratorKind = GeneratorKind.TAVERN_SHOP
+            state.tab = Tab.GENERATORS
+            state.navigationSection = NavigationSection.TOOLS
+        }
+        NavigationSection.TOOLS -> {
+            items.add(0, FanItem("Sesión", Icons.Outlined.EventNote, Yg.c.accent) { newSession(state) })
+            items += FanItem("Tirar dados", Icons.Outlined.Casino, Yg.c.accent) { state.diceRollerOpen = true }
+        }
+    }
+    return items
+}
+
+private fun createEntry(state: AppState, category: Category) {
+    val entry = state.newEntry(category)
+    if (category == Category.PLAYER) state.openPlayerSheet(entry.id)
+}
+
+internal fun newSession(state: AppState) = openSessionEditor(state)

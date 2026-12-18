@@ -67,14 +67,20 @@ fun YTopBarTab(text: String, icon: ImageVector, selected: Boolean, onClick: () -
 
 /** Botón de ícono para [YTopBar] con borde suave y tooltip. */
 @Composable
-fun YTopBarIconButton(icon: ImageVector, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun YTopBarIconButton(
+    icon: ImageVector,
+    description: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+) {
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
     YTooltip(description) {
         Box(
             modifier.size(36.dp).clip(YShape)
-                .background(if (hovered) YOnBar.copy(alpha = 0.18f) else Color.Transparent)
-                .border(1.dp, YOnBar.copy(alpha = 0.35f), YShape)
+                .background(if (selected) YOnBar.copy(alpha = 0.16f) else if (hovered) YOnBar.copy(alpha = 0.18f) else Color.Transparent)
+                .border(1.dp, YOnBar.copy(alpha = if (selected) 1f else 0.35f), YShape)
                 .hoverable(src)
                 .clickable(src, null, role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = description },

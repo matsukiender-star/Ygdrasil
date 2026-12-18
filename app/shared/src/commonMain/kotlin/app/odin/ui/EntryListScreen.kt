@@ -64,6 +64,7 @@ fun EntryListScreen(
     chooser: Boolean = false,
     onOpen: (Entry) -> Unit = { state.openEntryId = it.id },
     onNew: ((Category) -> Unit)? = null,
+    showNew: Boolean = true,
     extraActions: @Composable () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
@@ -103,7 +104,7 @@ fun EntryListScreen(
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
             YTextField(query, { query = it }, Modifier.width(240.dp), placeholder = "Filtrar por nombre o etiqueta…")
-            YButton(
+            if (showNew) YButton(
                 active.first().singular,
                 onClick = { onNew?.invoke(active.first()) ?: state.newEntry(active.first()) },
                 kind = YButtonKind.FILLED,

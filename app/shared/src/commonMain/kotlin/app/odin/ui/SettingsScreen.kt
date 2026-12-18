@@ -32,6 +32,7 @@ import app.odin.core.Campaign
 import app.odin.core.Category
 import app.odin.core.DistanceUnit
 import app.odin.core.UiScale
+import app.odin.core.QuickButtonAction
 import app.odin.core.nowMillis
 import app.odin.core.pickableColors
 import app.odin.ui.kit.Accent
@@ -102,6 +103,22 @@ fun SettingsDialog(state: AppState, c: Campaign) {
             }
             YPicker("Distancias", s.distance.label, DistanceUnit.entries, { it.label }, { set(s.copy(distance = it)) })
             YText("Se guardan en pies; 1 casilla = 5 pies y 1 pie = 0.3 m.", style = Yg.type.small, color = colors.muted)
+
+            SectionTitle("Botones rápidos")
+            YText("El d20 queda al centro. Elige hasta dos acciones a cada lado.", style = Yg.type.small, color = colors.muted)
+            val quickButtons = s.quickButtons.take(4).let { it + List(4 - it.size) { QuickButtonAction.EMPTY } }
+            listOf("Izquierda · exterior", "Izquierda · interior", "Derecha · interior", "Derecha · exterior").forEachIndexed { index, label ->
+                YPicker(
+                    label,
+                    quickButtons[index].label,
+                    QuickButtonAction.entries,
+                    { it.label },
+                    { selected ->
+                        val updated = quickButtons.toMutableList().also { it[index] = selected }
+                        set(s.copy(quickButtons = updated))
+                    },
+                )
+            }
 
             SectionTitle("Atajos de teclado")
             val bindings = Shortcuts.bindings(s.shortcuts)

@@ -59,7 +59,7 @@ fun SearchDialog(state: AppState, c: Campaign) {
             Tab.entries.forEach { tab ->
                 val label = "Ir a ${tab.label}"
                 if (label.contains(query, ignoreCase = true) || tab.label.contains(query, ignoreCase = true)) {
-                    add(label to { state.tab = tab; state.searchOpen = false })
+                    add(label to { navigateToTab(state, tab); state.searchOpen = false })
                 }
             }
             DiceFormula.find(query)?.let { formula ->

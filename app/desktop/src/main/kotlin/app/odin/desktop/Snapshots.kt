@@ -170,6 +170,8 @@ fun main(args: Array<String>) {
         state.pendingChanges = null
         state.tableView = false
         state.campaignInfoOpen = false
+        state.navigationSection = NavigationSection.CAMPAIGN
+        state.catalogAll = false
         if (state.campaign?.theme != null) state.update { it.copy(theme = null) }
         showNewDialog = false
         showTrashDialog = false
@@ -205,6 +207,8 @@ fun main(args: Array<String>) {
         "05-npc" to { opened(); state.tab = Tab.NPCS },
         "06-fichas-facciones" to { opened(); state.tab = Tab.ENTRIES; state.entriesCategory = Category.FACTION },
         "07-calendario" to { opened(); state.tab = Tab.TIME },
+        "07b-linea-tiempo" to { opened(); state.tab = Tab.TIMELINE },
+        "07c-sesiones" to { opened(); state.tab = Tab.SESSIONS },
         "08-biblioteca" to { opened(); state.tab = Tab.LIBRARY },
         "10-buscar" to { opened(); state.searchOpen = true },
         "11-relacion" to { opened(); state.relationDraft = RelationDraft(varnId, varekId, campaign.relations.first().id) },

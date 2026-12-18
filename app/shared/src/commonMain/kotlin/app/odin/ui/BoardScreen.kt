@@ -150,6 +150,12 @@ fun BoardScreen(state: AppState, c: Campaign) {
     var snowPoints: List<Offset> = emptyList()
     val visibleEntries = remember(c.entries, filter) { BoardGraph.visibleEntries(c, filter) }
     val visibleIds = remember(visibleEntries) { visibleEntries.mapTo(HashSet()) { it.id } }
+    val sessionParticipantIds = remember(c.sessions, filter.sessionNumber) {
+        c.sessions.firstOrNull { it.number == filter.sessionNumber }?.entryIds?.toSet().orEmpty()
+    }
+    val sessionDimIds = remember(c.entries, sessionParticipantIds) {
+        if (filter.sessionNumber == null) emptySet() else c.entries.mapTo(HashSet()) { it.id } - sessionParticipantIds
+    }
     fun fit() {
         val points = when (state.boardSkin) {
             Skin.SNOW -> snowPoints
@@ -453,7 +459,7 @@ fun BoardScreen(state: AppState, c: Campaign) {
                 drawSnowGroupNodes(snow, colors, toScreen, scale, text, titleFont, ui, dim = hasFocusedRel)
                 nodes.values.forEach { n ->
                     val sel = n.entry.id == state.openEntryId || n.entry.id == hovered || n.entry.id == linkFrom
-                    val dim = hasFocusedRel && n.entry.id !in activeNeighbors
+                    val dim = (hasFocusedRel && n.entry.id !in activeNeighbors) || n.entry.id in sessionDimIds
                     drawSnowToken(n, toScreen(n.pos), scale, sel, dim, snowIcons.getValue(n.entry.category), colors, text, titleFont, ui)
                 }
                 // Ficha que se está moviendo de rama: línea desde su lugar y aro en el puntero; el destino se marca.
@@ -479,7 +485,7 @@ fun BoardScreen(state: AppState, c: Campaign) {
                 labelHits += drawRelationLabels(relLabels, colors, skin, scale, ui, text)
             } else {
                 val relLabels = drawEdges(edges, nodes, skin, colors, focus, toScreen, scale, ui)
-                drawNodes(nodes.values, skin, colors, focus, linkFrom ?: state.openEntryId, toScreen, scale, text, snowIcons, titleFont, ui)
+                drawNodes(nodes.values, skin, colors, focus, linkFrom ?: state.openEntryId, toScreen, scale, text, snowIcons, titleFont, ui, sessionDimIds)
                 labelHits += drawRelationLabels(relLabels, colors, skin, scale, ui, text)
             }
             // Vista previa del hilo nuevo: de la primera ficha elegida a la que está bajo el mouse.

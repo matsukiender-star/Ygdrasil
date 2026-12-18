@@ -53,7 +53,9 @@ import app.odin.ui.kit.Yg
 @Composable
 fun GeneratorsScreen(state: AppState) {
     val colors = Yg.c
-    var activeKind by remember { mutableStateOf(GeneratorKind.TAVERN_SHOP) }
+    var activeKind by remember(state.requestedGeneratorKind) {
+        mutableStateOf(state.requestedGeneratorKind ?: GeneratorKind.TAVERN_SHOP)
+    }
     val drafts = remember {
         mutableStateMapOf<GeneratorKind, GenState>().apply {
             GeneratorKind.entries.forEach { put(it, CampaignGenerators.initial(it)) }

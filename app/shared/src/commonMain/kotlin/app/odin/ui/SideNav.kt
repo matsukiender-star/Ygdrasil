@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,7 +29,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.odin.ui.kit.YDivider
 import app.odin.ui.kit.YIcon
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
@@ -38,7 +36,12 @@ import app.odin.ui.kit.YTooltip
 import app.odin.ui.kit.Yg
 
 @Composable
-internal fun SideNav(selected: Tab, collapsedByDefault: Boolean, onSelect: (Tab) -> Unit) {
+internal fun SideNav(
+    state: AppState,
+    section: NavigationSection,
+    collapsedByDefault: Boolean,
+    onSelect: (NavigationSection, NavigationItem) -> Unit,
+) {
     var expanded by remember(collapsedByDefault) { mutableStateOf(!collapsedByDefault) }
     val colors = Yg.c
     val width = if (expanded) 208.dp else 56.dp
@@ -59,22 +62,12 @@ internal fun SideNav(selected: Tab, collapsedByDefault: Boolean, onSelect: (Tab)
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val primary = listOf(
-                Tab.BOARD,
-                Tab.PLAYERS,
-                Tab.NPCS,
-                Tab.PLACES,
-                Tab.BESTIARY,
-                Tab.ENTRIES,
-                Tab.GENERATORS,
-            )
-            primary.forEach { tab ->
-                SideNavItem(tab.label, tabIcons.getValue(tab), tab == selected, expanded) { onSelect(tab) }
+            val board = navigationGroups.first { it.section == NavigationSection.CAMPAIGN }.items.first()
+            SideNavItem(board.label, board.icon, board.isSelected(state, NavigationSection.CAMPAIGN), expanded) {
+                onSelect(NavigationSection.CAMPAIGN, board)
             }
-            Spacer(Modifier.padding(vertical = 2.dp))
-            YDivider()
-            listOf(Tab.TIME, Tab.LIBRARY).forEach { tab ->
-                SideNavItem(tab.label, tabIcons.getValue(tab), tab == selected, expanded) { onSelect(tab) }
+            navigationGroups.first { it.section == section }.items.filterNot { it.tab == Tab.BOARD }.forEach { item ->
+                SideNavItem(item.label, item.icon, item.isSelected(state, section), expanded) { onSelect(section, item) }
             }
         }
     }

@@ -61,6 +61,7 @@ import app.odin.ui.kit.YIcon
 import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
+import app.odin.ui.kit.YPicker
 import app.odin.ui.kit.YTextField
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.cat
@@ -222,6 +223,16 @@ internal fun BoardLegend(
                 FilterSectionHeader("Filtros", secFilters) { secFilters = !secFilters }
                 if (secFilters) {
                     YTextField(filter.query, { onFilter(filter.copy(query = it)) }, Modifier.fillMaxWidth(), placeholder = "Buscar ficha o etiqueta…")
+                    if (c.sessions.isNotEmpty()) {
+                        val sessionOptions: List<Int?> = listOf(null) + c.sessions.sortedByDescending { it.number }.map { it.number }
+                        YPicker(
+                            "Sesión",
+                            filter.sessionNumber?.let { "Sesión $it" } ?: "Todas las fichas",
+                            sessionOptions,
+                            { it?.let { n -> "Sesión $n" } ?: "Todas las fichas" },
+                            { onFilter(filter.copy(sessionNumber = it)) },
+                        )
+                    }
                     Category.entries.filter { cat -> c.entries.any { it.category == cat } }.forEach { cat ->
                         val on = cat in filter.categories
                         Row(

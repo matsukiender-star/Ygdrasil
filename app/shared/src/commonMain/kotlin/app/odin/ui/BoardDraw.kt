@@ -124,6 +124,7 @@ fun DrawScope.drawNodes(
     icons: Map<Category, Painter>,
     titleFont: FontFamily?,
     ui: Float,
+    dimIds: Set<String> = emptySet(),
 ) {
     val cards = skin == Skin.CORK
     // Primero los que están apagados, luego los iluminados, para que queden encima.
@@ -132,7 +133,7 @@ fun DrawScope.drawNodes(
     for (n in ordered) {
         val p = toScreen(n.pos)
         if (p.x < -pad || p.x > size.width + pad || p.y < -pad || p.y > size.height + pad) continue
-        val dim = focus != null && n.entry.id !in focus
+        val dim = (focus != null && n.entry.id !in focus) || n.entry.id in dimIds
         val selected = n.entry.id == selectedId
         if (cards) {
             drawCard(n, p, scale, dim, selected, colors, text)
