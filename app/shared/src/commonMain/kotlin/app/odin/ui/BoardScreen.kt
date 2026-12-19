@@ -412,7 +412,9 @@ fun BoardScreen(state: AppState, c: Campaign) {
                         onTap = { p ->
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val world = (p - center - pan) / scale
-                            if (skin == Skin.SNOW && !linkMode) {
+                            // Una ficha tocada gana sobre los botones (-)/(+) que se le encimen: antes el clic "no abría".
+                            val onNode = hitTest(currentNodes.value(), world, skin, scale) != null
+                            if (skin == Skin.SNOW && !linkMode && !onNode) {
                                 hitTestSnowFold(currentFoldButtons.value, world)?.let { f ->
                                     state.snowCollapsed = if (f.entryId in state.snowCollapsed) state.snowCollapsed - f.entryId else state.snowCollapsed + f.entryId
                                     return@detectTapGestures

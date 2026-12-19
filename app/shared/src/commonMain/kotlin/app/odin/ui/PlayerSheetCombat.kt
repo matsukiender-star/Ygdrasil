@@ -59,18 +59,20 @@ import app.odin.ui.kit.YText
 import app.odin.ui.kit.YTextField
 import app.odin.ui.kit.Yg
 
+/** Columnas de la pestaña Combate según el ancho; con 3 los rasgos van en la tercera y la pestaña Rasgos sobra. */
+internal fun sheetColumns(width: androidx.compose.ui.unit.Dp): Int = when {
+    width >= 1280.dp -> 3
+    width >= 860.dp -> 2
+    else -> 1
+}
+
 /**
  * Pestaña Combate de la hoja completa de PJ. Según el ancho disponible (ya en dp de la interfaz, así que Muy grande
  * cuenta menos): una columna, dos (combate | salvaciones y habilidades) o tres (con los rasgos a la derecha).
  */
 @Composable
-internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entry, save: (Entry) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = when {
-            maxWidth >= 1280.dp -> 3
-            maxWidth >= 860.dp -> 2
-            else -> 1
-        }
+internal fun PlayerCombatTab(state: AppState, c: app.odin.core.Campaign, e: Entry, save: (Entry) -> Unit, cols: Int) {
+    Box(Modifier.fillMaxWidth()) {
         val gap = Arrangement.spacedBy(12.dp)
         when (cols) {
             1 -> Column(Modifier.fillMaxWidth(), verticalArrangement = gap) {

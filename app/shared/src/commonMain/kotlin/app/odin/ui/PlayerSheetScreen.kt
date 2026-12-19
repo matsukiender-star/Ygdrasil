@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -123,8 +124,13 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
 
         YDivider()
 
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val cols = sheetColumns(maxWidth)
+        // Con 3 columnas los rasgos ya salen en la hoja de combate: la pestaña aparte los repetiría.
+        val tabs = SheetTab.entries.filter { cols < 3 || it != SheetTab.FEATURES }
+        val shown = if (activeTab == SheetTab.FEATURES && cols == 3) SheetTab.COMBAT else activeTab
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PlayerSheetHeader(state, e, save)
@@ -133,8 +139,8 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                SheetTab.entries.forEach { t ->
-                    val on = t == activeTab
+                tabs.forEach { t ->
+                    val on = t == shown
                     Box(
                         Modifier.clip(YShape)
                             .background(if (on) colors.accent else colors.bg)
@@ -154,8 +160,8 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
 
             YDivider()
 
-            when (activeTab) {
-                SheetTab.COMBAT -> PlayerCombatTab(state, c, e, save)
+            when (shown) {
+                SheetTab.COMBAT -> PlayerCombatTab(state, c, e, save, cols)
                 SheetTab.FEATURES -> PlayerFeaturesTab(e, save)
                 SheetTab.SPELLS -> PlayerSpellsTab(state, e, save)
                 SheetTab.INVENTORY -> PlayerEquipmentTab(state, c, e, save)
@@ -163,6 +169,7 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
                 SheetTab.RELATIONS -> RelationsSection(state, c, e)
             }
             Spacer(Modifier.height(16.dp))
+        }
         }
     }
 }

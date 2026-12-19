@@ -87,6 +87,20 @@ class AppStateTest {
     }
 
     @Test
+    fun entriesReopenAfterClosingFromTheSnowflake() {
+        val st = stateWithSample()
+        val ids = st.campaign!!.entries.map { it.id }.take(2)
+        repeat(2) {
+            st.openEntryId = ids[0]; assertEquals(ids[0], st.openEntryId)
+            st.openEntryId = null // la X
+            st.openEntryId = ids[1]; assertEquals(ids[1], st.openEntryId)
+            assertTrue(st.onKey(Key.Escape, false, false)); assertNull(st.openEntryId)
+            st.openEntryId = ids[1]; assertEquals(ids[1], st.openEntryId) // la misma otra vez
+            st.openEntryId = null
+        }
+    }
+
+    @Test
     fun escClosesDialogBeforeEntry() {
         val st = stateWithSample()
         st.openEntryId = st.campaign!!.entries.first().id
