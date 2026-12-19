@@ -16,7 +16,8 @@ Guía de uso de Ygdrasil, el organizador de campañas de rol para el DM. Cada p�
 - [Tablero](Tablero.md): vistas Copo, Cartas y Manual, y filtros.
 - [Relaciones](Relaciones.md): mutuas y de una dirección, la ventana y el ranking.
 - [Bestiario y dados](Bestiario-y-dados.md): criaturas del SRD, pegar bloques, tiradas que se tocan y dados 3D.
-- [Calendario, sesiones y biblioteca](Calendario-y-biblioteca.md).
+- [Libreta, sesiones y modo Mesa](Libreta-y-sesiones.md): escribir la campaña, armar sesiones y dirigirlas.
+- [Calendario y biblioteca](Calendario-y-biblioteca.md).
 - [Atajos de teclado](Atajos-de-teclado.md).
 - [Configuración](Configuracion.md): colores, temas por campaña, atajos, vista para la mesa y respaldos.
 
