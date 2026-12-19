@@ -80,6 +80,7 @@ internal val navigationGroups = listOf(
         Icons.Outlined.AccountTree,
         listOf(
             NavigationItem("Tablero", tabIcons.getValue(Tab.BOARD), tab = Tab.BOARD),
+            NavigationItem("Libreta", tabIcons.getValue(Tab.NOTEBOOK), tab = Tab.NOTEBOOK),
             NavigationItem("Tramas", categoryIcons.getValue(Category.THEME), category = Category.THEME),
             NavigationItem("Misiones", Icons.Outlined.Flag, category = Category.QUEST),
         ),
@@ -121,7 +122,7 @@ internal val navigationGroups = listOf(
 )
 
 internal fun navigationSectionFor(state: AppState): NavigationSection = when (state.tab) {
-    Tab.BOARD -> NavigationSection.CAMPAIGN
+    Tab.BOARD, Tab.NOTEBOOK -> NavigationSection.CAMPAIGN
     Tab.PLAYERS, Tab.NPCS, Tab.BESTIARY -> NavigationSection.PEOPLE
     Tab.PLACES -> NavigationSection.WORLD
     Tab.ENTRIES -> if (state.catalogAll) NavigationSection.TOOLS else when (state.entriesCategory) {

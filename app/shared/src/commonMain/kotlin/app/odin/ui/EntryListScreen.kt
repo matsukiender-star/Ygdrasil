@@ -218,7 +218,7 @@ fun EntryListScreen(
         what = "${selectedIds.size} fichas",
         onConfirm = {
             val ids = selectedIds
-            state.update { camp -> ids.fold(camp) { acc, id -> CampaignOps.deleteEntry(acc, id, nowMillis()) } }
+            state.deleteEntries(ids.toList())
             if (state.openEntryId in ids) state.openEntryId = null
             selectedIds = emptySet(); selectionAnchor = null
             confirmBulkDelete = false

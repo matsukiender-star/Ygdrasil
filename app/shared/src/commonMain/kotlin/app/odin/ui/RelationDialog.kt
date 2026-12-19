@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.runtime.Composable
+import app.odin.core.api.CampaignApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -148,7 +149,7 @@ fun RelationDialog(state: AppState, c: Campaign, draft: RelationDraft) {
                 YText("¿Eliminar esta relación?", style = Yg.type.small, color = colors.danger, modifier = Modifier.weight(1f))
                 YButton("Sí, eliminar", onClick = {
                     val idToDelete = activeEditId ?: return@YButton
-                    state.update { RelationOps.delete(it, idToDelete, nowMillis()) }
+                    state.api { c, now -> CampaignApi.deleteRelation(c, idToDelete, now) }
                     state.relationDraft = null
                 }, kind = YButtonKind.DANGER)
                 YButton("No", onClick = { confirmDelete = false })

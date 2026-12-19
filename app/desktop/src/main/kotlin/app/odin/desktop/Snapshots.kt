@@ -247,6 +247,7 @@ fun main(args: Array<String>) {
             val after = k.copy(stats = k.stats?.copy(hitPoints = (k.stats?.hitPoints ?: 0) + 7), inventory = k.inventory.copy(items = k.inventory.items.drop(1)))
             state.pendingChanges = app.odin.ui.PendingChanges("Cambios de ${k.name} (del jugador)", k.id, after, app.odin.core.PlayerDiff.diff(k, after))
         },
+        *notebookScenes(state, ::opened, varnId).toTypedArray(),
         "12-nueva-campana" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null; showNewDialog = true },
         "12b-papelera" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null; showTrashDialog = true },
     )

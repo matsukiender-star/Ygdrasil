@@ -83,7 +83,7 @@ fun ChangesDialog(state: AppState, p: PendingChanges) {
     YDialog(title = p.title, onDismiss = close, actions = {
         YButton("Cancelar", onClick = close)
         YButton("Guardar cambios", {
-            state.update { CampaignOps.upsertEntry(it, p.after, nowMillis()) }
+            state.upsert(p.after)
             state.notify("Se guardaron ${p.changes.size} cambio(s)")
             close()
         }, kind = YButtonKind.FILLED)

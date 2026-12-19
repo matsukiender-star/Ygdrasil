@@ -58,6 +58,11 @@ object CampaignApi {
         return ok(nc, Change("relation", id, if (exists) "update" else "create"))
     }
 
+    fun deleteRelation(c: Campaign, id: String, now: Long): ApiResult {
+        if (c.relations.none { it.id == id }) return fail("No existe esa relación.")
+        return ok(RelationOps.delete(c, id, now), Change("relation", id, "delete"))
+    }
+
     // ---- Páginas
 
     private fun pathOf(folder: String, title: String) = folder.trim().trim('/').let { if (it.isEmpty()) "$title.md" else "$it/$title.md" }
