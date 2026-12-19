@@ -95,12 +95,12 @@ fun UpdateDialog(state: AppState) {
     val r = ui.release ?: return
     if (state.sessionUi.mesaActive) return
     val manual = state.platform.packageKind().let { Updater.pick(r, it) == null }
-    YDialog("Versión nueva: ${r.tag}", { ui.release = null }, actions = {
+    YDialog("Hay una versión nueva", { ui.release = null }, actions = {
         YButton("Ahora no", { ui.release = null })
         YButton(if (manual) "Abrir la página" else if (ui.busy) "Descargando…" else "Actualizar", { ui.install(r) }, enabled = !ui.busy, kind = YButtonKind.FILLED)
     }) {
-        YText("Tienes la $APP_VERSION.", color = Yg.c.muted)
-        YText(r.body.ifBlank { "Este release no trae notas." })
+        YText("Versión ${r.tag.removePrefix("v")} · tienes la $APP_VERSION.", color = Yg.c.muted)
+        if (r.body.isBlank()) YText("Este release no trae notas.") else app.odin.ui.MarkdownText(r.body)
         if (manual) YText("Este paquete se actualiza a mano: se abre la página del release.", style = Yg.type.small, color = Yg.c.muted)
         ui.status?.let { YText(it, color = Yg.c.danger) }
     }
