@@ -1,5 +1,7 @@
 package app.odin.core
 
+import app.odin.core.api.Audience
+import app.odin.core.api.CampaignApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -27,7 +29,9 @@ object PlayerExchange {
     /** El PJ como lo ve el jugador: sin notas del DM, sin secretos ni orden de relaciones. */
     fun export(e: Entry, campaignName: String, now: Long, keepNotes: Boolean = false): String {
         require(e.category == Category.PLAYER) { "Solo los PJ se exportan para el jugador" }
-        val clean = e.copy(body = if (keepNotes) e.body else "", isPrivate = false, relationOrder = emptyList(), npc = null, factionId = null, placeId = null, familyId = null, parentId = null, portraitPath = null)
+        // El filtro de secretos es el de la API (audiencia MESA); aquí se suma lo propio del archivo del jugador.
+        val seen = CampaignApi.view(Campaign(id = "", name = campaignName, entries = listOf(e.copy(isPrivate = false))), Audience.MESA).entries.single()
+        val clean = seen.copy(body = if (keepNotes) e.body else "", isPrivate = false, relationOrder = emptyList(), npc = null, factionId = null, placeId = null, familyId = null, parentId = null, portraitPath = null)
         return json.encodeToString(PlayerFile.serializer(), PlayerFile(campaignName = campaignName, exportedAt = now, entry = clean))
     }
 
