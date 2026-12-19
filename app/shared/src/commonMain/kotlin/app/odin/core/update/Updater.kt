@@ -15,11 +15,15 @@ object Updater {
     fun parseReleases(json: String): List<Release> =
         this.json.decodeFromString(ListSerializer(Release.serializer()), json)
 
-    /** La versión más alta mayor que [current] (compara 0.3.10 > 0.3.4). Null si no hay ninguna. */
+    /**
+     * La versión más alta mayor que [current] (compara 0.3.10 > 0.3.4). Null si no hay ninguna.
+     * "De prueba" = etiqueta con guion (`v0.3.4-pre`), no la marca prerelease de GitHub: el CI publica todo
+     * como prerelease mientras la app sea 0.x.
+     */
     fun newer(current: String, releases: List<Release>, includePre: Boolean): Release? {
         val base = versionOf(current)
         return releases
-            .filter { includePre || !it.prerelease }
+            .filter { includePre || !isTest(it) }
             .filter { compare(versionOf(it.tag), base) > 0 }
             .maxWithOrNull { a, b -> compare(versionOf(a.tag), versionOf(b.tag)) }
     }
@@ -47,6 +51,8 @@ object Updater {
     /** Como máximo una revisión cada 24 h. Un reloj que retrocede también cuenta como vencido. */
     fun shouldCheck(lastCheck: Long, now: Long): Boolean =
         now < lastCheck || now - lastCheck >= DAY_MS
+
+    fun isTest(r: Release): Boolean = '-' in r.tag
 
     private val SUM_LINE = Regex("""([0-9a-fA-F]{64})\s+\*?(.+)""")
 

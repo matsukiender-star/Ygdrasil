@@ -22,6 +22,11 @@ class UpdaterTest {
         assertEquals("v0.3.10", Updater.newer("0.3.3", releases, includePre = false)?.tag)
     }
 
+    @Test fun githubPrereleaseFlagAloneIsNotATestBuild() {
+        // El CI marca todo como prerelease; v0.3.4 sin guion es una versión normal.
+        assertEquals("v0.3.4", Updater.newer("0.3.3", listOf(release("v0.3.4", true)), includePre = false)?.tag)
+    }
+
     @Test fun includePreFindsPrereleaseWhenItIsTheOnlyNewer() {
         val releases = listOf(release("v0.3.4-pre", true), release("v0.3.2", false))
         assertEquals("v0.3.4-pre", Updater.newer("0.3.3", releases, includePre = true)?.tag)
