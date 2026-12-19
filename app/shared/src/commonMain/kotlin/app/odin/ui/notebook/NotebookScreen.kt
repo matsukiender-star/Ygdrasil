@@ -27,6 +27,7 @@ fun NotebookScreen(state: AppState, c: Campaign) {
         rightOpen = ns.rightOpen,
         onToggleLeft = { ns.leftOpen = !ns.leftOpen },
         onToggleRight = { ns.rightOpen = !ns.rightOpen },
+        showBar = ns.openPage == null, // con una página abierta, los botones van en su barra de herramientas
     )
 }
 

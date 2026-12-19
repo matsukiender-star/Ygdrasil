@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.odin.ui.notebook
 
 import androidx.compose.foundation.border
@@ -6,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,9 +61,9 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
     val roll = { ns.inspect = InspectTab.DICE; ns.rightOpen = true }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-            if (book) YText(title, style = Yg.type.title, modifier = Modifier.weight(1f), maxLines = 1)
-            else YTextField(title, { title = it }, Modifier.weight(1f).onFocusChanged { if (!it.isFocused) flush() }, label = "Título")
+        // el título en su fila, a todo lo ancho; en el libro lo muestra la propia vista
+        if (!book) YTextField(title, { title = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) flush() }, label = "Título")
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ModeSwitch(
                 listOf("Bloques", "Libre", "Libro"),
                 if (book) 2 else if (page.mode == PageMode.BLOCKS) 0 else 1,
@@ -75,7 +78,7 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
             ModeSwitch(listOf("Preparar", "Mesa"), 0) { if (it == 1) { flush(); state.sessionUi.startPage(page) } }
         }
         ConflictNotice(state, ns, c, page)
-        if (!book) PageTools(state, ns, c, page, ::flush)
+        PageTools(state, ns, c, page, book, ::flush)
         if (book) BookView(title, body, c, ns, roll, Modifier.weight(1f))
         else {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {

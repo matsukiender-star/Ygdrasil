@@ -23,7 +23,7 @@ import app.odin.core.notebook.CalloutKind
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 
-/** Vista de libro: solo lectura, una columna o dos si el ancho pasa de ~1000 dp. Es la vista del DM: los secretos se ven, las preguntas no. */
+/** Vista de libro: solo lectura, una columna o dos si el ancho pasa de ~760 dp. Es la vista del DM: los secretos se ven, las preguntas no. */
 @Composable
 fun BookView(title: String, body: String, c: Campaign, ns: NotebookState, onRoll: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Yg.c
@@ -31,10 +31,15 @@ fun BookView(title: String, body: String, c: Campaign, ns: NotebookState, onRoll
         Blocks.parse(body).filter { b -> !(b is Block.Callout && b.kind == CalloutKind.QUESTION) && body.substring(b.start, b.end).isNotBlank() }
             .map { it to body.substring(it.start, it.end) }
     }
+    // si el cuerpo ya abre con "# Título" igual al de la página, no se repite
+    val showTitle = remember(title, body) {
+        val first = body.lineSequence().firstOrNull { it.startsWith("# ") }?.removePrefix("# ")?.trim()
+        first == null || !first.equals(title.trim(), ignoreCase = true)
+    }
     BoxWithConstraints(modifier.fillMaxWidth().background(colors.bg)) {
-        val two = maxWidth > 1000.dp
+        val two = maxWidth > 760.dp
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column {
+            if (showTitle) Column {
                 YText(title, style = Yg.type.title.copy(fontSize = Yg.type.title.fontSize * 1.6f))
                 Box(Modifier.padding(top = 6.dp).fillMaxWidth(0.4f).height(1.dp).background(colors.accent))
             }

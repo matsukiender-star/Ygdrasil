@@ -95,8 +95,8 @@ fun SessionDetail(state: AppState, c: Campaign, s: SessionLog) {
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val free = c.pages.filter { p -> pages.none { it.id == p.id } }
-                if (free.isNotEmpty()) YPicker(null, "Agregar página de la Libreta", free, { it.title }, { ui.markPage(it.id, s.id) })
-                YPicker(null, "Página nueva de sesión", androidx.compose.runtime.remember { ui.sessionTemplates() }, { it.title }, { ui.newSessionPage(s.id, it.id) })
+                if (free.isNotEmpty()) YPicker(null, "Vincular página existente", free, { it.title }, { ui.markPage(it.id, s.id) })
+                YPicker(null, "Crear página nueva", androidx.compose.runtime.remember { ui.sessionTemplates() }, { it.title }, { ui.newSessionPage(s.id, it.id) })
             }
         }
 
@@ -148,12 +148,26 @@ private fun Pending(state: AppState, c: Campaign, s: SessionLog, prev: SessionLo
     val notes = prev?.let { p -> SessionFlow.pending(c, p.id).filter { it.noteId != null } }.orEmpty()
     if (ids.isEmpty() && notes.isEmpty()) return YText("Nada pendiente.", color = Yg.c.muted)
     val labels = c.pages.flatMap { p -> Blocks.parse(p.body).filterIsInstance<app.odin.core.notebook.Block.Callout>().filter { it.id != null } }
-        .associate { it.id!! to it.title.trim().ifEmpty { it.tag } }
+        .associate { it.id!! to pendingLabel(it) }
     ids.forEach { id ->
         val done = id in s.blockState
         YCheckbox(done, { on -> state.sessionUi.editSession(s) { it.copy(blockState = if (on) it.blockState + (id to BlockMark(BlockState.RESOLVED)) else it.blockState - id) } }, labels[id] ?: "Bloque borrado")
     }
     notes.forEach { YText("• Nota: ${it.label}", color = Yg.c.muted) }
+}
+
+/** Título del bloque; sin título, su tipo y el inicio del texto ("Secreto: El farero es el cultista…"). */
+private fun pendingLabel(b: app.odin.core.notebook.Block.Callout): String {
+    b.title.trim().takeIf { it.isNotEmpty() }?.let { return it }
+    val kind = when (b.kind) {
+        app.odin.core.notebook.CalloutKind.READ -> "Leer"
+        app.odin.core.notebook.CalloutKind.CHECK -> "Tirada"
+        app.odin.core.notebook.CalloutKind.SECRET -> "Secreto"
+        app.odin.core.notebook.CalloutKind.ENCOUNTER -> "Encuentro"
+        else -> b.tag.replaceFirstChar { it.uppercase() }
+    }
+    val text = b.content.replace(Regex("@\\[([^\\]]+)]\\([^)]*\\)"), "$1").lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return kind
+    return "$kind: " + if (text.length > 50) text.take(50).trimEnd() + "…" else text
 }
 
 @Composable

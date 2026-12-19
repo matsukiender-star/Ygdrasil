@@ -22,6 +22,7 @@ import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YDialog
 import app.odin.ui.kit.YPicker
+import app.odin.ui.kit.LocalWidePanes
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.YTextField
 import app.odin.ui.kit.Yg
@@ -35,10 +36,15 @@ internal fun unlinkedNames(c: Campaign, page: Page): Int {
 
 /** Barra de herramientas de la página: enlazar nombres, cortar a ficha y versiones anteriores. [flush] guarda lo escrito antes de actuar. */
 @Composable
-internal fun PageTools(state: AppState, ns: NotebookState, c: Campaign, page: Page, flush: () -> Unit) {
+internal fun PageTools(state: AppState, ns: NotebookState, c: Campaign, page: Page, book: Boolean, flush: () -> Unit) {
     var cutting by remember(page.id) { mutableStateOf<TextSel?>(null) }
     val pending = remember(page.body, c.entries) { unlinkedNames(c, page) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (LocalWidePanes.current) {
+            YButton(if (ns.leftOpen) "Ocultar índice" else "Índice", { ns.leftOpen = !ns.leftOpen })
+            YButton(if (ns.rightOpen) "Ocultar panel" else "Panel", { ns.rightOpen = !ns.rightOpen })
+        }
+        if (book) return@FlowRow
         YButton(if (pending > 0) "Enlazar nombres ($pending)" else "Enlazar nombres", {
             flush()
             state.api { cc, now -> CampaignApi.linkNames(cc, page.id, null, now) }
