@@ -29,6 +29,19 @@ class AudienceTest {
     )
     private val secrets = listOf("FRASE_BLOQUE_SECRETO", "FRASE_PAGINA_PRIVADA", "FRASE_FICHA_PRIVADA", "FRASE_SECRETO_NPC", "FRASE_NOTAS_PRIVADAS")
 
+    @Test fun mesaViewHidesSecretEventsAndQuickNotes() {
+        val c2 = c.copy(
+            calendarEvents = listOf(app.odin.core.CalendarEvent(id = "ev1", title = "FRASE_EVENTO_SECRETO", year = 1, month = 1, day = 1, secret = true)),
+            sessions = listOf(app.odin.core.SessionLog("s1", 1, quickNotes = listOf(app.odin.core.notebook.QuickNote("n1", 0, "FRASE_NOTA_RAPIDA")))),
+        )
+        val all = Json.encodeToString(Campaign.serializer(), CampaignApi.view(c2, Audience.MESA))
+        assertFalse("FRASE_EVENTO_SECRETO" in all)
+        assertFalse("FRASE_NOTA_RAPIDA" in all)
+        val table = Json.encodeToString(Campaign.serializer(), app.odin.core.TableView.mask(c2))
+        assertFalse("FRASE_NOTA_RAPIDA" in table)
+        assertFalse("FRASE_NOTAS_PRIVADAS" in table)
+    }
+
     @Test fun mesaViewHidesEverySecret() {
         val v = CampaignApi.view(c, Audience.MESA)
         val all = Json.encodeToString(Campaign.serializer(), v) + v.pages.joinToString { it.body + it.title }

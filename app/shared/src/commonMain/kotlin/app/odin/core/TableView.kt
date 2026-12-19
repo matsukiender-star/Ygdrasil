@@ -20,6 +20,10 @@ object TableView {
             },
             relations = c.relations.filter { !it.secret },
             calendarEvents = c.calendarEvents.filter { !it.secret },
+            // Lo de la Libreta y las sesiones sale del filtro único de la API.
+            pages = app.odin.core.api.AudienceFilter.mesa(c).pages,
+            sessions = c.sessions.map { it.copy(quickNotes = emptyList()) },
+            privateNotes = "",
         )
     }
 }
