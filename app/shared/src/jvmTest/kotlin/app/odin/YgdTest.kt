@@ -75,7 +75,7 @@ class YgdTest {
 
     @Test
     fun ygdBadNamesAreRejected() {
-        for (n in listOf("/etc/x", "C:\\x.json", "fichas\\..\\x.json", "fichas/a/b.json", "otra/x.json", "imagenes/../x.png")) {
+        for (n in listOf("/etc/x", "C:\\x.json", "fichas\\..\\x.json", "fichas/a/b.json", "otra/x.json", "imagenes/../x.png", "libreta/../x.md", "libreta/./x.md", "libreta/a/../../x.md", "libreta\\..\\x.md")) {
             assertFailsWith<IllegalArgumentException>(n) { store().importYgd(zipOf("campana.json" to minimalCampaignJson(), n to "x")) }
         }
         assertTrue(leftovers().isEmpty())
