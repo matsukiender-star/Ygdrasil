@@ -300,7 +300,7 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
                 val entry = zip.nextEntry ?: break
                 val name = entry.name
                 if (entry.isDirectory) {
-                    require(name.removeSuffix("/") in YGD_FOLDERS) { "Carpeta no permitida en el archivo: $name" }
+                    require(name.removeSuffix("/") in YGD_FOLDERS || YGD_NAME.matches(name.removeSuffix("/") + "/x.md") && name.startsWith("libreta")) { "Carpeta no permitida en el archivo: $name" }
                     continue
                 }
                 require(YGD_NAME.matches(name)) { "Archivo no permitido en el .ygd: $name" }
@@ -308,6 +308,8 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
                 require(seen.add(name)) { "Archivo repetido en el .ygd: $name" }
                 require(seen.size <= maxEntries) { "El .ygd tiene demasiados archivos" }
                 val target = File(dest, name)
+                // Defensa extra: nada fuera de la carpeta, aunque el sistema normalice nombres (Windows quita puntos y espacios finales).
+                require(target.canonicalPath.startsWith(dest.canonicalPath + File.separator)) { "Archivo no permitido en el .ygd: $name" }
                 target.parentFile.mkdirs()
                 var size = 0L
                 target.outputStream().use { out ->
