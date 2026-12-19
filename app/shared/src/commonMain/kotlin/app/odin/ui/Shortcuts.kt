@@ -12,9 +12,11 @@ enum class ShortcutAction(val label: String) {
     ROLL("Tirar dados"),
     TABLE("Vista para la mesa"),
     HELP("Atajos de teclado"),
+    PREV_BLOCK("Subir el bloque (Libreta)"),
+    NEXT_BLOCK("Bajar el bloque (Libreta)"),
 }
 
-data class KeyCombo(val key: Key, val ctrl: Boolean = false, val shift: Boolean = false)
+data class KeyCombo(val key: Key, val ctrl: Boolean = false, val shift: Boolean = false, val alt: Boolean = false)
 
 /** Registro central de atajos: ninguna pantalla escucha teclas por su cuenta. */
 object Shortcuts {
@@ -27,6 +29,8 @@ object Shortcuts {
         ShortcutAction.ROLL to KeyCombo(Key.D, ctrl = true),
         ShortcutAction.TABLE to KeyCombo(Key.M, ctrl = true),
         ShortcutAction.HELP to KeyCombo(Key.F1),
+        ShortcutAction.PREV_BLOCK to KeyCombo(Key.DirectionUp, alt = true),
+        ShortcutAction.NEXT_BLOCK to KeyCombo(Key.DirectionDown, alt = true),
     )
 
     /** Los de fábrica con los que cambió el DM encima. */
@@ -38,12 +42,13 @@ object Shortcuts {
     /** "Ctrl+Mayús+K". */
     fun describe(k: KeyCombo): String = buildList {
         if (k.ctrl) add("Ctrl")
+        if (k.alt) add("Alt")
         if (k.shift) add("Mayús")
-        add(k.key.toString().removePrefix("Key: ").let { if (it == "Escape") "Esc" else it })
+        add(k.key.toString().removePrefix("Key: ").let { when (it) { "Escape" -> "Esc"; "DirectionUp" -> "↑"; "DirectionDown" -> "↓"; else -> it } })
     }.joinToString("+")
 
-    fun find(bindings: Map<ShortcutAction, KeyCombo>, key: Key, ctrl: Boolean, shift: Boolean): ShortcutAction? {
-        val pressed = KeyCombo(key, ctrl, shift)
+    fun find(bindings: Map<ShortcutAction, KeyCombo>, key: Key, ctrl: Boolean, shift: Boolean, alt: Boolean = false): ShortcutAction? {
+        val pressed = KeyCombo(key, ctrl, shift, alt)
         return bindings.entries.firstOrNull { it.value == pressed }?.key
     }
 }

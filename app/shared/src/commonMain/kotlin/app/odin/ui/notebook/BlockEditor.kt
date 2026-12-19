@@ -1,0 +1,279 @@
+package app.odin.ui.notebook
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import app.odin.core.Campaign
+import app.odin.core.Mentions
+import app.odin.core.notebook.Blocks
+import app.odin.ui.kit.EscapeEffect
+import app.odin.ui.kit.MentionFieldHandle
+import app.odin.ui.kit.YButton
+import app.odin.ui.kit.YIcon
+import app.odin.ui.kit.YMentionField
+import app.odin.ui.kit.YShape
+import app.odin.ui.kit.YText
+import app.odin.ui.kit.Yg
+import app.odin.ui.kit.matchesQuery
+import app.odin.ui.suggestMentions
+
+/** Un trozo del cuerpo con su id fijo (para que el arrastre y el foco sigan al bloque). Los textos juntos son el cuerpo exacto. */
+private data class Part(val id: Int, val text: String)
+
+private class SlashOption(val label: String, val template: String)
+
+private val slashOptions = listOf(
+    SlashOption("Párrafo", ""),
+    SlashOption("Título", "## "),
+    SlashOption("Lista", "- "),
+    SlashOption("Tabla", "| Columna | Columna |\n| --- | --- |\n|  |  |"),
+    SlashOption("Leer en voz alta", "> [!leer]\n> "),
+    SlashOption("CD (tirada)", "> [!cd 15 Percepción]\n> "),
+    SlashOption("Secreto", "> [!secreto]\n> "),
+    SlashOption("Encuentro", "> [!encuentro]\n> 2 × "),
+    SlashOption("Pregunta", "> [!pregunta]\n> "),
+)
+
+private val idTail = Regex("[ \t]\\^b-[A-Za-z0-9]+[ \t]*$")
+private val slashLine = Regex("^/[\\p{L}]*$")
+
+private fun join(parts: List<Part>) = parts.joinToString("") { it.text }
+
+/** Quita bloques vacíos y deja un renglón en blanco entre bloques; así se pueden cambiar de lugar sin pegarse. */
+private fun reflow(list: List<Part>, keepId: Int?): List<Part> {
+    val keep = list.filter { it.text.isNotBlank() || it.id == keepId }
+    return keep.mapIndexed { i, p -> p.copy(text = p.text.trim('\n') + if (i < keep.lastIndex) "\n\n" else "") }
+}
+
+/** Editor por bloques: se ve formateado; un clic edita ese bloque (su Markdown), `/` abre el menú de tipos. */
+@Composable
+fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: NotebookState, onRoll: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = Yg.c
+    val ids = remember { intArrayOf(0) }
+    fun split(text: String) = Blocks.parse(text).map { Part(ids[0]++, text.substring(it.start, it.end)) }
+    var parts by remember { mutableStateOf(split(body)) }
+    var editing by remember { mutableStateOf<Int?>(null) }
+    var draft by remember { mutableStateOf("") }
+    var lead by remember { mutableStateOf("") }
+    var trail by remember { mutableStateOf("") }
+    var tailId by remember { mutableStateOf<String?>(null) }
+    var dragId by remember { mutableStateOf<Int?>(null) }
+    var dragDy by remember { mutableStateOf(0f) }
+    val heights = remember { mutableStateMapOf<Int, Int>() }
+    val candidates = remember(c.entries) { c.entries.filter { !it.archived } }
+
+    fun rebuilt() = if (tailId != null && draft.isNotBlank()) draft.trimEnd() + " ^" + tailId else draft
+    fun apply() {
+        val id = editing ?: return
+        parts = parts.map { if (it.id == id) it.copy(text = lead + rebuilt() + trail) else it }
+        onBody(join(parts))
+    }
+    fun finish() {
+        if (editing == null) return
+        editing = null
+        parts = split(join(parts))
+    }
+    fun start(p: Part) {
+        val raw = p.text
+        lead = raw.takeWhile { it == '\n' }
+        trail = if (lead.length == raw.length) "" else raw.takeLastWhile { it == '\n' }
+        var core = raw.substring(lead.length, raw.length - trail.length)
+        tailId = Blocks.parse(core).firstOrNull()?.id
+        if (tailId != null) core = core.replace(idTail, "")
+        draft = core
+        editing = p.id
+    }
+    fun addBlock() {
+        finish()
+        val text = join(parts)
+        val sep = when { text.isEmpty() || text.endsWith("\n\n") -> ""; text.endsWith("\n") -> "\n"; else -> "\n\n" }
+        val p = Part(ids[0]++, sep)
+        parts = parts + p
+        start(p)
+    }
+    fun moveEditing(delta: Int): Boolean {
+        val id = editing ?: return false
+        if (draft.isBlank()) return false
+        val l = reflow(parts, id).toMutableList()
+        val k = l.indexOfFirst { it.id == id }
+        val j = k + delta
+        if (k < 0 || j !in l.indices) return false
+        l[k] = l[j].also { l[j] = l[k] }
+        parts = reflow(l, id)
+        lead = ""
+        trail = if (parts.indexOfFirst { it.id == id } < parts.lastIndex) "\n\n" else ""
+        draft = draft.trim('\n')
+        apply()
+        return true
+    }
+    DisposableEffect(Unit) {
+        ns.moveBlockHandler = ::moveEditing
+        onDispose { ns.moveBlockHandler = null }
+    }
+    EscapeEffect(editing != null) { finish() }
+
+    fun dragStep() {
+        val k = parts.indexOfFirst { it.id == dragId }
+        if (k < 0) return
+        fun swap(a: Int, b: Int) {
+            val l = parts.toMutableList()
+            val t = l[a]; l[a] = l[b]; l[b] = t
+            parts = l
+        }
+        val next = parts.getOrNull(k + 1)
+        val prev = parts.getOrNull(k - 1)
+        if (dragDy > 0 && next != null) {
+            val h = (heights[next.id] ?: 0).toFloat()
+            if (h > 0 && dragDy > h / 2) { swap(k, k + 1); dragDy -= h }
+        } else if (dragDy < 0 && prev != null) {
+            val h = (heights[prev.id] ?: 0).toFloat()
+            if (h > 0 && -dragDy > h / 2) { swap(k, k - 1); dragDy += h }
+        }
+    }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (parts.none { it.text.isNotBlank() } && editing == null) {
+            YText("Esta página no tiene bloques todavía.", color = colors.muted)
+        }
+        parts.forEach { p ->
+            val active = p.id == editing
+            if (!active && p.text.isBlank()) return@forEach
+            key(p.id) {
+                Row(
+                    Modifier.fillMaxWidth().onSizeChanged { heights[p.id] = it.height + 10 }
+                        .graphicsLayer { translationY = if (dragId == p.id) dragDy else 0f },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        Modifier.padding(top = 4.dp).pointerInput(p.id) {
+                            detectDragGestures(
+                                onDragStart = { finish(); parts = reflow(parts, null); dragId = p.id; dragDy = 0f },
+                                onDragEnd = { dragId = null; dragDy = 0f; parts = reflow(parts, null); onBody(join(parts)) },
+                                onDragCancel = { dragId = null; dragDy = 0f; parts = reflow(parts, null); onBody(join(parts)) },
+                            ) { change, amount -> change.consume(); dragDy += amount.y; dragStep() }
+                        },
+                    ) { YIcon(Icons.Outlined.DragIndicator, "Arrastrar para mover el bloque", tint = colors.muted, size = 18.dp) }
+                    if (active) {
+                        Editing(draft, { draft = it; apply() }, candidates, Modifier.weight(1f)) { finish() }
+                    } else {
+                        val block = remember(p.text) { Blocks.parse(p.text).firstOrNull() }
+                        Box(Modifier.weight(1f).clickable(role = Role.Button) {
+                            // Al cerrar la edición el cuerpo se vuelve a partir: el bloque se busca por su posición.
+                            val off = parts.takeWhile { it.id != p.id }.sumOf { it.text.length }
+                            finish()
+                            var at = 0
+                            parts.firstOrNull { q -> (at <= off && off < at + q.text.length).also { at += q.text.length } }?.let { start(it) }
+                        }) {
+                            if (block != null) BlockView(block, p.text, c, ns::openMention, onRoll)
+                        }
+                    }
+                }
+            }
+        }
+        YButton("Añadir bloque", ::addBlock, icon = Icons.Outlined.Add)
+    }
+}
+
+@Composable
+private fun Editing(draft: String, onDraft: (String) -> Unit, candidates: List<app.odin.core.Entry>, modifier: Modifier, onDone: () -> Unit) {
+    val colors = Yg.c
+    val handle = remember { MentionFieldHandle() }
+    val focus = remember { FocusRequester() }
+    var had by remember { mutableStateOf(false) }
+    var sel by remember { mutableIntStateOf(0) }
+    var dismissed by remember { mutableStateOf<String?>(null) }
+    val cur = handle.cursor.coerceIn(0, draft.length)
+    val ls = draft.lastIndexOf('\n', cur - 1) + 1
+    val le = draft.indexOf('\n', cur).let { if (it < 0) draft.length else it }
+    val lineText = draft.substring(ls, le)
+    val options = if (slashLine.matches(lineText)) slashOptions.filter { matchesQuery(it.label, lineText.drop(1)) } else emptyList()
+    val showMenu = options.isNotEmpty() && dismissed != lineText
+    if (sel >= options.size) sel = 0
+    EscapeEffect(showMenu) { dismissed = lineText }
+    fun pick(o: SlashOption) {
+        val text = draft.substring(0, ls) + o.template + draft.substring(le)
+        handle.set(text, ls + o.template.length)
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Box(
+        modifier.border(1.dp, colors.accent, YShape).background(colors.bg, YShape)
+            .onFocusChanged { if (it.hasFocus) had = true else if (had) onDone() }
+            .onPreviewKeyEvent { ev ->
+                if (!showMenu || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (ev.key) {
+                    Key.DirectionDown -> { sel = (sel + 1) % options.size; true }
+                    Key.DirectionUp -> { sel = (sel - 1 + options.size) % options.size; true }
+                    Key.Enter, Key.NumPadEnter, Key.Tab -> { pick(options[sel]); true }
+                    else -> false
+                }
+            }
+            .padding(8.dp),
+    ) {
+        YMentionField(
+            value = draft,
+            onChange = onDraft,
+            suggest = { text, cursor -> suggestMentions(candidates, text, cursor) },
+            complete = { text, cursor, opt -> Mentions.complete(text, cursor, opt.name, opt.id) },
+            placeholder = "Escribe. / para elegir el tipo de bloque, @ para mencionar.",
+            bare = true,
+            minLines = 2,
+            handle = handle,
+            focusRequester = focus,
+        )
+        if (showMenu) {
+            Popup(alignment = Alignment.BottomStart, properties = PopupProperties(focusable = false)) {
+                Column(Modifier.widthIn(min = 220.dp).background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(vertical = 4.dp)) {
+                    options.forEachIndexed { i, o ->
+                        val src = remember { MutableInteractionSource() }
+                        val hovered by src.collectIsHoveredAsState()
+                        Row(
+                            Modifier.fillMaxWidth().background(if (i == sel || hovered) colors.line else Color.Transparent)
+                                .hoverable(src).clickable(role = Role.Button) { pick(o) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) { YText(o.label, color = if (i == sel) colors.accent else colors.text) }
+                    }
+                }
+            }
+        }
+    }
+}

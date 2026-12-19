@@ -21,9 +21,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +72,13 @@ private object BelowMentionAnchor : PopupPositionProvider {
     }
 }
 
+/** Asa para que quien usa [YMentionField] lea el cursor y le ponga un texto con cursor (menú `/` de la Libreta). */
+class MentionFieldHandle {
+    var cursor by mutableIntStateOf(0)
+    internal var apply: ((String, Int) -> Unit)? = null
+    fun set(text: String, cursor: Int) { apply?.invoke(text, cursor) }
+}
+
 /**
  * Campo de texto con autocompletado de menciones (`@`). Usa [TextFieldValue] para conocer la posición del cursor
  * sin tocar [YTextField]. Flechas arriba/abajo mueven la selección, Enter o clic insertan y Esc cierra la lista
@@ -81,15 +94,32 @@ fun YMentionField(
     label: String? = null,
     placeholder: String? = null,
     singleLine: Boolean = false,
+    bare: Boolean = false,
+    minLines: Int = 3,
+    textStyle: TextStyle? = null,
+    handle: MentionFieldHandle? = null,
+    focusRequester: FocusRequester? = null,
+    initialCursor: Int? = null,
+    guardMentions: Boolean = true,
+    transformation: @Composable (TextFieldValue) -> VisualTransformation = { MentionTransformation },
 ) {
     val c = Yg.c
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
-    var tfv by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    var tfv by remember { mutableStateOf(TextFieldValue(value, TextRange((initialCursor ?: value.length).coerceIn(0, value.length)))) }
+
     if (tfv.text != value) {
         val start = tfv.selection.start.coerceIn(0, value.length)
         val end = tfv.selection.end.coerceIn(0, value.length)
         tfv = TextFieldValue(value, TextRange(start, end))
+    }
+
+    if (handle != null) {
+        val change by rememberUpdatedState(onChange)
+        SideEffect {
+            handle.cursor = tfv.selection.end
+            handle.apply = { t, cur -> tfv = TextFieldValue(t, TextRange(cur.coerceIn(0, t.length))); change(t) }
+        }
     }
 
     var dismissedKey by remember { mutableStateOf<Pair<String, Int>?>(null) }
@@ -115,15 +145,15 @@ fun YMentionField(
         Box {
             BasicTextField(
                 value = tfv,
-                visualTransformation = MentionTransformation,
+                visualTransformation = transformation(tfv),
                 onValueChange = { raw ->
-                    val next = dropBrokenMention(tfv.text, raw)
+                    val next = if (guardMentions) dropBrokenMention(tfv.text, raw) else raw
                     tfv = next
                     if (dismissedKey != (next.text to next.selection.end)) dismissedKey = null
                     selected = 0
                     if (next.text != value) onChange(next.text)
                 },
-                modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { ev ->
+                modifier = Modifier.fillMaxWidth().let { if (focusRequester != null) it.focusRequester(focusRequester) else it }.onPreviewKeyEvent { ev ->
                     if (!showMenu || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (ev.key) {
                         Key.DirectionDown -> {
@@ -145,14 +175,14 @@ fun YMentionField(
                         else -> false
                     }
                 },
-                textStyle = Yg.type.body.copy(color = c.text),
+                textStyle = (textStyle ?: Yg.type.body).copy(color = c.text),
                 singleLine = singleLine,
-                minLines = if (singleLine) 1 else 3,
+                minLines = if (singleLine) 1 else minLines,
                 cursorBrush = SolidColor(c.accent),
                 interactionSource = src,
                 decorationBox = { inner ->
                     Box(
-                        Modifier.fillMaxWidth().background(c.bg, YShape)
+                        if (bare) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().background(c.bg, YShape)
                             .border(1.dp, if (focused) c.accent else c.line, YShape)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     ) {

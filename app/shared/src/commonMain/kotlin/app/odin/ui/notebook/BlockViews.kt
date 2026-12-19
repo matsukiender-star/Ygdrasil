@@ -1,0 +1,111 @@
+package app.odin.ui.notebook
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.dp
+import app.odin.core.Campaign
+import app.odin.core.notebook.Block
+import app.odin.core.notebook.Blocks
+import app.odin.core.notebook.CalloutKind
+import app.odin.ui.kit.YButton
+import app.odin.ui.kit.YIcon
+import app.odin.ui.kit.YShape
+import app.odin.ui.kit.YText
+import app.odin.ui.kit.Yg
+import app.odin.ui.kit.cat
+
+/**
+ * Cómo se ve un bloque. [book]: vista de libro, sin casilla ni botón (solo lectura). [onRoll] abre los dados.
+ * La casilla "Leído" es solo visual: marcar bloques jugados es del modo Mesa.
+ */
+@Composable
+fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Unit, onRoll: () -> Unit, book: Boolean = false, modifier: Modifier = Modifier) {
+    val colors = Yg.c
+    if (block !is Block.Callout) {
+        MdBody(raw.trim('\n'), c, onMention, modifier, book)
+        return
+    }
+    val body: @Composable () -> Unit = { MdBody(block.content, c, onMention, book = book) }
+    when (block.kind) {
+        CalloutKind.READ -> Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).background(colors.surface, YShape)) {
+            Box(Modifier.width(4.dp).fillMaxHeight().background(colors.accent))
+            Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (block.title.isNotBlank()) YText(block.title, style = Yg.type.label, color = colors.accent)
+                body()
+                if (!book) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(18.dp).border(1.dp, colors.muted, YShape))
+                    YText("Leído", style = Yg.type.small, color = colors.muted)
+                }
+            }
+        }
+        CalloutKind.CHECK -> {
+            val check = Blocks.check(block)
+            Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    YText(if (check != null) "CD ${check.dc} · ${check.skill}" else block.tag, style = Yg.type.heading, modifier = Modifier.weight(1f))
+                    if (!book) YButton("Tirar", onRoll)
+                }
+                body()
+            }
+        }
+        CalloutKind.SECRET -> Row(
+            modifier.fillMaxWidth().dashedBorder(colors.muted).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            YIcon(Icons.Outlined.Lock, "Secreto", tint = colors.muted, size = 18.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (block.title.isNotBlank()) YText(block.title, style = Yg.type.label)
+                body()
+            }
+        }
+        CalloutKind.ENCOUNTER -> Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            YText(block.title.ifBlank { "Encuentro" }, style = Yg.type.heading)
+            val crew = Blocks.encounterCreatures(block, c)
+            if (crew.isEmpty()) body() else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                crew.forEach { (n, id) ->
+                    val e = c.entries.firstOrNull { it.id == id } ?: return@forEach
+                    Box(Modifier.border(1.dp, Yg.cat(e.category), YShape).clickable(role = Role.Button) { onMention(id) }.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        YText("$n × ${e.name}", style = Yg.type.small, maxLines = 1)
+                    }
+                }
+            }
+        }
+        CalloutKind.QUESTION -> if (!book) {
+            Column(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                BasicText(block.content.ifBlank { block.title }, style = Yg.type.body.copy(color = colors.muted, fontStyle = FontStyle.Italic))
+            }
+        }
+        else -> Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (block.title.isNotBlank() || block.kind == CalloutKind.OTHER) YText(block.title.ifBlank { block.tag }, style = Yg.type.label, color = colors.accent)
+            body()
+        }
+    }
+}
+
+private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
+    drawRoundRect(color, cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
+}

@@ -33,6 +33,12 @@ class NotebookState(private val app: AppState) {
     /** Carpetas sin páginas: las carpetas reales salen de `Page.path`, así que estas viven solo mientras la app está abierta. */
     var emptyFolders by mutableStateOf<Set<String>>(emptySet())
 
+    /** Posición inicial del cursor en el editor Libre (la usan las capturas). */
+    var freeCursor: Int? = null
+    /** Lo pone el editor de bloques mientras hay un bloque en edición; Alt+↑/↓ lo llaman. */
+    var moveBlockHandler: ((Int) -> Boolean)? = null
+    fun moveBlock(delta: Int): Boolean = moveBlockHandler?.invoke(delta) ?: false
+
     val pages: List<Page> get() = app.campaign?.pages.orEmpty()
     val openPage: Page? get() = pages.firstOrNull { it.id == openPageId }
 
@@ -86,6 +92,14 @@ class NotebookState(private val app: AppState) {
     fun deletePage(id: String) {
         app.api { c, now -> CampaignApi.deletePage(c, id, now) }
         if (openPageId == id) openPageId = null
+    }
+
+    fun setView(id: String, v: PageView) { view = view + (id to v) }
+
+    /** Bloques o Libre: se guarda en la página. */
+    fun setMode(id: String, mode: PageMode) = app.api("page:$id:mode") { c, now ->
+        val p = c.pages.first { it.id == id }
+        CampaignApi.updatePage(c, p.copy(mode = mode), now)
     }
 
     /** Guarda título y texto de la página en un solo paso de deshacer (seguidos, cuentan como uno). */

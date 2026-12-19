@@ -3,6 +3,7 @@ package app.odin.desktop
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
@@ -29,7 +30,7 @@ fun main() = application {
         title = "Ygdrasil: organizador de campañas",
         state = rememberWindowState(width = 1500.dp, height = 920.dp),
         onPreviewKeyEvent = { ev ->
-            ev.type == KeyEventType.KeyDown && state.onKey(ev.key, ev.isCtrlPressed, ev.isShiftPressed)
+            ev.type == KeyEventType.KeyDown && state.onKey(ev.key, ev.isCtrlPressed, ev.isShiftPressed, ev.isAltPressed)
         },
     ) {
         App(state)

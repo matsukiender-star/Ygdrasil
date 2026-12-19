@@ -406,7 +406,7 @@ class AppState(
         notify(if (tableView) "Vista para la mesa: se esconde lo secreto. ${Shortcuts.describe(Shortcuts.bindings(settings.shortcuts).getValue(ShortcutAction.TABLE))} para salir." else "Vista del DM")
     }
 
-    fun onKey(key: Key, ctrl: Boolean, shift: Boolean): Boolean {
+    fun onKey(key: Key, ctrl: Boolean, shift: Boolean, alt: Boolean = false): Boolean {
         capturingShortcut?.let { action ->
             if (key == Key.CtrlLeft || key == Key.CtrlRight || key == Key.ShiftLeft || key == Key.ShiftRight) return true
             capturingShortcut = null
@@ -425,12 +425,12 @@ class AppState(
             notify("${action.label}: ${Shortcuts.describe(KeyCombo(key, ctrl, shift))}")
             return true
         }
-        if (runShortcut(key, ctrl, shift)) return true
+        if (runShortcut(key, ctrl, shift, alt)) return true
         // Enter en la repisa lo maneja el libro que tiene el foco (ShelfBooks): así Enter en un botón hace lo de ese botón.
         return false
     }
 
-    private fun runShortcut(key: Key, ctrl: Boolean, shift: Boolean): Boolean = when (Shortcuts.find(Shortcuts.bindings(settings.shortcuts), key, ctrl, shift)) {
+    private fun runShortcut(key: Key, ctrl: Boolean, shift: Boolean, alt: Boolean): Boolean = when (Shortcuts.find(Shortcuts.bindings(settings.shortcuts), key, ctrl, shift, alt)) {
         ShortcutAction.CLOSE -> closeTop()
         ShortcutAction.SEARCH -> (campaign != null).also { if (it) searchOpen = true }
         ShortcutAction.UNDO -> true.also { undoLast() }
@@ -439,6 +439,8 @@ class AppState(
         ShortcutAction.ROLL -> (campaign != null).also { if (it) diceRollerOpen = true }
         ShortcutAction.TABLE -> (campaign != null).also { if (it) toggleTableView() }
         ShortcutAction.HELP -> (campaign != null).also { if (it) shortcutsOpen = true }
+        ShortcutAction.PREV_BLOCK -> tab == Tab.NOTEBOOK && notebook.moveBlock(-1)
+        ShortcutAction.NEXT_BLOCK -> tab == Tab.NOTEBOOK && notebook.moveBlock(1)
         null -> false
     }
 
