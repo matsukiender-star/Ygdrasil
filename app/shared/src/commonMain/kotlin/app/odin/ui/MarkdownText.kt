@@ -16,6 +16,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.odin.core.MarkdownLite
+import app.odin.core.Mentions
+import app.odin.ui.kit.LocalMentionCampaign
 import app.odin.core.MdBlock
 import app.odin.core.Span
 import app.odin.ui.kit.YText
@@ -25,7 +27,8 @@ import app.odin.ui.kit.Yg
 @Composable
 internal fun MarkdownText(text: String, modifier: Modifier = Modifier) {
     val colors = Yg.c
-    val blocks = remember(text) { MarkdownLite.blocks(text) }
+    val campaign = LocalMentionCampaign.current
+    val blocks = remember(text, campaign) { MarkdownLite.blocks(campaign?.let { Mentions.display(text, it) } ?: text) }
     if (blocks.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         blocks.forEach { block ->

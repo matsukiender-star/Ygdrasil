@@ -26,7 +26,7 @@ fun Campaign.upgradedToV6(): Pair<Campaign, List<String>> {
             else if (text.startsWith("[", i + 1)) { name = null; end = i + 1 }
             else {
                 val rest = text.substring(i + 1).lowercase()
-                name = longestFirst.firstOrNull { rest.startsWith(it) }
+                name = longestFirst.firstOrNull { rest.startsWith(it) && !(it.length < rest.length && rest[it.length].isLetterOrDigit()) }
                 end = i + 1 + (name?.length ?: 0)
             }
             val hits = name?.let { byName[it] }

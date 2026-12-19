@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import app.odin.ui.kit.LocalEscapeStack
+import app.odin.ui.kit.LocalMentionCampaign
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YDialog
@@ -21,7 +22,7 @@ import app.odin.ui.shelf.ShelfScreen
 fun App(state: AppState) {
     YgTheme(state.settings, state.campaign?.theme.takeUnless { state.settingsOpen }) {
         val system = state.campaign?.rules ?: BuiltInSystems.dnd5e2014
-        CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system) {
+        CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system, LocalMentionCampaign provides state.campaign) {
             Box(Modifier.fillMaxSize().background(Yg.c.bg)) {
                 val c = state.campaign
                 when {

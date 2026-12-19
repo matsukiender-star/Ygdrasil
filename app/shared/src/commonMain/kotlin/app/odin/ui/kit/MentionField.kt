@@ -115,7 +115,9 @@ fun YMentionField(
         Box {
             BasicTextField(
                 value = tfv,
-                onValueChange = { next ->
+                visualTransformation = MentionTransformation,
+                onValueChange = { raw ->
+                    val next = dropBrokenMention(tfv.text, raw)
                     tfv = next
                     if (dismissedKey != (next.text to next.selection.end)) dismissedKey = null
                     selected = 0

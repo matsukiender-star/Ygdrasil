@@ -21,6 +21,7 @@ import app.odin.core.Campaign
 import app.odin.core.Entry
 import app.odin.core.LifeState
 import app.odin.core.StoryRole
+import app.odin.ui.kit.mentionDisplay
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.YTooltip
@@ -60,7 +61,7 @@ private fun EntryPreview(entry: Entry, campaign: Campaign, state: AppState) {
             campaign.entries.firstOrNull { it.id == entry.factionId }?.let { YText("Facción: ${it.name}", style = Yg.type.small) }
             campaign.entries.firstOrNull { it.id == entry.placeId }?.let { YText("Lugar: ${it.name}", style = Yg.type.small) }
             entry.summary.lineSequence().take(3).joinToString("\n").takeIf { it.isNotBlank() }?.let {
-                YText(it, style = Yg.type.small, color = colors.muted, maxLines = 3)
+                YText(mentionDisplay(it), style = Yg.type.small, color = colors.muted, maxLines = 3)
             }
         }
     }

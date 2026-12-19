@@ -56,6 +56,7 @@ import app.odin.core.Entry
 import app.odin.core.LifeState
 import app.odin.core.StoryRole
 import app.odin.core.classText
+import app.odin.ui.kit.mentionDisplay
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
@@ -193,7 +194,7 @@ internal fun EntryCard(
                     }
                 }
             }
-            if (e.summary.isNotBlank()) YText(e.summary, style = Yg.type.small, maxLines = 2)
+            if (e.summary.isNotBlank()) YText(mentionDisplay(e.summary), style = Yg.type.small, maxLines = 2)
             if (e.isPrivate) YText("SECRETO", style = Yg.type.small, color = colors.danger, maxLines = 1)
         }
     }
@@ -267,7 +268,7 @@ internal fun EntryTable(
                         entry.npc?.life?.takeIf { it != LifeState.UNKNOWN }?.label.orEmpty(),
                         c.entries.firstOrNull { it.id == entry.factionId }?.name.orEmpty(),
                         c.entries.firstOrNull { it.id == entry.placeId }?.name.orEmpty(),
-                        entry.summary,
+                        mentionDisplay(entry.summary),
                     ).forEach { value ->
                         YText(value, Modifier.weight(1f), style = Yg.type.small, maxLines = 2)
                     }
