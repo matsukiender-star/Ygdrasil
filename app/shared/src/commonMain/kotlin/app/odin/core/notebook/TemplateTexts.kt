@@ -37,7 +37,7 @@ Escribe cosas que el grupo puede descubrir, sin atarlas a un lugar ni a una pers
 - Facción en movimiento: {faccion}
 
 > [!encuentro] Encuentro posible
-> 2 × @[Criatura]
+> 2 × criaturas del bestiario (escribe @ para elegirlas)
 
 ## 6. Botín
 Un objeto útil, algo curioso y algo de dinero. Fecha de la sesión: {fecha}
@@ -71,7 +71,7 @@ Presenta el problema y a quien lo trae.
 Cada intento del grupo debería traer un obstáculo nuevo o un costo.
 
 > [!encuentro] Obstáculo en el camino
-> 3 × @[Criatura]
+> 3 × criaturas del bestiario (escribe @ para elegirlas)
 
 > [!pregunta] ¿Qué se complica justo cuando parecía que iba bien?
 
@@ -125,7 +125,7 @@ Una sorpresa que cambia lo que el grupo creía.
 El enfrentamiento donde gastan recursos.
 
 > [!encuentro] Guardianes
-> 4 × @[Criatura]
+> 4 × criaturas del bestiario (escribe @ para elegirlas)
 
 > [!pregunta] ¿Qué pasa si los jugadores huyen o piden rendirse?
 
