@@ -47,6 +47,12 @@ data class AppSettings(
     val boardShowSecrets: Boolean = true,
     val boardShowMembership: Boolean = true,
     val boardShowAllRelations: Boolean = false,
+    /** Revisar si hay versión nueva al abrir (como máximo una vez al día). */
+    val updateCheck: Boolean = true,
+    /** Canal de pruebas: también ofrecer prereleases. */
+    val updatePre: Boolean = false,
+    /** Última revisión de actualizaciones, en milisegundos. */
+    val updateLastCheck: Long = 0,
 )
 
 @Serializable

@@ -1,6 +1,7 @@
 package app.odin.core
 
 import androidx.compose.ui.graphics.ImageBitmap
+import app.odin.core.update.PackageKind
 
 expect fun nowMillis(): Long
 
@@ -26,6 +27,12 @@ interface Platform {
     /** Abre un enlace o un archivo con el programa del sistema. Devuelve false si no se pudo. */
     fun open(location: String): Boolean
     fun loadImage(path: String): ImageBitmap?
+    /** Qué paquete corre la app (AppImage, exe, apk...). UNKNOWN = el actualizador queda apagado. */
+    fun packageKind(): PackageKind = PackageKind.UNKNOWN
+    /** Baja una dirección (GET) y devuelve el cuerpo, o null si falla o no hay internet. */
+    suspend fun httpGet(url: String): ByteArray? = null
+    /** Aplica un paquete descargado. Devuelve false si no se pudo. */
+    fun installUpdate(file: String, kind: PackageKind): Boolean = false
     /** Recorta un retrato cuadrado a PNG de [outSize]×[outSize]. */
     fun cropPortraitPng(bytes: ByteArray, centerX: Float, centerY: Float, zoom: Float, outSize: Int = 512): ByteArray = bytes
     /** Recorta con [computeAspectCrop] (proporción outW/outH) y devuelve un PNG de [outW]×[outH]. */
