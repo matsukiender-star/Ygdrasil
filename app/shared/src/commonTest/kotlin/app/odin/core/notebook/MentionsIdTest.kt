@@ -49,4 +49,12 @@ class MentionsIdTest {
     @Test fun findUsesId() {
         assertEquals(listOf("npc-1"), Mentions.find("@[Viejo](npc-1)", c.entries).map { it.id })
     }
+
+    @Test fun plainNameNeedsWordBoundary() {
+        val ana = c.copy(entries = listOf(Entry(id = "a", category = Category.CHARACTER, name = "Ana")))
+        assertTrue(Mentions.resolve("@Anabel", ana).isEmpty())
+        assertTrue(Mentions.find("@Anabel", ana.entries).isEmpty())
+        assertEquals(listOf("a"), Mentions.resolve("hola @Ana.", ana).map { it.id })
+        assertEquals(listOf("a"), Mentions.find("hola @Ana.", ana.entries).map { it.id })
+    }
 }

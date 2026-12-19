@@ -57,6 +57,7 @@ import app.odin.core.Timeline
 import app.odin.core.TimelineItem
 import app.odin.core.newId
 import app.odin.core.nowMillis
+import app.odin.ui.kit.mentionDisplay
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YCheckbox
@@ -532,7 +533,7 @@ private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
                     YButton("Editar", { openSessionEditor(state, s) })
                     YIconButton(Icons.Outlined.Delete, "Eliminar sesión", onClick = { deletingSession = s })
                 }
-                YText(s.summary.ifBlank { "Sin resumen todavía" }, style = Yg.type.body, color = if (s.summary.isBlank()) colors.muted else colors.text)
+                YText(mentionDisplay(s.summary).ifBlank { "Sin resumen todavía" }, style = Yg.type.body, color = if (s.summary.isBlank()) colors.muted else colors.text)
                 val participants = c.entries.filter { it.id in s.entryIds }
                 if (participants.isNotEmpty()) FlowRow {
                     YText("Aparecen: ", style = Yg.type.small, color = colors.muted)

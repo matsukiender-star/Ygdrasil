@@ -39,4 +39,10 @@ class MigrationV6Test {
         val c = Campaign(id = "c", name = "C", version = 6, entries = listOf(e("a", "X", "@X")))
         assertEquals(c, c.upgradedToV6().first)
     }
+
+    @Test fun prefixOfLongerWordIsNotConverted() {
+        val c = Campaign(id = "c", name = "C", version = 5,
+            entries = listOf(e("a", "Ana"), e("n", "N", "@Anabel y @Ana.")))
+        assertEquals("@Anabel y @[Ana](a).", c.upgradedToV6().first.entries.last().body)
+    }
 }

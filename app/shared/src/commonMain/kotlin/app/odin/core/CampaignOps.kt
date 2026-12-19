@@ -149,7 +149,7 @@ object Mentions {
         var i = text.indexOf('@')
         while (i >= 0) {
             if (!text.startsWith("[", i + 1) && (i == 0 || !text[i - 1].isLetterOrDigit())) {
-                byLength.firstOrNull { text.startsWith(it.name, i + 1, ignoreCase = true) }?.let {
+                byLength.firstOrNull { text.startsWith(it.name, i + 1, ignoreCase = true) && !text.continuesWord(i + 1 + it.name.length) }?.let {
                     out += MentionRef(i, i + 1 + it.name.length, it.id, it.name)
                 }
             }
@@ -185,7 +185,7 @@ object Mentions {
         val byLength = entries.sortedByDescending { it.name.length }
         while (i >= 0) {
             val rest = text.substring(i + 1)
-            byLength.firstOrNull { e -> e.name.isNotBlank() && rest.startsWith(e.name, ignoreCase = true) }?.let(found::add)
+            byLength.firstOrNull { e -> e.name.isNotBlank() && rest.startsWith(e.name, ignoreCase = true) && !rest.continuesWord(e.name.length) }?.let(found::add)
             i = text.indexOf('@', i + 1)
         }
         return found.toList()
@@ -202,6 +202,8 @@ object Mentions {
         .distinct()
         .toList()
 }
+
+private fun String.continuesWord(at: Int) = at < length && this[at].isLetterOrDigit()
 
 data class MentionRef(val start: Int, val end: Int, val id: String?, val name: String)
 
