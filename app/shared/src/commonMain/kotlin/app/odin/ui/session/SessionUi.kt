@@ -165,6 +165,9 @@ class SessionUi(private val app: AppState) {
     // ---------- Nota rápida ----------
 
     /** La sesión en Mesa o la abierta que aún no se juega; si no hay, null (va a la Bandeja). */
+    /** Plantillas de sesión (de fábrica y de la campaña). */
+    fun sessionTemplates() = app.notebook.templates().filter { it.forSession }
+
     fun activeSessionId(): String? = mesaSessionId.takeIf { mesaActive }
         ?: selectedId?.takeIf { id -> app.campaign?.sessions?.any { it.id == id && it.status != SessionStatus.PLAYED } == true }
 
@@ -182,7 +185,7 @@ class SessionUi(private val app: AppState) {
     fun createSession(fromId: String?, templateId: String?) {
         val before = app.campaign?.sessions?.map { it.id }.orEmpty().toSet()
         app.api { c, now ->
-            val tpl = Templates.builtIn.firstOrNull { it.id == templateId }
+            val tpl = app.notebook.templates().firstOrNull { it.id == templateId }
             val text = tpl?.let { Templates.fill(it, c, Random(now), now) }
             val from = c.sessions.firstOrNull { it.id == fromId } ?: c.sessions.maxByOrNull { it.number }
             if (from != null) return@api SessionFlow.prepareNext(c, from.id, tpl?.id, now, text)
@@ -197,7 +200,7 @@ class SessionUi(private val app: AppState) {
 
     /** Agrega una página nueva (de plantilla) a la sesión. */
     fun newSessionPage(sessionId: String, templateId: String?) {
-        val tpl = Templates.builtIn.firstOrNull { it.id == templateId }
+        val tpl = app.notebook.templates().firstOrNull { it.id == templateId }
         val number = app.campaign?.sessions?.firstOrNull { it.id == sessionId }?.number ?: return
         val pid = app.notebook.newPage("Sesión $number: página", "Sesiones", tpl) ?: return
         app.api { c, now -> SessionFlow.markPage(c, pid, sessionId, SessionRole.PART, now) }

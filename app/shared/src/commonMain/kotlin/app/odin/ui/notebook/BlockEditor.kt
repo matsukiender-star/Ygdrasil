@@ -26,6 +26,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -195,7 +197,7 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
                         },
                     ) { YIcon(Icons.Outlined.DragIndicator, "Arrastrar para mover el bloque", tint = colors.muted, size = 18.dp) }
                     if (active) {
-                        Editing(draft, { draft = it; apply() }, candidates, Modifier.weight(1f)) { finish() }
+                        Editing(draft, { draft = it; apply() }, candidates, Modifier.weight(1f), ns, parts.takeWhile { it.id != p.id }.sumOf { it.text.length } + lead.length) { finish() }
                     } else {
                         val block = remember(p.text) { Blocks.parse(p.text).firstOrNull() }
                         Box(Modifier.weight(1f).clickable(role = Role.Button) {
@@ -216,7 +218,7 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
 }
 
 @Composable
-private fun Editing(draft: String, onDraft: (String) -> Unit, candidates: List<app.odin.core.Entry>, modifier: Modifier, onDone: () -> Unit) {
+private fun Editing(draft: String, onDraft: (String) -> Unit, candidates: List<app.odin.core.Entry>, modifier: Modifier, ns: NotebookState, base: Int, onDone: () -> Unit) {
     val colors = Yg.c
     val handle = remember { MentionFieldHandle() }
     val focus = remember { FocusRequester() }
@@ -236,6 +238,14 @@ private fun Editing(draft: String, onDraft: (String) -> Unit, candidates: List<a
         handle.set(text, ls + o.template.length)
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val text by rememberUpdatedState(draft)
+    val offset by rememberUpdatedState(base)
+    LaunchedEffect(handle) {
+        snapshotFlow { handle.selStart to handle.selEnd }.collect { (s, e) ->
+            if (e > s && e <= text.length) ns.selection = TextSel(offset + s, offset + e, text.substring(s, e))
+            else if (e == s) ns.selection = null
+        }
+    }
     Box(
         modifier.border(1.dp, colors.accent, YShape).background(colors.bg, YShape)
             .onFocusChanged { if (it.hasFocus) had = true else if (had) onDone() }

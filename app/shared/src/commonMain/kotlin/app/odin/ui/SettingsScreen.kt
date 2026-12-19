@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import app.odin.ui.settings.DiceSettings
 import app.odin.ui.settings.QuickButtonsSettings
 import app.odin.ui.settings.ShortcutsSettings
 import app.odin.ui.settings.TableViewSettings
+import app.odin.ui.settings.UpdatesSettings
 
 private enum class SettingsCategory(val title: String, val icon: ImageVector, val options: List<String>) {
     APPEARANCE("Apariencia", Icons.Outlined.Palette, listOf("Fondo base", "Tamaño de letra", "Tono del fondo", "Color de acento", "Colores por categoría")),
@@ -58,6 +60,7 @@ private enum class SettingsCategory(val title: String, val icon: ImageVector, va
     SHORTCUTS("Atajos de teclado", Icons.Outlined.Keyboard, listOf("Atajos", "Cambiar tecla", "Volver a los de fábrica")),
     TABLE("Vista para la mesa", Icons.Outlined.Visibility, listOf("Vista para la mesa", "Secretos", "Proyectar a los jugadores")),
     BACKUPS("Datos y respaldos", Icons.Outlined.Backup, listOf("Respaldos", "Carpeta de respaldos", "Restaurar respaldo", "Carpeta de campañas")),
+    UPDATES("Actualizaciones", Icons.Outlined.SystemUpdate, listOf("Buscar actualizaciones", "Versiones de prueba", "Buscar ahora")),
     ABOUT("Acerca de", Icons.Outlined.Info, listOf("Versión", "GPL-3.0", "SRD 5.1", "Créditos")),
 }
 
@@ -173,6 +176,7 @@ private fun SettingsDetail(category: SettingsCategory, state: AppState, modifier
             SettingsCategory.SHORTCUTS -> ShortcutsSettings(state)
             SettingsCategory.TABLE -> TableViewSettings(state)
             SettingsCategory.BACKUPS -> BackupsSettings(state)
+            SettingsCategory.UPDATES -> UpdatesSettings(state)
             SettingsCategory.ABOUT -> AboutSettings()
         }
     }

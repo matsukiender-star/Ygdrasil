@@ -37,7 +37,6 @@ import app.odin.core.notebook.BlockState
 import app.odin.core.notebook.Blocks
 import app.odin.core.notebook.SessionFlow
 import app.odin.core.notebook.SessionStatus
-import app.odin.core.notebook.Templates
 import app.odin.ui.AppState
 import app.odin.ui.ConfirmDeleteDialog
 import app.odin.ui.Tab
@@ -97,7 +96,7 @@ fun SessionDetail(state: AppState, c: Campaign, s: SessionLog) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val free = c.pages.filter { p -> pages.none { it.id == p.id } }
                 if (free.isNotEmpty()) YPicker(null, "Agregar página de la Libreta", free, { it.title }, { ui.markPage(it.id, s.id) })
-                YPicker(null, "Página nueva de sesión", Templates.builtIn.filter { it.forSession }, { it.title }, { ui.newSessionPage(s.id, it.id) })
+                YPicker(null, "Página nueva de sesión", androidx.compose.runtime.remember { ui.sessionTemplates() }, { it.title }, { ui.newSessionPage(s.id, it.id) })
             }
         }
 

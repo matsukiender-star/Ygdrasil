@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,7 +43,15 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
     val colors = Yg.c
     var title by remember(page.id) { mutableStateOf(page.title) }
     var body by remember(page.id) { mutableStateOf(page.body) }
-    fun flush() = ns.save(page.id, title, body)
+    // Último cuerpo que coincide con la campaña: si la página cambia desde afuera (enlazar, cortar, restaurar, insertar un recorte)
+    // y no hay nada sin guardar, el editor adopta el texto nuevo.
+    var synced by remember(page.id) { mutableStateOf(page.body) }
+    var rev by remember(page.id) { mutableIntStateOf(0) }
+    fun flush() { ns.save(page.id, title, body); synced = body }
+    LaunchedEffect(page.id, page.body) {
+        if (page.body != synced) { if (body == synced) { body = page.body; rev++ }; synced = page.body }
+    }
+    LaunchedEffect(page.id) { ns.selection = null }
     LaunchedEffect(page.id, title, body) { delay(1000); flush() }
     DisposableEffect(page.id) { onDispose { flush() } }
     val book = ns.view[page.id] == PageView.BOOK
@@ -64,10 +74,12 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
             }
             ModeSwitch(listOf("Preparar", "Mesa"), 0) { if (it == 1) { flush(); state.sessionUi.startPage(page) } }
         }
+        ConflictNotice(state, ns, c, page)
+        if (!book) PageTools(state, ns, c, page, ::flush)
         if (book) BookView(title, body, c, ns, roll, Modifier.weight(1f))
         else {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                if (page.mode == PageMode.BLOCKS) BlockEditor(body, { body = it }, c, ns, roll)
+                if (page.mode == PageMode.BLOCKS) key(rev) { BlockEditor(body, { body = it }, c, ns, roll) }
                 else FreeEditor(body, { body = it }, c, ns)
             }
             if (page.mode == PageMode.FREE) Mentions(ns, c, body)

@@ -189,6 +189,9 @@ fun LibraryScreen(state: AppState, c: Campaign) {
                             },
                             icon = Icons.AutoMirrored.Outlined.OpenInNew,
                         )
+                        if (l.kind == LibraryKind.PDF && state.platform.pdf() != null) {
+                            YButton("Abrir en panel", { state.tab = Tab.NOTEBOOK; state.notebook.openPdf(l.id) })
+                        }
                         YButton("Eliminar", { confirmRemove = true }, kind = YButtonKind.DANGER)
                         if (confirmRemove) ConfirmDeleteDialog(state, "Eliminar recurso", "\"${l.title}\"", {
                             state.update { it.copy(library = it.library.filter { x -> x.id != l.id }) }

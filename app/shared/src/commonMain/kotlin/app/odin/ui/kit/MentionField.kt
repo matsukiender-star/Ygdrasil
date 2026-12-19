@@ -75,6 +75,8 @@ private object BelowMentionAnchor : PopupPositionProvider {
 /** Asa para que quien usa [YMentionField] lea el cursor y le ponga un texto con cursor (menú `/` de la Libreta). */
 class MentionFieldHandle {
     var cursor by mutableIntStateOf(0)
+    var selStart by mutableIntStateOf(0)
+    var selEnd by mutableIntStateOf(0)
     internal var apply: ((String, Int) -> Unit)? = null
     fun set(text: String, cursor: Int) { apply?.invoke(text, cursor) }
 }
@@ -118,6 +120,8 @@ fun YMentionField(
         val change by rememberUpdatedState(onChange)
         SideEffect {
             handle.cursor = tfv.selection.end
+            handle.selStart = tfv.selection.min
+            handle.selEnd = tfv.selection.max
             handle.apply = { t, cur -> tfv = TextFieldValue(t, TextRange(cur.coerceIn(0, t.length))); change(t) }
         }
     }

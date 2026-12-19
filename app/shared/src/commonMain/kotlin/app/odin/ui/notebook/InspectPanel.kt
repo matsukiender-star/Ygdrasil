@@ -55,7 +55,7 @@ fun InspectPanel(state: AppState, ns: NotebookState, c: Campaign) {
                         EntryReadView(state, c, e)
                     }
                 }
-                InspectTab.PDF -> YText("Abre un PDF desde la Biblioteca", color = colors.muted)
+                InspectTab.PDF -> PdfPanel(state, ns, c)
                 InspectTab.NOTE -> YText("Aquí van las notas rápidas de la sesión.", color = colors.muted)
                 InspectTab.DICE -> {
                     YButton("Tirar dados", { state.diceRollerOpen = true }, icon = Icons.Outlined.Casino)

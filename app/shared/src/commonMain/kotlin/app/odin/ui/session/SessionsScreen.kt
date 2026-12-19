@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.SessionLog
 import app.odin.core.notebook.SessionStatus
-import app.odin.core.notebook.Templates
 import app.odin.ui.AppState
 import app.odin.ui.kit.ThreePane
 import app.odin.ui.kit.YButton
@@ -108,7 +107,7 @@ internal fun NewSessionDialog(ui: SessionUi, fromId: String?, onDismiss: () -> U
     YDialog("Nueva sesión", onDismiss, actions = { YButton("Cancelar", onDismiss) }) {
         YText("Elige con qué empieza. Lo que no se jugó de la sesión anterior pasa como pendiente.", color = Yg.c.muted)
         YButton("Sin plantilla", { ui.createSession(fromId, null); onDismiss() }, Modifier.fillMaxWidth())
-        Templates.builtIn.filter { it.forSession }.forEach { t ->
+        androidx.compose.runtime.remember { ui.sessionTemplates() }.forEach { t ->
             YButton(t.title, { ui.createSession(fromId, t.id); onDismiss() }, Modifier.fillMaxWidth())
         }
     }

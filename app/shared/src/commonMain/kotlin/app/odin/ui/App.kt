@@ -22,7 +22,7 @@ import app.odin.ui.shelf.ShelfScreen
 fun App(state: AppState) {
     YgTheme(state.settings, state.campaign?.theme.takeUnless { state.settingsOpen }) {
         val system = state.campaign?.rules ?: BuiltInSystems.dnd5e2014
-        CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system, LocalMentionCampaign provides state.campaign) {
+        CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system, LocalMentionCampaign provides state.campaign, app.odin.ui.notebook.LocalImageLoader provides state::pageImage) {
             Box(Modifier.fillMaxSize().background(Yg.c.bg)) {
                 val c = state.campaign
                 when {
@@ -32,6 +32,8 @@ fun App(state: AppState) {
                 }
             }
             if (state.unsavedPrompt != null) UnsavedDialog(state)
+            androidx.compose.runtime.LaunchedEffect(state.sessionUi.mesaActive) { state.updates.autoCheck() }
+            app.odin.ui.settings.UpdateDialog(state)
         }
     }
 }

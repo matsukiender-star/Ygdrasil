@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 
-private const val APP_VERSION = "0.3.2"
+internal const val APP_VERSION = "0.3.2"
 
 @Composable
 internal fun AboutSettings() {

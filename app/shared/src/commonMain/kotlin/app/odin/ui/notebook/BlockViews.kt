@@ -1,5 +1,6 @@
 package app.odin.ui.notebook
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -37,6 +40,11 @@ import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.cat
+
+/** Carga una imagen de la campaña por su ruta relativa (`imagenes/recortes/x.png`); la pone la app. */
+val LocalImageLoader = androidx.compose.runtime.staticCompositionLocalOf<(String) -> androidx.compose.ui.graphics.ImageBitmap?> { { null } }
+
+private val clipImage = Regex("!\\[[^\\]]*]\\(([^)\\s]+)\\)")
 
 /**
  * Cómo se ve un bloque. [book]: vista de libro, sin casilla ni botón (solo lectura). [onRoll] abre los dados.
@@ -98,6 +106,13 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
             Column(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                 BasicText(block.content.ifBlank { block.title }, style = Yg.type.body.copy(color = colors.muted, fontStyle = FontStyle.Italic))
             }
+        }
+        CalloutKind.CLIP -> Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            YText(block.title.ifBlank { "Recorte" }, style = Yg.type.label, color = colors.accent)
+            val path = clipImage.find(block.content)?.groupValues?.get(1)
+            val img = path?.let { LocalImageLoader.current(it) }
+            if (img != null) Image(img, block.title.ifBlank { "Recorte" }, Modifier.fillMaxWidth().heightIn(max = 360.dp), contentScale = ContentScale.Fit)
+            MdBody(block.content.replace(clipImage, "").trim(), c, onMention, book = book)
         }
         else -> Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (block.title.isNotBlank() || block.kind == CalloutKind.OTHER) YText(block.title.ifBlank { block.tag }, style = Yg.type.label, color = colors.accent)

@@ -36,6 +36,8 @@ import app.odin.core.StatBlock
 import app.odin.core.StoryRole
 import app.odin.core.abilityModifier
 import app.odin.core.formatModifier
+import app.odin.core.api.CampaignApi
+import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
@@ -71,6 +73,12 @@ fun EntryReadView(state: AppState, c: Campaign, e: Entry) {
     if (e.body.isNotBlank()) {
         SectionTitle("Notas")
         MarkdownText(e.body)
+    }
+    if (e.category == Category.NOTE && !e.body.trimStart().startsWith("@[")) {
+        YButton("Pasar a la Libreta", {
+            state.api { cc, now -> CampaignApi.noteToPage(cc, e.id, now) }
+            state.campaign?.pages?.lastOrNull()?.let { state.openEntryId = null; state.tab = Tab.NOTEBOOK; state.notebook.open(it.id) }
+        })
     }
     MentionsRow(state, c, e)
     RelationsSection(state, c, e)

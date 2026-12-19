@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.notebook.Page
 import app.odin.core.notebook.Template
-import app.odin.core.notebook.Templates
 import app.odin.ui.AppState
 import app.odin.ui.ConfirmDeleteDialog
 import app.odin.ui.kit.YButton
@@ -157,8 +156,7 @@ private fun PageRowView(ns: NotebookState, r: TreeRow.PageRow, selected: Boolean
 private fun NewPageDialog(ns: NotebookState, folders: List<String>, onDismiss: () -> Unit) {
     var title by remember { mutableStateOf("") }
     var folder by remember { mutableStateOf("") }
-    // ponytail: solo las de la app; las de `plantillas/` de la campaña entran cuando el repo exponga sus archivos.
-    val templates = Templates.builtIn
+    val templates = remember { ns.templates() }
     var template by remember { mutableStateOf<Template?>(null) }
     val noFolder = "(sin carpeta)"
     YDialog("Página nueva", onDismiss, actions = {

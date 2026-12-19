@@ -102,3 +102,23 @@ private fun checkRef(
         )
     }
 }
+
+private val BRACKET_ID = Regex("@\\[([^\\]]{1,80})]\\(([^)\\s]{1,60})\\)")
+
+/**
+ * Arregla las menciones `@[Nombre](id)` cuyo id ya no existe, si el nombre coincide con una sola ficha.
+ * Devuelve la campaña y cuántas menciones cambió. Las que coinciden con 0 o 2 fichas se dejan como están.
+ */
+fun repairBrokenMentions(c: Campaign): Pair<Campaign, Int> {
+    val ids = c.entries.mapTo(HashSet()) { it.id } + c.pages.map { it.id }
+    var fixed = 0
+    fun fix(text: String) = BRACKET_ID.replace(text) { m ->
+        val name = m.groupValues[1].trim()
+        if (m.groupValues[2] in ids) return@replace m.value
+        val hit = c.entries.filter { it.name.equals(name, ignoreCase = true) }.singleOrNull() ?: return@replace m.value
+        fixed++
+        Mentions.link(m.groupValues[1], hit.id)
+    }
+    val entries = c.entries.map { e -> if (e.archived) e else e.copy(summary = fix(e.summary), body = fix(e.body)) }
+    return c.copy(entries = entries) to fixed
+}

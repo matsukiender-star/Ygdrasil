@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.campaignHealth
+import app.odin.core.repairBrokenMentions
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YDivider
 import app.odin.ui.kit.YText
@@ -35,6 +36,11 @@ fun CampaignHealthSection(state: AppState, campaign: Campaign) {
     }
     HealthGroup("Fichas sueltas (sin lugar, facción ni relaciones)", report.orphans.map { it.id to it.name }, ::open)
     HealthGroup("Menciones a fichas que no existen", report.brokenMentions.map { it.entryId to "${it.entryName}: @${it.missingName}" }, ::open)
+    val repairable = remember(campaign.entries) { repairBrokenMentions(campaign).second }
+    if (repairable > 0) {
+        YButton("Reparar enlaces ($repairable)", { state.update { repairBrokenMentions(it).first }; state.notify("$repairable enlaces reparados") })
+        YText("Cambia el id roto por el de la única ficha que tiene ese nombre.", style = Yg.type.small, color = colors.muted)
+    }
     HealthGroup("Apuntan a una ficha borrada", report.brokenRefs.map { it.entryId to "${it.entryName} (${it.field.label})" }, ::open)
 }
 

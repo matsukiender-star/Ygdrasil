@@ -168,6 +168,8 @@ fun main(args: Array<String>) {
         state.rolls = emptyList()
         state.diceRollerOpen = false
         state.settingsOpen = false
+        state.updates.release = null
+        state.notebook.historyOpen = false
         state.pendingChanges = null
         state.tableView = false
         state.campaignInfoOpen = false
@@ -249,6 +251,7 @@ fun main(args: Array<String>) {
         },
         *notebookScenes(state, ::opened, varnId).toTypedArray(),
         *sessionScenes(state, ::opened, varnId).toTypedArray(),
+        *toolScenes(state, ::opened, varnId).toTypedArray(),
         "12-nueva-campana" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null; showNewDialog = true },
         "12b-papelera" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null; showTrashDialog = true },
     )
@@ -269,6 +272,8 @@ fun main(args: Array<String>) {
         }
         var time = 0L
         fun shot(name: String, frames: Int) {
+            // El PDF se dibuja en otro hilo: se le da tiempo antes de la captura.
+            if ("pdf" in name) repeat(8) { Thread.sleep(150); time += 16_000_000L; scene.render(time) }
             repeat(frames) {
                 time += 16_000_000L
                 scene.render(time)

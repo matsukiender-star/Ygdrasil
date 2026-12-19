@@ -6,6 +6,9 @@ import app.odin.core.update.PackageKind
 
 expect fun nowMillis(): Long
 
+/** sha256 en hexadecimal minúsculas. */
+expect fun sha256Hex(bytes: ByteArray): String
+
 /** Lo que depende del sistema: archivos, abrir enlaces e imágenes. Lo implementa cada plataforma. */
 interface Platform {
     /** True en celular o tableta (Android); false en computadora de escritorio. */
@@ -34,6 +37,8 @@ interface Platform {
     fun packageKind(): PackageKind = PackageKind.UNKNOWN
     /** Baja una dirección (GET) y devuelve el cuerpo, o null si falla o no hay internet. */
     suspend fun httpGet(url: String): ByteArray? = null
+    /** Carpeta donde se guardan las descargas del actualizador (ya creada), o null si no hay. */
+    fun updatesFolder(): String? = null
     /** Aplica un paquete descargado. Devuelve false si no se pudo. */
     fun installUpdate(file: String, kind: PackageKind): Boolean = false
     /** Recorta un retrato cuadrado a PNG de [outSize]×[outSize]. */
@@ -76,4 +81,14 @@ interface CampaignRepository {
     /** Los respaldos de la campaña, del más nuevo al más viejo. */
     fun listBackups(id: String): List<BackupInfo> = emptyList()
     val dataFolder: String? get() = null
+    /** Lee un archivo de la campaña como texto; null si no existe. */
+    fun readText(campaignId: String, relative: String): String? = null
+    /** Escribe un archivo de la campaña (escritura atómica). */
+    fun writeText(campaignId: String, relative: String, text: String) {}
+    /** Fechas (ms) de las versiones anteriores de una página de la Libreta, de la más nueva a la más vieja. */
+    fun pageHistory(campaignId: String, pageId: String): List<Long> = emptyList()
+    /** El `.md` completo de una versión anterior de la página, o null. */
+    fun pageVersion(campaignId: String, pageId: String, at: Long): String? = null
+    /** Plantillas propias de la campaña (`plantillas/<nombre>.md`): nombre sin extensión -> texto. */
+    fun campaignTemplates(campaignId: String): Map<String, String> = emptyMap()
 }

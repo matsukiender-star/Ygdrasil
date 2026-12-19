@@ -20,6 +20,9 @@ enum class InspectTab(val label: String) { ENTRY("Ficha"), PDF("PDF"), NOTE("Not
 
 enum class PageView { EDIT, BOOK }
 
+/** Texto seleccionado en el editor: posición en el cuerpo de la página y el texto (para comprobar que no cambió). */
+data class TextSel(val start: Int, val end: Int, val text: String)
+
 /** Estado de la pantalla Libreta: qué página y qué ficha están abiertas, y las operaciones sobre páginas (todas por [CampaignApi]). */
 class NotebookState(private val app: AppState) {
     var openPageId by mutableStateOf<String?>(null)
@@ -32,6 +35,26 @@ class NotebookState(private val app: AppState) {
     var rightOpen by mutableStateOf(true)
     /** Carpetas sin páginas: las carpetas reales salen de `Page.path`, así que estas viven solo mientras la app está abierta. */
     var emptyFolders by mutableStateOf<Set<String>>(emptySet())
+
+    /** El diálogo "Versiones anteriores" de la página abierta. */
+    var historyOpen by mutableStateOf(false)
+    /** Biblioteca: el PDF abierto en el panel y su página (empieza en 0). */
+    var pdfItemId by mutableStateOf<String?>(null)
+    var pdfPage by mutableStateOf(0)
+    /** La última selección de texto de la página abierta; la ponen los editores. */
+    var selection by mutableStateOf<TextSel?>(null)
+
+    /** Plantillas de fábrica y las propias de la campaña (`plantillas/<nombre>.md`). */
+    fun templates(): List<Template> {
+        val c = app.campaign ?: return Templates.builtIn
+        val own = runCatching { app.repo.campaignTemplates(c.id) }.getOrDefault(emptyMap())
+        return Templates.builtIn + Templates.fromCampaign(own.mapKeys { "plantillas/${it.key}.md" })
+    }
+
+    /** Abre un PDF de la Biblioteca en el panel derecho de la Libreta. */
+    fun openPdf(itemId: String, page: Int = 0) {
+        pdfItemId = itemId; pdfPage = page; inspect = InspectTab.PDF; rightOpen = true
+    }
 
     /** Posición inicial del cursor en el editor Libre (la usan las capturas). */
     var freeCursor: Int? = null

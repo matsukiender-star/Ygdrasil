@@ -111,6 +111,10 @@ class DesktopPlatform : Platform {
         else -> PackageKind.UNKNOWN
     }
 
+    override fun updatesFolder(): String? = runCatching {
+        File(System.getProperty("user.home"), ".local/share/Ygdrasil/actualizaciones").also { it.mkdirs() }.path
+    }.getOrNull()
+
     override suspend fun httpGet(url: String): ByteArray? = withContext(Dispatchers.IO) {
         runCatching {
             val client = HttpClient.newBuilder()

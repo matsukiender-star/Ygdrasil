@@ -67,7 +67,7 @@ enum class Tab(val label: String) {
 class AppState(
     val repo: CampaignRepository,
     val platform: Platform,
-    private val scope: CoroutineScope,
+    internal val scope: CoroutineScope,
     initialSettings: AppSettings = AppSettings(),
     private val saveSettings: (AppSettings) -> Unit = {},
 ) {
@@ -81,6 +81,21 @@ class AppState(
     fun setBackupFolder(path: String?) {
         repo.setBackupFolder(path)
         changeSettings(settings.copy(backupFolder = path))
+    }
+
+    /** Buscar y bajar actualizaciones. */
+    val updates = app.odin.ui.settings.UpdateUi(this)
+
+    /** Avisos de "la página cambió fuera de la app" del último guardado de la Libreta. */
+    var conflicts by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /** Guarda y vuelve a leer la campaña del disco (para ver las dos versiones de una página en conflicto). */
+    fun reloadFromDisk() {
+        val c = campaign ?: return
+        if (!flush()) return
+        repo.load(c.id)?.let { campaign = it; undo.clear(); redo.clear() }
+        conflicts = emptyList()
     }
 
     fun setBase(b: BaseTheme) = changeSettings(settings.copy(base = b))
@@ -334,6 +349,12 @@ class AppState(
      * Las rutas relativas (`imagenes/…`) se resuelven dentro de la carpeta de la campaña; los enlaces y las rutas
      * absolutas de la v0.0.2 se quedan tal cual.
      */
+    /** Imagen de la campaña por ruta relativa (recortes de PDF), con caché. */
+    fun pageImage(relative: String): ImageBitmap? {
+        val path = filePath(relative)
+        return coverCache.getOrPut(path) { runCatching { platform.loadImage(path) }.getOrNull() }
+    }
+
     fun filePath(location: String): String {
         val c = campaign ?: return location
         val external = location.startsWith("http://") || location.startsWith("https://") || location.startsWith("content://") ||
@@ -479,7 +500,11 @@ class AppState(
         saving = true
         return try {
             val path = playerFilePath
-            if (path == null) repo.save(c)
+            if (path == null) {
+                repo.save(c)
+                val clash = repo.lastWarnings.filter { "(conflicto" in it }
+                if (clash.isNotEmpty()) { conflicts = (conflicts + clash).distinct(); notify(clash.first()) }
+            }
             else c.entries.firstOrNull()?.let { platform.writeText(path, app.odin.core.PlayerExchange.export(it, c.name, nowMillis(), keepNotes = true)) }
             lastError = null
             true
