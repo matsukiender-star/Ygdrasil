@@ -5,6 +5,7 @@ import app.odin.core.BoardNode
 import app.odin.core.effectiveBackupFolder
 import app.odin.core.sortBackups
 import app.odin.core.Campaign
+import app.odin.core.notebook.upgradedToV6
 import app.odin.core.system.upgradedToV5
 import app.odin.core.CampaignRepository
 import app.odin.core.Entry
@@ -349,12 +350,14 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
         val (relations, relationProblems) = readRelations(dir)
         val board = File(dir, BOARD_FILE).takeIf { it.isFile }?.let { decode(ListSerializer(BoardNode.serializer()), it) }.orEmpty()
         // Al leerla ya quedó en el formato actual (las relaciones viejas se convirtieron arriba).
-        val (c, systemWarning) = meta.campaign
+        val (c5, systemWarning) = meta.campaign
             .copy(entries = entries, relations = relations, board = board, sessions = sessions, version = maxOf(meta.campaign.version, 4))
             .upgradedToV5()
+        val (c, v6Warnings) = c5.upgradedToV6()
         if (dir.parentFile == root && dir.name == c.id) unreadable[c.id] = failed
         lastWarnings = buildList {
             systemWarning?.let(::add)
+            addAll(v6Warnings)
             if (failed.isNotEmpty()) {
                 add("En \"${c.name}\" no se pudieron leer: ${failed.joinToString()}. Se dejaron tal cual en la carpeta; no se borró nada.")
             }
@@ -444,7 +447,7 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
         val rels = (root["relations"] as? JsonArray)?.flatMap { (it as? JsonObject)?.let(RelationMigration::upgrade).orEmpty() }
         val fixed = if (rels == null) root else JsonObject(root + ("relations" to JsonArray(rels)))
         val c = json.decodeFromJsonElement(Campaign.serializer(), fixed)
-        c.copy(version = 4, relations = RelationOps.mergeSlots(c.relations)).upgradedToV5().first
+        c.copy(version = 4, relations = RelationOps.mergeSlots(c.relations)).upgradedToV5().first.upgradedToV6().first
     } catch (e: Exception) {
         throw IllegalArgumentException("El archivo no es una campaña válida: ${e.message?.take(160)}")
     }
@@ -482,7 +485,7 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
     }
 
     private fun metaOf(c: Campaign) = CampaignMeta(
-        campaign = c.copy(entries = emptyList(), relations = emptyList(), board = emptyList(), sessions = emptyList()),
+        campaign = c.copy(entries = emptyList(), relations = emptyList(), board = emptyList(), sessions = emptyList(), pages = emptyList()),
         entryOrder = c.entries.map { it.id },
         sessionOrder = c.sessions.map { it.id },
     )

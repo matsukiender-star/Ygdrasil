@@ -52,6 +52,7 @@ fun campaignHealth(c: Campaign): HealthReport {
     for (n in c.board) boardIds += n.entryId
     for (n in c.manualBoard) boardIds += n.entryId
 
+    val pageIds = c.pages.mapTo(HashSet()) { it.id }
     val active = c.entries.filterNot { it.archived }
     val orphans = mutableListOf<Entry>()
     val brokenMentions = mutableListOf<BrokenMention>()
@@ -68,7 +69,7 @@ fun campaignHealth(c: Campaign): HealthReport {
             if (e.summary.isNotEmpty()) append(e.summary).append('\n')
             append(e.body)
         }
-        for (missing in Mentions.missing(text, c.entries)) {
+        for (missing in Mentions.missing(text, c.entries, pageIds)) {
             brokenMentions += BrokenMention(entryId = e.id, entryName = e.name, missingName = missing)
         }
 

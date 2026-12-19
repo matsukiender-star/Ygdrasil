@@ -398,7 +398,7 @@ internal fun PlayerStoryTab(state: AppState, c: Campaign, e: Entry, save: (Entry
         value = e.body,
         onChange = { save(e.copy(body = it)) },
         suggest = { text, cursor -> suggestMentions(mentionCandidates, text, cursor) },
-        complete = { text, cursor, opt -> Mentions.complete(text, cursor, opt.name) },
+        complete = { text, cursor, opt -> Mentions.complete(text, cursor, opt.name, opt.id) },
         placeholder = "Notas del DM… (escribe @ para enlazar otra ficha)",
         singleLine = false,
     )

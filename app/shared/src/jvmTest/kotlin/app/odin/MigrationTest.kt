@@ -36,7 +36,7 @@ class MigrationTest {
         File(root, "${c.id}.json").writeText(legacyJson(c))
         val s = FolderCampaignStore(root)
         val loaded = s.load(c.id)!!
-        assertEquals(5, loaded.version)
+        assertEquals(6, loaded.version)
         val rel = loaded.entries[0].portraitPath!!
         assertTrue(rel.startsWith("imagenes/"), rel)
         assertContentEquals(byteArrayOf(1, 2, 3), File(s.absolutePath(c.id, rel)).readBytes())
@@ -100,7 +100,7 @@ class MigrationTest {
         val loaded = s.load(c.id)!!
         assertEquals(c.entries.size, loaded.entries.size)
         assertTrue(loaded.entries.all { it.inventory == Inventory() && it.player == null })
-        assertEquals(5, loaded.version)
+        assertEquals(6, loaded.version)
         assertTrue(s.lastWarnings.isEmpty(), s.lastWarnings.toString())
     }
 
@@ -164,7 +164,7 @@ class MigrationTest {
         FolderCampaignStore(root).apply { save(c.copy(systemId = "", version = 4)); save(pf2) }
         val s = FolderCampaignStore(root)
         val five = s.load(c.id)!!
-        assertEquals(5, five.version)
+        assertEquals(6, five.version)
         assertEquals("dnd5e-2014", five.systemId)
         assertTrue(s.lastWarnings.isEmpty(), s.lastWarnings.toString())
         val other = s.load(pf2.id)!!

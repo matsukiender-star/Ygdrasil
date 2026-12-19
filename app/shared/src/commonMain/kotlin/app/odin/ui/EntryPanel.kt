@@ -173,7 +173,7 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
             value = e.body,
             onChange = { save(e.copy(body = it)) },
             suggest = { text, cursor -> suggestMentions(mentionCandidates, text, cursor) },
-            complete = { text, cursor, opt -> Mentions.complete(text, cursor, opt.name) },
+            complete = { text, cursor, opt -> Mentions.complete(text, cursor, opt.name, opt.id) },
             placeholder = "Notas del DM… (escribe @ para enlazar otra ficha)",
             singleLine = false,
         )
@@ -252,7 +252,7 @@ private fun Header(state: AppState, c: Campaign, e: Entry, save: (Entry) -> Unit
         value = e.summary,
         onChange = { save(e.copy(summary = it)) },
         suggest = { text, cursor -> suggestMentions(summaryCandidates, text, cursor) },
-        complete = { text, cursor, opt -> Mentions.complete(text, cursor, opt.name) },
+        complete = { text, cursor, opt -> Mentions.complete(text, cursor, opt.name, opt.id) },
         label = "Resumen",
         placeholder = "Una o dos líneas… (escribe @ para enlazar otra ficha)",
         singleLine = false,

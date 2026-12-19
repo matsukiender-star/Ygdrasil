@@ -38,8 +38,9 @@ data class Campaign(
     val description: String = "",
     /** Solo para el DM; no sale en la vista para la mesa ni en archivos de jugador. */
     val privateNotes: String = "",
-    /** Formato de guardado: 1 = un JSON (v0.0.2), 2 = una carpeta por campaña, 3 = relaciones de dos lados, 4 = carátula, estado y descripciones, 5 = sistema por id. */
-    val version: Int = 5,
+    /** Formato de guardado: 1 = un JSON (v0.0.2), 2 = una carpeta por campaña, 3 = relaciones de dos lados, 4 = carátula, estado y descripciones, 5 = sistema por id, 6 = Libreta y menciones con id. */
+    val pages: List<app.odin.core.notebook.Page> = emptyList(),
+    val version: Int = 6,
 )
 
 @Serializable
@@ -388,6 +389,12 @@ data class SessionLog(
     val openThreads: String = "",
     val closedThreads: String = "",
     val entryIds: List<String> = emptyList(),
+    val pageIds: List<String> = emptyList(),
+    val attachments: List<app.odin.core.notebook.Attachment> = emptyList(),
+    val blockState: Map<String, app.odin.core.notebook.BlockMark> = emptyMap(),
+    val quickNotes: List<app.odin.core.notebook.QuickNote> = emptyList(),
+    val carriedFrom: List<String> = emptyList(),
+    val status: app.odin.core.notebook.SessionStatus = app.odin.core.notebook.SessionStatus.PREPARING,
 )
 
 @Serializable

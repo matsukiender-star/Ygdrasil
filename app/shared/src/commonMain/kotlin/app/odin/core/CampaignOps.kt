@@ -106,7 +106,7 @@ object CampaignOps {
 
 /** Menciones con @: "@Lord Varn" o "@[Lord Varn]" enlazan a la ficha con ese nombre. */
 object Mentions {
-    private val bracket = Regex("@\\[([^\\]]{1,80})]")
+    private val bracket = Regex("@\\[([^\\]]{1,80})](?:\\(([^)\\s]{1,60})\\))?")
 
     /**
      * Lo que se escribió después de la última `@` hasta el cursor, si se está escribiendo una mención (para el
@@ -122,14 +122,47 @@ object Mentions {
     }
 
     /** Cambia la mención a medio escribir por `@[name] ` y devuelve el texto nuevo y dónde queda el cursor. */
-    fun complete(text: String, cursor: Int, name: String): Pair<String, Int> {
+    fun complete(text: String, cursor: Int, name: String, id: String? = null): Pair<String, Int> {
         val end = cursor.coerceIn(0, text.length)
         val at = text.lastIndexOf('@', end - 1)
         if (at < 0) return text to cursor
-        val inserted = "@[$name]"
+        val inserted = if (id == null) "@[$name]" else link(name, id)
         val rest = text.substring(end)
         val glue = if (rest.startsWith(" ")) "" else " "
         return text.substring(0, at) + inserted + glue + rest to at + inserted.length + 1
+    }
+
+    fun link(name: String, id: String): String = "@[$name]($id)"
+
+    /** Menciones del texto, en orden: `@[Nombre](id)`, `@[Nombre]` (por nombre) y `@Nombre` (nombre más largo). */
+    fun resolve(text: String, c: Campaign): List<MentionRef> {
+        if ('@' !in text) return emptyList()
+        val out = mutableListOf<MentionRef>()
+        bracket.findAll(text).forEach { m ->
+            val name = m.groupValues[1].trim()
+            val id = m.groupValues[2].ifEmpty { null }
+                ?: c.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
+                ?: c.pages.firstOrNull { it.title.equals(name, ignoreCase = true) }?.id
+            out += MentionRef(m.range.first, m.range.last + 1, id, name)
+        }
+        val byLength = c.entries.filter { it.name.isNotBlank() }.sortedByDescending { it.name.length }
+        var i = text.indexOf('@')
+        while (i >= 0) {
+            if (!text.startsWith("[", i + 1) && (i == 0 || !text[i - 1].isLetterOrDigit())) {
+                byLength.firstOrNull { text.startsWith(it.name, i + 1, ignoreCase = true) }?.let {
+                    out += MentionRef(i, i + 1 + it.name.length, it.id, it.name)
+                }
+            }
+            i = text.indexOf('@', i + 1)
+        }
+        return out.sortedBy { it.start }
+    }
+
+    /** Texto para mostrar: `@[Viejo](id)` pasa a `@NombreActual` (ficha o página); sin destino queda `@Viejo`. */
+    fun display(text: String, c: Campaign): String = bracket.replace(text) { m ->
+        val id = m.groupValues[2].ifEmpty { null }
+        val current = id?.let { i -> c.entries.firstOrNull { it.id == i }?.name ?: c.pages.firstOrNull { it.id == i }?.title }
+        "@" + (current ?: m.groupValues[1].trim())
     }
 
     /** Fichas para la lista del autocompletado: primero las que empiezan con [query], luego las que la contienen. */
@@ -144,7 +177,8 @@ object Mentions {
         if ('@' !in text) return emptyList()
         val found = linkedSetOf<Entry>()
         bracket.findAll(text).forEach { m ->
-            entries.firstOrNull { it.name.equals(m.groupValues[1].trim(), ignoreCase = true) }?.let(found::add)
+            val id = m.groupValues[2].ifEmpty { null }
+            (entries.firstOrNull { it.id == id } ?: entries.firstOrNull { id == null && it.name.equals(m.groupValues[1].trim(), ignoreCase = true) })?.let(found::add)
         }
         // Sin corchetes gana el nombre más largo que coincida justo después de la @.
         var i = text.indexOf('@')
@@ -158,12 +192,18 @@ object Mentions {
     }
 
     /** Nombres sin ficha mencionados como @[Nombre], para ofrecer crearlos. */
-    fun missing(text: String, entries: List<Entry>): List<String> = bracket.findAll(text)
+    fun missing(text: String, entries: List<Entry>, extraIds: Set<String> = emptySet()): List<String> = bracket.findAll(text)
+        .filter { m ->
+            val id = m.groupValues[2]
+            if (id.isNotEmpty()) id !in extraIds && entries.none { it.id == id }
+            else entries.none { it.name.equals(m.groupValues[1].trim(), ignoreCase = true) }
+        }
         .map { it.groupValues[1].trim() }
-        .filter { n -> entries.none { it.name.equals(n, ignoreCase = true) } }
         .distinct()
         .toList()
 }
+
+data class MentionRef(val start: Int, val end: Int, val id: String?, val name: String)
 
 /** Búsqueda global por nombre, apodos, etiquetas y texto. Los resultados por nombre van primero. */
 object Search {
