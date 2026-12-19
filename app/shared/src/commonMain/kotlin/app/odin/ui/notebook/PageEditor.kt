@@ -62,7 +62,7 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
                     ns.setMode(page.id, if (i == 0) PageMode.BLOCKS else PageMode.FREE)
                 }
             }
-            // Aquí va el interruptor Preparar | Mesa (Tarea 11).
+            ModeSwitch(listOf("Preparar", "Mesa"), 0) { if (it == 1) { flush(); state.sessionUi.startPage(page) } }
         }
         if (book) BookView(title, body, c, ns, roll, Modifier.weight(1f))
         else {

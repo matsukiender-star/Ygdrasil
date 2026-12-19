@@ -81,6 +81,7 @@ enum class TimeView {
 
 @Composable
 fun TimeScreen(state: AppState, c: Campaign, view: TimeView) {
+    if (view == TimeView.SESSIONS) return app.odin.ui.session.SessionsScreen(state, c)
     val colors = Yg.c
     Column(
         Modifier.fillMaxSize().clip(YShape).background(colors.surface).border(1.dp, colors.line, YShape).padding(16.dp),
@@ -89,7 +90,7 @@ fun TimeScreen(state: AppState, c: Campaign, view: TimeView) {
         when (view) {
             TimeView.CALENDAR -> CalendarView(state, c)
             TimeView.TIMELINE -> TimelineView(state, c)
-            TimeView.SESSIONS -> SessionsView(state, c)
+            TimeView.SESSIONS -> Unit
         }
     }
 }
@@ -483,129 +484,5 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
             },
             onDismiss = { deleteItem = null },
         )
-    }
-}
-
-@Composable
-private fun ColumnScope.SessionsView(state: AppState, c: Campaign) {
-    val colors = Yg.c
-    var query by remember { mutableStateOf("") }
-    var deletingSession by remember { mutableStateOf<SessionLog?>(null) }
-    val ordered = remember(c.sessions) { c.sessions.sortedByDescending { it.number } }
-    val filtered = ordered.filter { s ->
-        query.isBlank() ||
-            "sesión ${s.number}".contains(query, true) ||
-            s.summary.contains(query, true) ||
-            s.openThreads.contains(query, true) ||
-            s.closedThreads.contains(query, true) ||
-            s.worldDate.contains(query, true)
-    }
-
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            itemVerticalAlignment = Alignment.Bottom,
-        ) {
-            YTextField(c.nextSession, { v -> state.update("next") { it.copy(nextSession = v) } }, Modifier.width(300.dp), label = "Próxima sesión")
-            YTextField(query, { query = it }, Modifier.width(240.dp), label = "Buscar (${filtered.size})", placeholder = "Texto, número o fecha…")
-            YButton("Sesión", { openSessionEditor(state) }, kind = YButtonKind.FILLED, icon = Icons.Outlined.Add)
-        }
-        if (filtered.isEmpty()) {
-            YText(
-                if (c.sessions.isEmpty()) "Aún no hay sesiones registradas. Pulsa \"Sesión\" para empezar el diario."
-                else "Ninguna sesión coincide con \"$query\".",
-                color = colors.muted,
-            )
-        }
-        filtered.forEach { s ->
-            Column(
-                Modifier.fillMaxWidth().clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    YText("SESIÓN ${s.number}", style = Yg.type.heading)
-                    YText(listOf(s.realDate, s.worldDate).filter { it.isNotBlank() }.joinToString(" · "), style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f))
-                    YButton("Editar", { openSessionEditor(state, s) })
-                    YIconButton(Icons.Outlined.Delete, "Eliminar sesión", onClick = { deletingSession = s })
-                }
-                YText(mentionDisplay(s.summary).ifBlank { "Sin resumen todavía" }, style = Yg.type.body, color = if (s.summary.isBlank()) colors.muted else colors.text)
-                val participants = c.entries.filter { it.id in s.entryIds }
-                if (participants.isNotEmpty()) FlowRow {
-                    YText("Aparecen: ", style = Yg.type.small, color = colors.muted)
-                    participants.forEach { entry -> EntryHoverSeal(entry, c, state) { state.openEntryId = entry.id } }
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-    deletingSession?.let { session ->
-        ConfirmDeleteDialog(
-            state,
-            title = "Eliminar sesión ${session.number}",
-            what = "la sesión ${session.number}",
-            onConfirm = {
-                state.update { it.copy(sessions = it.sessions.filter { current -> current.id != session.id }) }
-                state.notify("Sesión ${session.number} eliminada. ${state.undoKey()} para deshacer.")
-                deletingSession = null
-            },
-            onDismiss = { deletingSession = null },
-        )
-    }
-}
-
-internal fun openSessionEditor(state: AppState, existing: SessionLog? = null) {
-    val c = state.campaign ?: return
-    val next = (c.sessions.maxOfOrNull { it.number } ?: 0) + 1
-    state.sessionDraft = existing ?: SessionLog(newId("s"), next, worldDate = formatWorldDate(c.calendar))
-}
-
-private fun saveSession(state: AppState, session: SessionLog) {
-    state.update("session:${session.id}") { CampaignOps.upsertSession(it, session, nowMillis()) }
-    state.sessionDraft = null
-    state.tab = Tab.SESSIONS
-    state.navigationSection = NavigationSection.TOOLS
-}
-
-@Composable
-internal fun SessionEditorDialog(state: AppState, c: Campaign) {
-    val original = state.sessionDraft ?: return
-    var draft by remember(original.id) { mutableStateOf(original) }
-    val participantCategories = setOf(
-        app.odin.core.Category.PLACE,
-        app.odin.core.Category.PLAYER,
-        app.odin.core.Category.CHARACTER,
-        app.odin.core.Category.THEME,
-    )
-    YDialog(
-        title = if (c.sessions.any { it.id == original.id }) "Editar sesión ${original.number}" else "Nueva sesión ${original.number}",
-        onDismiss = { state.sessionDraft = null },
-        actions = {
-            YButton("Cancelar", { state.sessionDraft = null })
-            YButton("Guardar", { saveSession(state, draft) }, kind = YButtonKind.FILLED)
-        },
-    ) {
-        Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                YTextField(draft.number.toString(), { it.toIntOrNull()?.let { n -> draft = draft.copy(number = n.coerceAtLeast(1)) } }, Modifier.width(100.dp), label = "Número")
-                YTextField(draft.realDate, { draft = draft.copy(realDate = it) }, Modifier.width(170.dp), label = "Fecha real", placeholder = "17/12/2026")
-                YTextField(draft.worldDate, { draft = draft.copy(worldDate = it) }, Modifier.width(240.dp), label = "Fecha del mundo")
-                YButton("Usar fecha del calendario", { draft = draft.copy(worldDate = formatWorldDate(c.calendar)) }, icon = Icons.Outlined.Today)
-            }
-            YTextField(draft.summary, { draft = draft.copy(summary = it) }, label = "Resumen", placeholder = "Qué pasó en la sesión…", singleLine = false)
-            YTextField(draft.openThreads, { draft = draft.copy(openThreads = it) }, label = "Hilos abiertos", singleLine = false)
-            YTextField(draft.closedThreads, { draft = draft.copy(closedThreads = it) }, label = "Hilos resueltos", singleLine = false)
-            YText("Aparecen", style = Yg.type.heading)
-            c.entries.filter { it.category in participantCategories }.sortedBy { it.name.lowercase() }.forEach { entry ->
-                val checked = entry.id in draft.entryIds
-                YCheckbox(checked, {
-                    draft = draft.copy(entryIds = if (checked) draft.entryIds - entry.id else (draft.entryIds + entry.id).distinct())
-                }, "${entry.category.displaySingular()} · ${entry.name}")
-            }
-        }
     }
 }

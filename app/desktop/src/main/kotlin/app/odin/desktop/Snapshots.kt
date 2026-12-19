@@ -248,6 +248,7 @@ fun main(args: Array<String>) {
             state.pendingChanges = app.odin.ui.PendingChanges("Cambios de ${k.name} (del jugador)", k.id, after, app.odin.core.PlayerDiff.diff(k, after))
         },
         *notebookScenes(state, ::opened, varnId).toTypedArray(),
+        *sessionScenes(state, ::opened, varnId).toTypedArray(),
         "12-nueva-campana" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null; showNewDialog = true },
         "12b-papelera" to { opened(); state.closeCampaign(); state.shelfSelectedId = campaign.id; state.toast = null; showTrashDialog = true },
     )

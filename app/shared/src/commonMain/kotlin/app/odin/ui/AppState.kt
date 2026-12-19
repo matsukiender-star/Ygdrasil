@@ -119,7 +119,7 @@ class AppState(
     var navigationSection by mutableStateOf(NavigationSection.CAMPAIGN)
     var catalogAll by mutableStateOf(false)
     var requestedGeneratorKind by mutableStateOf<GeneratorKind?>(null)
-    var sessionDraft by mutableStateOf<SessionLog?>(null)
+    val sessionUi = app.odin.ui.session.SessionUi(this)
 
     var openEntryId: String?
         get() = _openEntryId
@@ -180,7 +180,7 @@ class AppState(
         navigationSection = NavigationSection.CAMPAIGN
         catalogAll = false
         requestedGeneratorKind = null
-        sessionDraft = null
+        sessionUi.reset()
         openEntryId = null
         fullPlayerSheetId = null
         boardFiltersOpen = false
@@ -211,7 +211,7 @@ class AppState(
         campaign = null
         playerFilePath = null
         requestedGeneratorKind = null
-        sessionDraft = null
+        sessionUi.reset()
         openEntryId = null
         fullPlayerSheetId = null
         boardFiltersOpen = false
@@ -403,7 +403,8 @@ class AppState(
     fun toggleTableView() {
         tableView = !tableView
         if (tableView) { openEntryId = null; fullPlayerSheetId = null }
-        notify(if (tableView) "Vista para la mesa: se esconde lo secreto. ${Shortcuts.describe(Shortcuts.bindings(settings.shortcuts).getValue(ShortcutAction.TABLE))} para salir." else "Vista del DM")
+        // Que se está en la vista para la mesa lo dice la insignia "MODO MESA" de la barra de arriba.
+        if (!tableView) notify("Vista del DM")
     }
 
     fun onKey(key: Key, ctrl: Boolean, shift: Boolean, alt: Boolean = false): Boolean {
@@ -439,8 +440,11 @@ class AppState(
         ShortcutAction.ROLL -> (campaign != null).also { if (it) diceRollerOpen = true }
         ShortcutAction.TABLE -> (campaign != null).also { if (it) toggleTableView() }
         ShortcutAction.HELP -> (campaign != null).also { if (it) shortcutsOpen = true }
-        ShortcutAction.PREV_BLOCK -> tab == Tab.NOTEBOOK && notebook.moveBlock(-1)
-        ShortcutAction.NEXT_BLOCK -> tab == Tab.NOTEBOOK && notebook.moveBlock(1)
+        ShortcutAction.PREV_BLOCK -> sessionUi.move(-1) || (tab == Tab.NOTEBOOK && notebook.moveBlock(-1))
+        ShortcutAction.NEXT_BLOCK -> sessionUi.move(1) || (tab == Tab.NOTEBOOK && notebook.moveBlock(1))
+        ShortcutAction.QUICK_NOTE -> (campaign != null).also { if (it) sessionUi.quickNoteOpen = true }
+        ShortcutAction.TOGGLE_MESA -> campaign != null && sessionUi.toggle()
+        ShortcutAction.RUN_BLOCK -> sessionUi.run()
         null -> false
     }
 
@@ -455,6 +459,7 @@ class AppState(
         fullPlayerSheetId != null && tab == Tab.PLAYERS -> true.also { fullPlayerSheetId = null }
         tab == Tab.NOTEBOOK && notebook.closeInspect() -> true
         openEntryId != null -> true.also { openEntryId = null }
+        sessionUi.mesaActive -> sessionUi.exitMesa()
         campaignInfoOpen -> true.also { campaignInfoOpen = false }
         else -> false
     }

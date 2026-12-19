@@ -143,7 +143,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
             TopBar(state, c)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK) {
+                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK && !state.sessionUi.mesaActive) {
                         SideNav(
                             state = state,
                             section = navigationSectionFor(state),
@@ -155,7 +155,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                         state.entry(state.fullPlayerSheetId)?.takeIf { it.category == Category.PLAYER }
                     } else null
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        when (state.tab) {
+                        if (state.sessionUi.mesaActive) app.odin.ui.session.MesaView(state, c) else when (state.tab) {
                             Tab.BOARD -> BoardScreen(state, c)
                             Tab.PLAYERS -> if (fullSheet != null) {
                                 PlayerSheetScreen(state, c, fullSheet)
@@ -196,7 +196,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                     }
                 }
             }
-            if (!state.tableView && state.playerFilePath == null && state.tab != Tab.NOTEBOOK) {
+            if (!state.tableView && state.playerFilePath == null && state.tab != Tab.NOTEBOOK && !state.sessionUi.mesaActive) {
                 YDivider()
                 BottomBar(state)
             }
@@ -208,9 +208,10 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     state.giveDraft?.let { GiveDialog(state, c, it) }
     state.portraitCropDraft?.let { PortraitCropDialog(state, it) }
     ItemDragGhost(state)
-    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
+    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!state.sessionUi.mesaActive && !(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
     if (state.diceRollerOpen) DiceRollerDialog(state)
-    SessionEditorDialog(state, campaign)
+    app.odin.ui.session.CloseSessionDialog(state, campaign)
+    app.odin.ui.session.QuickNoteOverlay(state)
     state.pendingChanges?.let { ChangesDialog(state, it) }
     YToast(state.toast)
 }
@@ -230,6 +231,7 @@ private fun TopBar(state: AppState, c: Campaign) {
             )
             Box(Modifier.width(1.dp).height(30.dp).background(YOnBar.copy(alpha = 0.7f)))
             if (state.playerFilePath == null) NavigationMenus(state, iconsOnly)
+            if (state.sessionUi.mesaActive || state.tableView) MesaBadge { if (!state.sessionUi.exitMesa()) state.toggleTableView() }
             Spacer(Modifier.weight(1f))
             TopBarActions(state)
         }
@@ -451,4 +453,17 @@ private fun createEntry(state: AppState, category: Category) {
     if (category == Category.PLAYER) state.openPlayerSheet(entry.id)
 }
 
-internal fun newSession(state: AppState) = openSessionEditor(state)
+internal fun newSession(state: AppState) {
+    state.tab = Tab.SESSIONS
+    state.navigationSection = NavigationSection.TOOLS
+    state.sessionUi.newSessionOpen = true
+}
+
+/** Insignia "MODO MESA" de la barra roja (en lugar del aviso flotante). Un clic sale del modo. */
+@Composable
+private fun MesaBadge(onClick: () -> Unit) {
+    Box(
+        Modifier.clip(YShape).background(YOnBar.copy(alpha = 0.22f)).border(1.dp, YOnBar, YShape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+    ) { YText("MODO MESA", style = Yg.type.label, color = YOnBar, maxLines = 1) }
+}

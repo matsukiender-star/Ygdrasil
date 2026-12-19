@@ -63,7 +63,7 @@ internal fun notebookScenes(state: AppState, opened: () -> Unit, entryId: String
     )
 }
 
-private val SAMPLE_PAGE = """## La cripta bajo el faro
+internal val SAMPLE_PAGE = """## La cripta bajo el faro
 
 El grupo llega al faro al caer la noche. @[V] los espera con una **lámpara apagada** y una *mala noticia*.
 

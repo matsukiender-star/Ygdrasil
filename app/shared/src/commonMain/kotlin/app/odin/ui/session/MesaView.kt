@@ -1,0 +1,215 @@
+package app.odin.ui.session
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.odin.core.Campaign
+import app.odin.core.Entry
+import app.odin.core.SessionLog
+import app.odin.core.nowMillis
+import app.odin.core.notebook.BlockMark
+import app.odin.core.notebook.BlockState
+import app.odin.core.notebook.Blocks
+import app.odin.core.notebook.CalloutKind
+import app.odin.ui.AppState
+import app.odin.ui.DiceTray
+import app.odin.ui.kit.ThreePane
+import app.odin.ui.kit.YButton
+import app.odin.ui.kit.YButtonKind
+import app.odin.ui.kit.YIcon
+import app.odin.ui.kit.YShape
+import app.odin.ui.kit.YText
+import app.odin.ui.kit.Yg
+import app.odin.ui.notebook.BlockView
+import kotlinx.coroutines.delay
+
+/** Modo Mesa: escenas a la izquierda, el bloque actual al centro (sin edición) y dados y enemigos a la derecha. */
+@Composable
+fun MesaView(state: AppState, c: Campaign) {
+    val ui = state.sessionUi
+    var leftOpen by remember { mutableStateOf(true) }
+    var rightOpen by remember { mutableStateOf(true) }
+    val (scenes, steps) = ui.build(c)
+    val marks = ui.marks(c)
+    val play = steps.filter { it.playable }
+    val curStep = play.getOrNull(ui.cur)
+    val session = c.sessions.firstOrNull { it.id == ui.mesaSessionId }
+    val listState = rememberLazyListState()
+    LaunchedEffect(ui.cur, steps.size) {
+        val i = steps.indexOfFirst { it.id != null && it.id == curStep?.id }
+        if (i >= 0) listState.animateScrollToItem((i - 1).coerceAtLeast(0))
+    }
+    ThreePane(
+        left = { Scenes(ui, scenes, steps, marks, curStep) },
+        center = {
+            Column(Modifier.fillMaxSize()) {
+                Header(state, ui, session, c, steps)
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(steps) { step ->
+                        val i = play.indexOfFirst { it.id == step.id }
+                        StepView(state, ui, c, step, i, marks[step.id], curStep != null && step.id == curStep.id)
+                    }
+                }
+            }
+        },
+        right = { Right(state, ui, c) },
+        leftOpen = leftOpen, rightOpen = rightOpen,
+        onToggleLeft = { leftOpen = !leftOpen }, onToggleRight = { rightOpen = !rightOpen },
+    )
+}
+
+@Composable
+private fun Header(state: AppState, ui: SessionUi, session: SessionLog?, c: Campaign, steps: List<MesaStep>) {
+    val title = session?.let { "Sesión ${it.number}" } ?: c.pages.firstOrNull { p -> steps.firstOrNull()?.pageId == p.id }?.title ?: "Mesa"
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        YText(title, style = Yg.type.heading, modifier = Modifier.weight(1f), maxLines = 1)
+        Clock(ui.startedAt)
+        YButton("Nota rápida", { ui.quickNoteOpen = true })
+        YButton("Salir de Mesa", { ui.exitMesa() })
+    }
+}
+
+@Composable
+private fun Clock(start: Long) {
+    var now by remember { mutableLongStateOf(nowMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = nowMillis() } }
+    val s = ((now - start) / 1000).coerceAtLeast(0)
+    YText("%02d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60), style = Yg.type.heading, color = Yg.c.accent)
+}
+
+@Composable
+private fun Scenes(ui: SessionUi, scenes: List<MesaScene>, steps: List<MesaStep>, marks: Map<String, BlockMark>, curStep: MesaStep?) {
+    val colors = Yg.c
+    val play = steps.filter { it.playable }
+    Column(Modifier.fillMaxSize().background(colors.surface).verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        YText("ESCENAS", style = Yg.type.label, color = colors.muted)
+        scenes.forEachIndexed { i, sc ->
+            val mine = play.filter { it.scene == i }
+            val status = when {
+                mine.isEmpty() -> ""
+                curStep != null && curStep.scene == i -> "Activa"
+                mine.all { it.id in marks } -> "Resuelta"
+                else -> "Pendiente"
+            }
+            val active = status == "Activa"
+            Column(
+                Modifier.fillMaxWidth().border(if (active) 2.dp else 1.dp, if (active) colors.accent else colors.line, YShape)
+                    .clickable(role = Role.Button) {
+                        val j = play.indexOfFirst { it.scene == i && it.id !in marks }.takeIf { it >= 0 } ?: play.indexOfFirst { it.scene == i }
+                        if (j >= 0) ui.cur = j
+                    }.padding(8.dp),
+            ) {
+                YText(sc.title, maxLines = 2)
+                if (status.isNotEmpty()) YText(status, style = Yg.type.small, color = if (active) colors.accent else colors.muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep, index: Int, mark: BlockMark?, current: Boolean) {
+    val colors = Yg.c
+    val onMention = { id: String -> state.openEntryId = id }
+    if (!step.playable) return BlockView(step.block, step.raw, c, onMention, {}, book = true)
+    val b = step.callout!!
+    if (mark != null) {
+        // Jugado: una línea con palomita.
+        val what = when (b.kind) {
+            CalloutKind.CHECK -> Blocks.check(b)?.let { "CD ${it.dc} ${it.skill}" } ?: b.tag
+            CalloutKind.SECRET -> "Secreto revelado"
+            CalloutKind.ENCOUNTER -> "Encuentro: " + b.title.ifBlank { "resuelto" }
+            else -> "Leído: " + b.title.ifBlank { "bloque" }
+        }
+        Row(Modifier.fillMaxWidth().border(1.dp, colors.line, YShape).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            YIcon(Icons.Outlined.Check, "Jugado", tint = colors.muted, size = 18.dp)
+            YText(listOf(what, mark.result.takeIf { it.isNotBlank() }?.let { "sacó $it" }).filterNotNull().joinToString(" · "), color = colors.muted, maxLines = 1)
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth().border(if (current) 2.dp else 1.dp, if (current) colors.accent else colors.line, YShape).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (b.kind == CalloutKind.SECRET) Secret(state, c, step, onMention)
+        else BlockView(step.block, step.raw, c, onMention, {}, book = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (b.kind) {
+                CalloutKind.READ -> YButton("Leído", { ui.runAt(index) }, kind = YButtonKind.FILLED)
+                CalloutKind.CHECK -> YButton("Tirar", { ui.cur = index; ui.rollCheck(step); ui.move(1) }, kind = YButtonKind.FILLED)
+                CalloutKind.SECRET -> YButton("Revelado", { ui.runAt(index) })
+                else -> {
+                    YButton("Abrir enemigos", { ui.showEnemies(step) }, kind = YButtonKind.FILLED)
+                    YButton("Resuelto", { ui.runAt(index) })
+                }
+            }
+        }
+    }
+}
+
+/** El secreto va tapado; solo se ve mientras se mantiene presionado. */
+@Composable
+private fun Secret(state: AppState, c: Campaign, step: MesaStep, onMention: (String) -> Unit) {
+    val colors = Yg.c
+    var held by remember(step.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().pointerInput(step.id) { detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }) }) {
+        if (held) BlockView(step.block, step.raw, c, onMention, {}, book = true)
+        else Row(Modifier.fillMaxWidth().background(colors.line, YShape).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            YIcon(Icons.Outlined.Lock, null, size = 18.dp)
+            YText("Secreto · Mantener para ver")
+        }
+    }
+}
+
+@Composable
+private fun Right(state: AppState, ui: SessionUi, c: Campaign) {
+    val colors = Yg.c
+    Column(Modifier.fillMaxSize().background(colors.surface).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        YText("DADOS", style = Yg.type.label, color = colors.muted)
+        YButton("Tirar dados", { state.diceRollerOpen = true })
+        DiceTray(state, Modifier.fillMaxWidth().height(160.dp))
+        YText("ENEMIGOS", style = Yg.type.label, color = colors.muted)
+        val list = ui.enemies.mapNotNull { id -> c.entries.firstOrNull { it.id == id } }
+        if (list.isEmpty()) YText("Pulsa \"Abrir enemigos\" en un encuentro.", color = colors.muted)
+        list.forEach { Enemy(state, it) }
+    }
+}
+
+@Composable
+private fun Enemy(state: AppState, e: Entry) {
+    val colors = Yg.c
+    Column(Modifier.fillMaxWidth().border(1.dp, colors.line, YShape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        YText(e.name, style = Yg.type.heading)
+        val st = e.stats
+        if (st == null) YText("Sin hoja de combate.", color = colors.muted)
+        else {
+            YText("CA ${st.armorClass} · PG ${st.currentHp ?: st.hitPoints}/${st.hitPoints}")
+            st.attacks.forEach { a -> YText(listOf(a.name, a.bonus, a.damage).filter { it.isNotBlank() }.joinToString(" · "), style = Yg.type.small) }
+        }
+        YButton("Ver ficha", { state.openEntryId = e.id })
+    }
+}
