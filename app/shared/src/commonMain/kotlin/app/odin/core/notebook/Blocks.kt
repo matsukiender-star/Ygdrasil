@@ -1,0 +1,120 @@
+package app.odin.core.notebook
+
+import app.odin.core.Campaign
+
+enum class CalloutKind(val tag: String?) {
+    READ("leer"), CHECK("cd"), SECRET("secreto"), ENCOUNTER("encuentro"), NOTE("nota"),
+    QUESTION("pregunta"), CLIP("recorte"), OTHER(null)
+}
+
+data class Check(val dc: Int, val skill: String)
+
+/** Trozo del cuerpo. [start]/[end] (fin exclusivo, sin el `\n` final) son offsets en el body; los bloques cubren todo. */
+sealed interface Block {
+    val id: String?
+    val start: Int
+    val end: Int
+
+    data class Text(override val start: Int, override val end: Int) : Block { override val id: String? get() = null }
+
+    /** [tag] es lo de dentro de `[! ]` (p. ej. `cd 15 Percepción`); [content] sin los `> ` ni el id. */
+    data class Callout(
+        val kind: CalloutKind, val tag: String, val title: String, val content: String,
+        override val id: String?, override val start: Int, override val end: Int,
+    ) : Block
+}
+
+object Blocks {
+    private val head = Regex("^> ?\\[!([^\\]]+)](.*)$")
+    private val idTail = Regex("[ \t]\\^(b-[A-Za-z0-9]+)[ \t]*$")
+    private val check = Regex("^cd[ \t]+(\\d+)[ \t]+(.+)$", RegexOption.IGNORE_CASE)
+    private val creature = Regex("(\\d+)[ \t]*[×xX*][ \t]*@\\[([^\\]]+)](?:\\(([^)\\s]+)\\))?")
+
+    fun parse(body: String): List<Block> {
+        val out = mutableListOf<Block>()
+        var textStart = 0
+        var pos = 0
+        var fence: String? = null
+        // (inicio, fin) de cada renglón, sin el \n
+        val lines = ArrayList<Pair<Int, Int>>()
+        while (pos <= body.length) {
+            val nl = body.indexOf('\n', pos).let { if (it < 0) body.length else it }
+            lines += pos to nl
+            pos = nl + 1
+        }
+        var i = 0
+        while (i < lines.size) {
+            val (s, e) = lines[i]
+            val line = body.substring(s, e)
+            val trimmed = line.trimStart()
+            if (fence != null) {
+                if (trimmed.startsWith(fence)) fence = null
+            } else if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+                fence = trimmed.take(3)
+            } else {
+                val m = head.matchEntire(line)
+                if (m != null) {
+                    var j = i
+                    while (j + 1 < lines.size && body.startsWith(">", lines[j + 1].first)) j++
+                    if (s > textStart) out += Block.Text(textStart, s)
+                    out += callout(body, s, lines[j].second, m.groupValues[1].trim(), i, j, lines)
+                    textStart = lines[j].second
+                    i = j
+                }
+            }
+            i++
+        }
+        if (textStart < body.length) out += Block.Text(textStart, body.length)
+        return out
+    }
+
+    private fun callout(body: String, s: Int, e: Int, tag: String, i: Int, j: Int, lines: List<Pair<Int, Int>>): Block.Callout {
+        val raw = (i..j).map { body.substring(lines[it].first, lines[it].second) }.toMutableList()
+        val id = idTail.find(raw.last())?.also { raw[raw.size - 1] = raw.last().removeRange(it.range).trimEnd() }?.groupValues?.get(1)
+        val title = head.matchEntire(raw[0])!!.groupValues[2].trim()
+        val content = raw.drop(1).joinToString("\n") { it.removePrefix(">").removePrefix(" ") }
+        val word = tag.substringBefore(' ').lowercase()
+        val kind = CalloutKind.entries.firstOrNull { it.tag == word } ?: CalloutKind.OTHER
+        return Block.Callout(kind, tag, title, content, id, s, e)
+    }
+
+    /** Pone `^b-xxxx` a los callouts conocidos sin id y cambia los ids repetidos (el segundo). */
+    fun ensureIds(body: String, newId: () -> String): String {
+        val callouts = parse(body).filterIsInstance<Block.Callout>()
+        val used = callouts.mapNotNull { it.id }.toMutableSet()
+        val seen = mutableSetOf<String>()
+        val fixes = mutableListOf<Pair<Block.Callout, String>>()
+        for (c in callouts) {
+            val dup = c.id != null && !seen.add(c.id)
+            if (c.kind == CalloutKind.OTHER) continue
+            if (c.id == null || dup) {
+                var n = newId()
+                while (!used.add(n)) n = newId()
+                fixes += c to n
+            }
+        }
+        var out = body
+        for ((c, n) in fixes.asReversed()) {
+            val ls = out.lastIndexOf('\n', c.end - 1) + 1
+            val last = out.substring(ls, c.end)
+            val clean = idTail.find(last)?.let { last.removeRange(it.range) }?.trimEnd() ?: last.trimEnd()
+            out = out.substring(0, ls) + clean + " ^" + n + out.substring(c.end)
+        }
+        return out
+    }
+
+    fun check(b: Block): Check? {
+        if (b !is Block.Callout || b.kind != CalloutKind.CHECK) return null
+        val m = check.matchEntire(b.tag) ?: return null
+        return Check(m.groupValues[1].toInt(), m.groupValues[2].trim())
+    }
+
+    /** "3 × @[Lobo](id)" -> (3, id). Sin id se busca la ficha por nombre; si no existe, se omite. */
+    fun encounterCreatures(b: Block, c: Campaign): List<Pair<Int, String>> {
+        if (b !is Block.Callout || b.kind != CalloutKind.ENCOUNTER) return emptyList()
+        return creature.findAll(b.content).mapNotNull { m ->
+            val id = m.groupValues[3].ifEmpty { c.entries.firstOrNull { it.name.equals(m.groupValues[2], true) }?.id }
+            id?.let { m.groupValues[1].toInt() to it }
+        }.toList()
+    }
+}
