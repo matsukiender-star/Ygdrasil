@@ -14,7 +14,9 @@ dependencies {
     implementation(project(":app:shared"))
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
+    implementation(libs.pdfbox)
     implementation(libs.compose.materialIcons) // solo para la galería del kit en las capturas
+    testImplementation(kotlin("test"))
 }
 
 compose.desktop {

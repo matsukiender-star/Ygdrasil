@@ -12,6 +12,7 @@ Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0,
 | Compose Resources (components-resources) | 1.12.1 | Apache 2.0 | Cargar las fuentes del tema |
 | kotlinx.coroutines | 1.11.0 | Apache 2.0 | Tareas en segundo plano y guardado automático |
 | kotlinx.serialization | 1.11.0 | Apache 2.0 | Guardar y leer JSON |
+| Apache PDFBox (con fontbox, pdfbox-io y commons-logging) | 3.0.5 | Apache 2.0 | Lector de PDF en escritorio (render, búsqueda y recortes) |
 | Skia / Skiko (dentro de Compose Desktop) | la de Compose | BSD 3 / Apache 2.0 | Dibujo |
 
 ## Herramientas (no van dentro de la app)

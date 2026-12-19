@@ -153,6 +153,9 @@ class DesktopPlatform : Platform {
         }
     }.getOrDefault(false)
 
+    private val pdfEngine = PdfBoxEngine()
+    override fun pdf() = pdfEngine
+
     override fun loadImage(path: String): ImageBitmap? {
         val f = File(path)
         if (!f.isFile || f.length() > 20L * 1024 * 1024) return null

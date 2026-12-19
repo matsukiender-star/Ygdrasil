@@ -1,6 +1,7 @@
 package app.odin.core
 
 import androidx.compose.ui.graphics.ImageBitmap
+import app.odin.core.notebook.PdfEngine
 import app.odin.core.update.PackageKind
 
 expect fun nowMillis(): Long
@@ -27,6 +28,8 @@ interface Platform {
     /** Abre un enlace o un archivo con el programa del sistema. Devuelve false si no se pudo. */
     fun open(location: String): Boolean
     fun loadImage(path: String): ImageBitmap?
+    /** Lector de PDF en panel; null donde no hay (Android abre el PDF con la app del sistema). */
+    fun pdf(): PdfEngine? = null
     /** Qué paquete corre la app (AppImage, exe, apk...). UNKNOWN = el actualizador queda apagado. */
     fun packageKind(): PackageKind = PackageKind.UNKNOWN
     /** Baja una dirección (GET) y devuelve el cuerpo, o null si falla o no hay internet. */
