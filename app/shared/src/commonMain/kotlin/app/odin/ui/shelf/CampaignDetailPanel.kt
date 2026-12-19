@@ -150,7 +150,7 @@ internal fun CampaignInfo(campaign: Campaign, showPrivate: Boolean) {
 
     when {
         campaign.description.isNotBlank() -> MarkdownText(campaign.description)
-        campaign.summary.isNotBlank() -> YText(campaign.summary, color = c.text)
+        campaign.summary.isNotBlank() -> YText(app.odin.core.Mentions.display(campaign.summary, campaign), color = c.text)
         else -> YText("Sin descripción. Usa Editar para agregarla.", color = c.muted)
     }
 
