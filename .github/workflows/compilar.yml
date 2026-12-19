@@ -126,6 +126,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          (cd dist && sha256sum * > SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "Ygdrasil $GITHUB_REF_NAME" \
             --notes-file "notas/$GITHUB_REF_NAME.md" \

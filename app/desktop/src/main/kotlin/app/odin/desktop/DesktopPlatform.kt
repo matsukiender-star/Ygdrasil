@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import app.odin.core.Platform
 import app.odin.core.computeAspectCrop
 import app.odin.core.computeSquareCrop
+import app.odin.core.update.PackageKind
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
@@ -12,8 +13,16 @@ import org.jetbrains.skia.Surface
 import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.time.Duration
 
 class DesktopPlatform : Platform {
     override fun pickOpenFile(title: String, extensions: List<String>, onPicked: (String?) -> Unit) = onPicked(pickOpen(title, extensions))
@@ -95,6 +104,54 @@ class DesktopPlatform : Platform {
     } catch (e: Exception) {
         false
     }
+
+    override fun packageKind(): PackageKind = when {
+        !System.getenv("APPIMAGE").isNullOrBlank() -> PackageKind.APPIMAGE
+        System.getProperty("os.name").orEmpty().startsWith("Windows") -> PackageKind.EXE
+        else -> PackageKind.UNKNOWN
+    }
+
+    override suspend fun httpGet(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build()
+            val request = HttpRequest.newBuilder(URI(url))
+                .timeout(Duration.ofSeconds(15))
+                .header("User-Agent", "Ygdrasil")
+                .GET().build()
+            val response = client.send(request, HttpResponse.BodyHandlers.ofByteArray())
+            response.body().takeIf { response.statusCode() == 200 }
+        }.getOrNull()
+    }
+
+    /** AppImage: guarda el actual en actualizaciones/anterior y reemplaza $APPIMAGE. EXE: abre el instalador. */
+    override fun installUpdate(file: String, kind: PackageKind): Boolean = runCatching {
+        when (kind) {
+            PackageKind.APPIMAGE -> {
+                val target = File(System.getenv("APPIMAGE"))
+                val anterior = File(System.getProperty("user.home"), ".local/share/Ygdrasil/actualizaciones/anterior")
+                anterior.mkdirs()
+                Files.copy(target.toPath(), File(anterior, target.name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+                // Temporal junto al destino (mismo disco) para que el reemplazo sea atómico.
+                val tmp = File(target.parentFile, target.name + ".nueva")
+                Files.copy(File(file).toPath(), tmp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                tmp.setExecutable(true, false)
+                try {
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                } catch (e: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+                true
+            }
+            PackageKind.EXE -> {
+                Desktop.getDesktop().open(File(file))
+                true
+            }
+            else -> false
+        }
+    }.getOrDefault(false)
 
     override fun loadImage(path: String): ImageBitmap? {
         val f = File(path)
