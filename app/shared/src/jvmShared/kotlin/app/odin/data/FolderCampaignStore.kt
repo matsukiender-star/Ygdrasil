@@ -63,6 +63,10 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
     /** Archivos de fichas o del diario que no se pudieron leer, por campaña. Nunca se borran al guardar. */
     private val unreadable = HashMap<String, Set<String>>()
 
+    /** La Libreta (`libreta/`) de cada carpeta de campaña; guarda fechas y rutas para detectar cambios de afuera. */
+    private val notebooks = HashMap<String, NotebookFolder>()
+    private fun notebook(dir: File) = notebooks.getOrPut(dir.path) { NotebookFolder(dir) }
+
     /** Rutas relativas escritas en el último [save] (para pruebas). */
     internal var lastWrites: List<String> = emptyList()
         private set
@@ -129,6 +133,11 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
             if (before == null || before.board != campaign.board) put(BOARD_FILE, encode(ListSerializer(BoardNode.serializer()), campaign.board))
             val oldSessions = before?.sessions?.associateBy { it.id }.orEmpty()
             for (s in campaign.sessions) if (before == null || oldSessions[s.id] != s) put("$SESSIONS/${checkId(s.id)}.json", encode(SessionLog.serializer(), s))
+            // Páginas de la Libreta: después de las fichas (los enlaces apuntan a fichas, no al revés).
+            val nb = notebook(dir)
+            nb.onWrite = { rel -> failAfterWrites?.let { if (writes.size >= it) error("Corte simulado después de $it archivos") }; writes += rel }
+            nb.write(before?.pages.orEmpty(), campaign.pages, System.currentTimeMillis())
+            if (nb.lastWarnings.isNotEmpty()) lastWarnings = nb.lastWarnings
             val meta = metaOf(campaign)
             if (before == null || metaOf(before) != meta) put(CAMPAIGN_FILE, encode(CampaignMeta.serializer(), meta))
             // 2. Al final, borrar lo que ya no existe.
@@ -350,14 +359,16 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
         val (relations, relationProblems) = readRelations(dir)
         val board = File(dir, BOARD_FILE).takeIf { it.isFile }?.let { decode(ListSerializer(BoardNode.serializer()), it) }.orEmpty()
         // Al leerla ya quedó en el formato actual (las relaciones viejas se convirtieron arriba).
+        val nb = notebook(dir).readAll { newId("pg").replace('_', '-') }
         val (c5, systemWarning) = meta.campaign
-            .copy(entries = entries, relations = relations, board = board, sessions = sessions, version = maxOf(meta.campaign.version, 4))
+            .copy(entries = entries, relations = relations, board = board, sessions = sessions, pages = nb.pages, version = maxOf(meta.campaign.version, 4))
             .upgradedToV5()
         val (c, v6Warnings) = c5.upgradedToV6()
         if (dir.parentFile == root && dir.name == c.id) unreadable[c.id] = failed
         lastWarnings = buildList {
             systemWarning?.let(::add)
             addAll(v6Warnings)
+            addAll(nb.warnings)
             if (failed.isNotEmpty()) {
                 add("En \"${c.name}\" no se pudieron leer: ${failed.joinToString()}. Se dejaron tal cual en la carpeta; no se borró nada.")
             }
@@ -544,7 +555,7 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
         private const val DAY_MS = 24L * 60 * 60 * 1000
 
         /** Únicos nombres que puede traer un `.ygd`: deja fuera rutas absolutas, `\\`, `C:`, `..` y carpetas de más. */
-        private val YGD_NAME = Regex("^(campana\\.json|relaciones\\.json|tablero\\.json|(fichas|diario)/[A-Za-z0-9_-]{1,64}\\.json|(imagenes|biblioteca)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,79})$")
+        private val YGD_NAME = Regex("^(campana\\.json|relaciones\\.json|tablero\\.json|(fichas|diario)/[A-Za-z0-9_-]{1,64}\\.json|(imagenes|biblioteca)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,79}|libreta/(?:(?!\\.{1,2}/)[^/\\\\:*?\"<>|\\u0000-\\u001f]+/)*[^/\\\\:*?\"<>|\\u0000-\\u001f]+\\.md)$")
         private val YGD_FOLDERS = setOf(ENTRIES, SESSIONS, IMAGES, LIBRARY)
         private const val MAX_NAME = 80
 
