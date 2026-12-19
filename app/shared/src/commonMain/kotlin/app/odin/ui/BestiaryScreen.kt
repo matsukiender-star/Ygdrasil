@@ -174,7 +174,7 @@ fun BestiaryScreen(state: AppState, c: Campaign) {
 }
 
 private fun addCreature(state: AppState, e: Entry) {
-    state.update { CampaignOps.upsertEntry(it, e, nowMillis()) }
+    state.upsert(e)
     state.openEntryId = e.id
     state.notify("Se agregó ${e.name} al bestiario")
 }
@@ -182,7 +182,7 @@ private fun addCreature(state: AppState, e: Entry) {
 private fun createVariant(state: AppState, entry: Entry) {
     val now = nowMillis()
     val variant = SrdCreatures.duplicateAsVariant(entry, now)
-    state.update { CampaignOps.upsertEntry(it, variant, now) }
+    state.upsert(variant)
     state.openEntryId = variant.id
     state.notify("Se creó la variante ${variant.name}")
 }

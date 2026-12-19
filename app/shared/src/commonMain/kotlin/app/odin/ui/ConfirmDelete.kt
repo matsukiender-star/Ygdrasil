@@ -1,6 +1,8 @@
 package app.odin.ui
 
 import androidx.compose.runtime.Composable
+import app.odin.core.api.ApiResult
+import app.odin.core.api.CampaignApi
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YDialog
@@ -21,7 +23,9 @@ fun ConfirmDeleteDialog(state: AppState, title: String, what: String, onConfirm:
 /** Duplica una ficha (se puede deshacer) y abre la copia. */
 fun duplicateEntry(state: AppState, id: String) {
     var copyId: String? = null
-    state.update { camp -> app.odin.core.CampaignOps.duplicate(camp, id, app.odin.core.nowMillis())?.let { (c, nid) -> copyId = nid; c } ?: camp }
+    state.api { c, now ->
+        CampaignApi.duplicateEntry(c, id, now).also { r -> if (r is ApiResult.Ok) copyId = r.changes.firstOrNull()?.id }
+    }
     copyId?.let { state.openEntryId = it; state.notify("Se duplicó la ficha; la copia ya está abierta") }
 }
 

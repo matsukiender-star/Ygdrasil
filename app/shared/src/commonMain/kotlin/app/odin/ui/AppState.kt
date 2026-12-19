@@ -16,6 +16,9 @@ import app.odin.core.UiScale
 import app.odin.ui.kit.BaseTheme
 import app.odin.ui.kit.EscapeStack
 import app.odin.core.Campaign
+import app.odin.core.Relation
+import app.odin.core.api.CampaignApi
+import app.odin.ui.notebook.NotebookState
 import app.odin.core.CampaignOps
 import app.odin.core.CampaignRepository
 import app.odin.core.Category
@@ -57,6 +60,7 @@ enum class Tab(val label: String) {
     TIMELINE("Línea de tiempo"),
     SESSIONS("Sesiones"),
     LIBRARY("Biblioteca"),
+    NOTEBOOK("Libreta"),
 }
 
 /** Estado de la app: campaña abierta, pestaña, ficha abierta, avisos y guardado automático. */
@@ -108,6 +112,7 @@ class AppState(
     var campaign by mutableStateOf<Campaign?>(null)
         private set
     var tab by mutableStateOf(Tab.BOARD)
+    val notebook = NotebookState(this)
     private var _openEntryId by mutableStateOf<String?>(null)
     /** Ficha de la campaña (clic en el núcleo del Copo); se cierra al abrir una ficha. */
     var campaignInfoOpen by mutableStateOf(false)
@@ -446,6 +451,7 @@ class AppState(
         giveDraft != null -> true.also { giveDraft = null }
         portraitCropDraft != null -> true.also { portraitCropDraft = null }
         fullPlayerSheetId != null && tab == Tab.PLAYERS -> true.also { fullPlayerSheetId = null }
+        tab == Tab.NOTEBOOK && notebook.closeInspect() -> true
         openEntryId != null -> true.also { openEntryId = null }
         campaignInfoOpen -> true.also { campaignInfoOpen = false }
         else -> false
@@ -524,16 +530,16 @@ class AppState(
             val r = NpcGenerator.fill("", npc, overwrite = true)
             e = e.copy(name = r.name, npc = r.profile)
         }
-        update { CampaignOps.upsertEntry(it, e, now) }
+        upsert(e)
         if (category == Category.PLAYER) openPlayerSheet(e.id) else openEntryId = e.id
         return e
     }
 
-    fun saveEntry(e: Entry) = update("entry:${e.id}") { CampaignOps.upsertEntry(it, e, nowMillis()) }
+    fun saveEntry(e: Entry) = upsert(e, "entry:${e.id}")
 
     fun deleteEntry(id: String) {
         val name = entry(id)?.name ?: return
-        update { CampaignOps.deleteEntry(it, id, nowMillis()) }
+        api { c, now -> CampaignApi.deleteEntry(c, id, now) }
         if (openEntryId == id) openEntryId = null
         if (fullPlayerSheetId == id) fullPlayerSheetId = null
         notify("\"$name\" eliminado. ${undoKey()} para deshacer.")
@@ -584,7 +590,7 @@ class AppState(
         secret: Boolean,
         editId: String? = null,
     ) {
-        update { camp -> RelationOps.save(camp, sourceId, targetId, kind, label, level, mutual, note, secret, nowMillis(), editId).first }
+        api { c, now -> CampaignApi.upsertRelation(c, Relation(editId.orEmpty(), sourceId, targetId, kind, label, level, mutual, note, secret), now) }
     }
 
     fun exportCampaign() {

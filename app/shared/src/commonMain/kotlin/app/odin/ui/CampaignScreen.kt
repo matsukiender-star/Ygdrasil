@@ -98,6 +98,9 @@ import app.odin.ui.kit.YTopBar
 import app.odin.ui.kit.YTopBarIconButton
 import app.odin.ui.kit.YTopBarButton
 import app.odin.ui.kit.Yg
+import app.odin.ui.notebook.InspectTab
+import app.odin.ui.notebook.NotebookScreen
+import androidx.compose.material.icons.outlined.EditNote
 import app.odin.ui.kit.cat
 
 /** Ícono de cada categoría en el abanico de crear. */
@@ -127,6 +130,7 @@ internal val tabIcons = mapOf(
     Tab.TIMELINE to Icons.Outlined.Timeline,
     Tab.SESSIONS to Icons.Outlined.EventNote,
     Tab.LIBRARY to Icons.AutoMirrored.Outlined.MenuBook,
+    Tab.NOTEBOOK to Icons.Outlined.EditNote,
 )
 
 @Composable
@@ -139,7 +143,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
             TopBar(state, c)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (state.playerFilePath == null && state.tab != Tab.BOARD) {
+                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK) {
                         SideNav(
                             state = state,
                             section = navigationSectionFor(state),
@@ -171,6 +175,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                             Tab.TIMELINE -> TimeScreen(state, c, TimeView.TIMELINE)
                             Tab.SESSIONS -> TimeScreen(state, c, TimeView.SESSIONS)
                             Tab.LIBRARY -> LibraryScreen(state, c)
+                            Tab.NOTEBOOK -> NotebookScreen(state, c)
                         }
                     }
                     // Con la hoja completa abierta, el panel lateral sigue sirviendo para abrir otras fichas (menciones, objetos, búsqueda).
@@ -191,7 +196,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                     }
                 }
             }
-            if (!state.tableView && state.playerFilePath == null) {
+            if (!state.tableView && state.playerFilePath == null && state.tab != Tab.NOTEBOOK) {
                 YDivider()
                 BottomBar(state)
             }
@@ -203,7 +208,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     state.giveDraft?.let { GiveDialog(state, c, it) }
     state.portraitCropDraft?.let { PortraitCropDialog(state, it) }
     ItemDragGhost(state)
-    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { DiceTray(state) }
+    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
     if (state.diceRollerOpen) DiceRollerDialog(state)
     SessionEditorDialog(state, campaign)
     state.pendingChanges?.let { ChangesDialog(state, it) }

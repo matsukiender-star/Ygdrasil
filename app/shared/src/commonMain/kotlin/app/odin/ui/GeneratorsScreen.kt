@@ -117,7 +117,7 @@ fun GeneratorsScreen(state: AppState) {
                     onClick = {
                         val now = nowMillis()
                         val entry = CampaignGenerators.toEntry(current, now)
-                        state.update { CampaignOps.upsertEntry(it, entry, now) }
+                        state.upsert(entry)
                         state.openEntryId = entry.id
                         val kindText = if (activeKind == GeneratorKind.TAVERN_SHOP) "tienda (con ${entry.inventory.items.size} objetos)" else entry.category.singular
                         state.notify("\"${entry.name}\" guardado como $kindText")
