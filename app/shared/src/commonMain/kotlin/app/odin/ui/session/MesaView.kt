@@ -144,7 +144,7 @@ private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep
         // Jugado: una línea con palomita.
         val what = when (b.kind) {
             CalloutKind.CHECK -> Blocks.check(b)?.let { "CD ${it.dc} ${it.skill}" } ?: b.tag
-            CalloutKind.SECRET -> "Secreto revelado"
+            CalloutKind.SECRET -> "Revelado"
             CalloutKind.ENCOUNTER -> "Encuentro: " + b.title.ifBlank { "resuelto" }
             else -> "Leído: " + b.title.ifBlank { "bloque" }
         }
@@ -161,7 +161,7 @@ private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep
             when (b.kind) {
                 CalloutKind.READ -> YButton("Leído", { ui.runAt(index) }, kind = YButtonKind.FILLED)
                 CalloutKind.CHECK -> YButton("Tirar", { ui.cur = index; ui.rollCheck(step); ui.move(1) }, kind = YButtonKind.FILLED)
-                CalloutKind.SECRET -> YButton("Revelado", { ui.runAt(index) })
+                CalloutKind.SECRET -> YButton("Marcar como revelado", { ui.runAt(index) })
                 else -> {
                     YButton("Abrir enemigos", { ui.showEnemies(step) }, kind = YButtonKind.FILLED)
                     YButton("Resuelto", { ui.runAt(index) })
@@ -193,17 +193,17 @@ private fun Right(state: AppState, ui: SessionUi, c: Campaign) {
         YButton("Tirar dados", { state.diceRollerOpen = true })
         DiceTray(state, Modifier.fillMaxWidth().height(160.dp))
         YText("ENEMIGOS", style = Yg.type.label, color = colors.muted)
-        val list = ui.enemies.mapNotNull { id -> c.entries.firstOrNull { it.id == id } }
+        val list = ui.enemies.mapNotNull { (n, id) -> c.entries.firstOrNull { it.id == id }?.let { n to it } }
         if (list.isEmpty()) YText("Pulsa \"Abrir enemigos\" en un encuentro.", color = colors.muted)
-        list.forEach { Enemy(state, it) }
+        list.forEach { (n, e) -> Enemy(state, e, n) }
     }
 }
 
 @Composable
-private fun Enemy(state: AppState, e: Entry) {
+private fun Enemy(state: AppState, e: Entry, count: Int) {
     val colors = Yg.c
     Column(Modifier.fillMaxWidth().border(1.dp, colors.line, YShape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        YText(e.name, style = Yg.type.heading)
+        YText(if (count > 1) "${e.name} ×$count" else e.name, style = Yg.type.heading)
         val st = e.stats
         if (st == null) YText("Sin hoja de combate.", color = colors.muted)
         else {

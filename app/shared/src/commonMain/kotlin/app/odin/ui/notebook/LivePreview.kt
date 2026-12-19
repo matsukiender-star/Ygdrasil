@@ -16,25 +16,29 @@ import androidx.compose.ui.unit.sp
 @Immutable
 data class LiveStyle(val accent: Color, val muted: Color, val box: Color, val titleFont: FontFamily? = null)
 
-/** Rangos del texto original que no se ven. Un cursor dentro de uno cae al final de él: nunca queda en lo escondido. */
-internal class HiddenMap(private val starts: IntArray, private val ends: IntArray) : OffsetMapping {
-    private val cum = IntArray(starts.size + 1).also { for (i in starts.indices) it[i + 1] = it[i] + ends[i] - starts[i] }
+/**
+ * Rangos del texto original que no se ven o se cambian por otro texto ([lens] = largo del reemplazo; 0 = escondido).
+ * Un cursor dentro de uno cae al final de él: nunca queda en lo escondido.
+ */
+internal class HiddenMap(private val starts: IntArray, private val ends: IntArray, private val lens: IntArray = IntArray(starts.size)) : OffsetMapping {
+    /** cum[i] = lo que cambia el largo el texto por los primeros i rangos (negativo si esconden). */
+    private val cum = IntArray(starts.size + 1).also { for (i in starts.indices) it[i + 1] = it[i] + lens[i] - (ends[i] - starts[i]) }
 
     override fun originalToTransformed(offset: Int): Int {
         var lo = 0
         var hi = starts.size
         while (lo < hi) { val m = (lo + hi) / 2; if (starts[m] < offset) lo = m + 1 else hi = m }
-        var hidden = cum[lo]
-        if (lo > 0 && ends[lo - 1] > offset) hidden -= ends[lo - 1] - offset
-        return offset - hidden
+        if (lo > 0 && ends[lo - 1] > offset) return starts[lo - 1] + cum[lo - 1] + lens[lo - 1]
+        return offset + cum[lo]
     }
 
     override fun transformedToOriginal(offset: Int): Int {
+        // k = rangos que terminan (ya transformados) en o antes de offset
         var lo = 0
         var hi = starts.size
-        while (lo < hi) { val m = (lo + hi) / 2; if (starts[m] - cum[m] < offset) lo = m + 1 else hi = m }
-        while (lo < starts.size && starts[lo] - cum[lo] == offset) lo++
-        return offset + cum[lo]
+        while (lo < hi) { val m = (lo + hi) / 2; if (starts[m] + cum[m] + lens[m] <= offset) lo = m + 1 else hi = m }
+        if (lo < starts.size && starts[lo] + cum[lo] < offset) return ends[lo] // dentro de un reemplazo
+        return offset - cum[lo]
     }
 }
 
@@ -50,6 +54,18 @@ object LivePreview {
     private val idTail = Regex("[ \t]\\^b-[A-Za-z0-9]+[ \t]*$")
     private val inline = Regex("@\\[([^\\]\\n]{1,80})]\\(([^)\\s]{1,60})\\)|\\*\\*([^*\\n]+)\\*\\*|\\*(?!\\s)([^*\\n]*[^*\\s\\n])\\*")
 
+    private val checkTag = Regex("^cd[ \\t]+(\\d+)[ \\t]+(.+)$", RegexOption.IGNORE_CASE)
+
+    /** Etiqueta legible del encabezado de un callout (`[!leer]` -> "LEER EN VOZ ALTA"); null si no se reconoce. */
+    private fun calloutLabel(tag: String): String? = when (tag.substringBefore(' ').lowercase()) {
+        "leer" -> "LEER EN VOZ ALTA"
+        "secreto" -> "SECRETO"
+        "encuentro" -> "ENCUENTRO"
+        "pregunta" -> "PREGUNTA"
+        "cd" -> checkTag.matchEntire(tag)?.let { "CD ${it.groupValues[1]} · ${it.groupValues[2].trim()}" }
+        else -> null
+    }
+
     fun lineOf(text: String, cursor: Int): Int {
         var n = 0
         for (i in 0 until cursor.coerceIn(0, text.length)) if (text[i] == '\n') n++
@@ -59,8 +75,10 @@ object LivePreview {
     fun transform(text: String, cursorLine: Int, st: LiveStyle): TransformedText {
         val hs = ArrayList<Int>()
         val he = ArrayList<Int>()
+        val hr = ArrayList<String>()
         val styles = ArrayList<Triple<SpanStyle, Int, Int>>()
-        fun hide(s: Int, e: Int, raw: Boolean) { if (!raw && e > s) { hs += s; he += e } }
+        fun swap(s: Int, e: Int, with: String) { if (e > s) { hs += s; he += e; hr += with } }
+        fun hide(s: Int, e: Int, raw: Boolean) { if (!raw) swap(s, e, "") }
         var pos = 0
         var n = 0
         while (pos <= text.length) {
@@ -85,9 +103,15 @@ object LivePreview {
                 styles += Triple(SpanStyle(background = st.box), pos, nl)
                 if (raw) styles += Triple(SpanStyle(color = st.muted), pos, pos + from)
                 idTail.find(line)?.let { t -> tail = t.range.first; idAt = pos + t.range.first }
-                Regex("^\\[![^\\]]+]").find(line.substring(from))?.let { t ->
+                Regex("^\\[!([^\\]]+)]").find(line.substring(from))?.let { t ->
+                    val label = if (raw) null else calloutLabel(t.groupValues[1].trim())
+                    if (label != null) swap(pos + from, pos + from + t.value.length, if (line.substring(from + t.value.length, tail).isBlank()) label else "$label ·")
                     styles += Triple(SpanStyle(color = st.accent, fontWeight = FontWeight.Bold), pos + from, pos + from + t.value.length)
                 }
+            } else if (from == 0 && !raw && line.trimStart().startsWith("|") && line.count { it == '|' } >= 2) {
+                // tabla: las barras y el renglón |---| pasan a segundo plano para que las celdas se lean
+                val sep = line.all { it in "|-: \t" } && '-' in line
+                for ((i, ch) in line.withIndex()) if (sep || ch == '|') styles += Triple(SpanStyle(color = st.muted), pos + i, pos + i + 1)
             } else if (from == 0) bullet.find(line)?.let { m ->
                 styles += Triple(SpanStyle(color = st.accent, fontWeight = FontWeight.Bold), pos, pos + m.value.length)
                 from = m.value.length
@@ -99,6 +123,7 @@ object LivePreview {
                     m.groups[1] != null -> {
                         val nameEnd = s + 2 + m.groupValues[1].length
                         hide(s + 1, s + 2, raw); hide(nameEnd, e, raw)
+                        if (raw) swap(nameEnd + 1, e, "") // el id nunca se ve, ni en el renglón del cursor
                         styles += Triple(SpanStyle(color = st.accent, fontWeight = FontWeight.SemiBold), s, nameEnd)
                     }
                     m.groups[3] != null -> {
@@ -115,10 +140,10 @@ object LivePreview {
             pos = nl + 1
             n++
         }
-        val map = HiddenMap(hs.toIntArray(), he.toIntArray())
+        val map = HiddenMap(hs.toIntArray(), he.toIntArray(), IntArray(hr.size) { hr[it].length })
         val out = StringBuilder(text.length)
         var last = 0
-        for (i in hs.indices) { out.append(text, last, hs[i]); last = he[i] }
+        for (i in hs.indices) { out.append(text, last, hs[i]).append(hr[i]); last = he[i] }
         out.append(text, last, text.length)
         val result = AnnotatedString.Builder(out.toString())
         for ((style, s, e) in styles) {

@@ -57,7 +57,7 @@ fun EntryReadView(state: AppState, c: Campaign, e: Entry) {
             SectionTitle(if (e.category == Category.CREATURE) "Notas de la criatura" else "Quién es")
             filled.forEach { f ->
                 val secret = f.key in npc.privateFields
-                ReadField(f.label + if (secret) " (secreto)" else "", npc.get(f), if (secret) colors.danger else colors.muted)
+                ReadField(f.label + if (secret && f != NpcField.SECRET) " (secreto)" else "", npc.get(f), if (secret) colors.danger else colors.muted)
             }
         }
     }

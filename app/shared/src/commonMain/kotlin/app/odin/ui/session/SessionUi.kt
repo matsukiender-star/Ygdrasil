@@ -53,7 +53,7 @@ class SessionUi(private val app: AppState) {
     private var mesaPageIds by mutableStateOf<List<String>>(emptyList())
     var cur by mutableStateOf(0)
     var startedAt by mutableStateOf(0L); private set
-    var enemies by mutableStateOf<List<String>>(emptyList())
+    var enemies by mutableStateOf<List<Pair<Int, String>>>(emptyList()) // (cantidad, id de ficha)
     /** Marcas de una página que no es de ninguna sesión (se pierden al salir de Mesa). */
     private var localMarks by mutableStateOf<Map<String, BlockMark>>(emptyMap())
 
@@ -140,7 +140,7 @@ class SessionUi(private val app: AppState) {
 
     fun showEnemies(step: MesaStep) {
         val c = app.campaign ?: return
-        enemies = Blocks.encounterCreatures(step.block, c).map { it.second }
+        enemies = Blocks.encounterCreatures(step.block, c)
     }
 
     /** El botón de un bloque: lo hace como si fuera el actual. */
