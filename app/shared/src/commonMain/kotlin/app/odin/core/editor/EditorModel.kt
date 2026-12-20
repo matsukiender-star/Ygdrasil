@@ -66,6 +66,7 @@ sealed interface Segment {
         val body: String,
         val blockId: String?,
         override val raw: String,
+        val fold: String = "",
     ) : Segment
 
     data class Image(

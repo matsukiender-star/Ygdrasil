@@ -82,3 +82,15 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 - `ImagePiece.kt`: carga real de `ImageBitmap` con `LocalImageLoader` y botón `×` para eliminar.
 - `EditorContextMenu.kt`: barra en `FlowRow` (sin recortarse y sin emoji azul) con botón `Imagen`.
 - `NativeFreeEditor.kt`: `CodeBlockPiece` con cabecera de lenguaje, botón `Copiar` y botón `×` para eliminar.
+
+### Correcciones tras auditoría de Claude (20-12-2026)
+- **#1 Página vacía:** se eliminó la rama `if (doc.segments.isEmpty())`; el `ProsePiece` del índice 0 permanece estable desde la primera letra.
+- **#2 y #13 Menciones en medio de línea:** `MentionTrigger(start, end, query)` reemplaza solo el rango `@...` antes del cursor (sin `$`) y coloca el cursor justo después de la mención.
+- **#3 Botones Lista, Tarea, Cita y H1–H3:** `pendingSelection` aplica la selección calculada por `ProseEditing` para dejar el cursor después del marcador.
+- **#4, #14 y #24 Botón `↶` tras `^b-`:** `EditorHistory.rebaseExternal` reajusta `undoStack`/`redoStack` ante cambios externos, `historyVersion` actualiza `canUndo`/`canRedo` de inmediato y se restaura la selección al deshacer/rehacer.
+- **#5 Tablas:** `splitTableCells` conserva escapes distintos de `\|` (`\*no cursiva\*`) y `MarkdownCodec.parse` no recorta celdas extra.
+- **#6 Insertar desde barra:** `globalAt` suma `ProseBoundary.leadingStripLength`.
+- **#7 Tecleo rápido:** `lastEmitted` en `ProsePiece` evita eco entre `LaunchedEffect`.
+- **#8, #9, #10, #11, #16, #17, #21:** `focusedIsProse`, `key(...)` en `CalloutPiece`/`CodeBlockPiece`, `fold` en callouts plegables (`[!nota]-`), borrado de segmento sin `.replace("\n\n\n", "\n\n")` global, `restorePreserving` conserva saltos simples, clic en casilla preserva cursor, `Tab` ignora párrafos normales, y listas numeradas muestran sus números (`InlineKind.NUMBERED -> Unit`).
+- **Default en `Settings.kt`:** regresado a `useNativeEditor = false` (Web por defecto hasta aprobar la prueba a mano).
+- **Pruebas:** `AuditoriaFixTest.kt` añadido; suite completa `:app:shared:jvmTest` en verde.

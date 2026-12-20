@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -36,32 +37,42 @@ import app.odin.core.editor.InlineMarkdown
 import app.odin.core.editor.ProseEditing
 import app.odin.ui.kit.Yg
 
+/** Rango exacto de la consulta `@...` justo antes del cursor (nunca al final del bloque). */
+internal data class MentionTrigger(val start: Int, val end: Int, val query: String)
+
 /**
  * Campo de prosa único basado en `BasicTextField(TextFieldState)`.
- * - Oculta delimitadores por elemento (`**`, `*`, `~~`, `` ` ``, `# `) cuando el cursor está fuera.
- * - Muestra viñetas (`• `) y casillas tipográficas planas (`☐ ` / `☑ `, sin emoji azul).
- * - Maneja `Enter` / `NumPadEnter` para continuar listas/casillas/citas y `Tab`/`Shift+Tab`.
- * - Maneja `Ctrl+V` de imágenes mediante [onPasteImage].
+ * - Usa `lastEmitted` para evitar eco entre `LaunchedEffect` y no perder teclas a alta velocidad.
+ * - Mantiene visibles los números en listas numeradas.
+ * - Reemplaza viñetas (`• `) y casillas (`☐ ` / `☑ `) sin emojis azules.
+ * - Preserva el cursor al hacer clic en una casilla.
+ * - Aplica [pendingSelection] tras botones de párrafo o inserción de menciones.
  */
 @Composable
 internal fun ProsePiece(
     text: String,
     focusRequester: FocusRequester,
+    pendingSelection: TextRange? = null,
+    onPendingSelectionConsumed: () -> Unit = {},
     onTextChange: (String) -> Unit,
     onSelectionChange: (Int, Int) -> Unit,
     onBoundaryKey: (Key, Boolean) -> Boolean,
-    onMentionQuery: (String?) -> Unit,
+    onMentionTrigger: (MentionTrigger?) -> Unit,
+    onFocused: () -> Unit = {},
     onPasteImage: () -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
     val bodyStyle = Yg.type.body.copy(color = colors.text)
     val state = remember { TextFieldState(text) }
+    var lastEmitted by remember { mutableStateOf(text) }
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
+    // Solo sincroniza desde el padre si el texto NO fue lo último que emitió este mismo campo.
     LaunchedEffect(text) {
-        if (state.text.toString() != text) {
+        if (text != lastEmitted && text != state.text.toString()) {
             val sel = state.selection
+            lastEmitted = text
             state.edit {
                 replace(0, length, text)
                 selection = TextRange(sel.start.coerceIn(0, text.length), sel.end.coerceIn(0, text.length))
@@ -69,17 +80,34 @@ internal fun ProsePiece(
         }
     }
 
+    LaunchedEffect(pendingSelection) {
+        val ps = pendingSelection ?: return@LaunchedEffect
+        val max = state.text.length
+        state.edit {
+            selection = TextRange(ps.start.coerceIn(0, max), ps.end.coerceIn(0, max))
+        }
+        onPendingSelectionConsumed()
+    }
+
     LaunchedEffect(state.text.toString()) {
         val cur = state.text.toString()
-        if (cur != text) onTextChange(cur)
+        if (cur != lastEmitted) {
+            lastEmitted = cur
+            onTextChange(cur)
+        }
         val cursor = state.selection.end.coerceIn(0, cur.length)
         val before = cur.substring(0, cursor)
         val at = Regex("@([^\\n@\\[\\]()]*)$").find(before)
-        onMentionQuery(at?.groupValues?.get(1))
+        onMentionTrigger(at?.let { MentionTrigger(it.range.first, cursor, it.groupValues[1]) })
     }
 
     LaunchedEffect(state.selection) {
         onSelectionChange(state.selection.start, state.selection.end)
+        val cur = state.text.toString()
+        val cursor = state.selection.end.coerceIn(0, cur.length)
+        val before = cur.substring(0, cursor)
+        val at = Regex("@([^\\n@\\[\\]()]*)$").find(before)
+        onMentionTrigger(at?.let { MentionTrigger(it.range.first, cursor, it.groupValues[1]) })
     }
 
     val outputTransform = remember(colors.accent, colors.muted, colors.text) {
@@ -109,7 +137,6 @@ internal fun ProsePiece(
                     }
                 }
             }
-            // Reemplazos visuales ordenados de atrás hacia adelante sin solapamientos.
             data class Repl(val range: IntRange, val text: String)
             val repls = mutableListOf<Repl>()
             for (span in spans) {
@@ -124,6 +151,7 @@ internal fun ProsePiece(
                             repls += Repl(s until e, "$indent• ")
                         }
                     }
+                    InlineKind.NUMBERED -> Unit // Los números de lista siempre se mantienen visibles.
                     InlineKind.TASK_OPEN, InlineKind.TASK_DONE -> {
                         val hr = span.hiddenRanges.firstOrNull() ?: continue
                         val s = hr.first.coerceIn(0, length)
@@ -169,6 +197,7 @@ internal fun ProsePiece(
         state = state,
         modifier = modifier
             .focusRequester(focusRequester)
+            .onFocusChanged { if (it.isFocused) onFocused() }
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     val layout = textLayout ?: return@detectTapGestures
@@ -181,7 +210,12 @@ internal fun ProsePiece(
                     if (taskMatch != null && (offset - ls) in taskMatch.range) {
                         val toggled = ProseEditing.toggleTaskAtLine(cur, ls)
                         if (toggled != cur) {
-                            state.edit { replace(0, length, toggled) }
+                            val prevSel = state.selection
+                            lastEmitted = toggled
+                            state.edit {
+                                replace(0, length, toggled)
+                                selection = TextRange(prevSel.start.coerceIn(0, toggled.length), prevSel.end.coerceIn(0, toggled.length))
+                            }
                             onTextChange(toggled)
                         }
                     }
@@ -199,6 +233,7 @@ internal fun ProsePiece(
                         val res = ProseEditing.handleEnter(cur, sel.end)
                         if (res != null) {
                             val (next, nextSel) = res
+                            lastEmitted = next
                             state.edit {
                                 replace(0, length, next)
                                 selection = TextRange(nextSel.start, nextSel.end)
@@ -209,6 +244,8 @@ internal fun ProsePiece(
                     } else false
                     Key.Tab -> {
                         val (next, nextSel) = ProseEditing.indentList(cur, sel.start, sel.end, outdent = ev.isShiftPressed)
+                        if (next == cur) return@onPreviewKeyEvent false
+                        lastEmitted = next
                         state.edit {
                             replace(0, length, next)
                             selection = TextRange(nextSel.start, nextSel.end)

@@ -53,8 +53,8 @@ data class AppSettings(
     val updatePre: Boolean = false,
     /** Última revisión de actualizaciones, en milisegundos. */
     val updateLastCheck: Long = 0,
-    /** Editor de la Libreta: true = nativo en Compose, false = web (CodeMirror de respaldo). */
-    val useNativeEditor: Boolean = true,
+    /** Editor de la Libreta: true = nativo en Compose, false = web (CodeMirror de respaldo, por defecto hasta aprobar prueba manual). */
+    val useNativeEditor: Boolean = false,
 )
 
 @Serializable

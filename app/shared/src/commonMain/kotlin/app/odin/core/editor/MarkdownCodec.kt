@@ -9,7 +9,7 @@ import app.odin.core.notebook.CalloutKind
  * (nunca `> [!cd 15 Percepción]`) y preservan el id `^b-xxxx`.
  */
 object MarkdownCodec {
-    private val CALLOUT_HEAD = Regex("^> ?\\[!([^\\]]+)](.*)$")
+    private val CALLOUT_HEAD = Regex("^> ?\\[!([^\\]]+)]([+-]?)(.*)$")
     private val ID_TAIL = Regex("[ \t]+\\^(b-[A-Za-z0-9]+)[ \t]*$")
     private val CHECK_TAG = Regex("^cd[ \t]+(\\d+[ \t]+.+)$", RegexOption.IGNORE_CASE)
     private val IMAGE_LINE = Regex("^!\\[([^\\]]*)]\\(([^)\\n]+)\\)[ \t]*$")
@@ -89,14 +89,17 @@ object MarkdownCodec {
                     }
                     flushProse(s)
                     val endEx = lines[j].second
-                    val headers = splitTableCells(line)
-                    val rows = (i + 2..j).map { idx ->
-                        val rowLine = markdown.substring(lines[idx].first, lines[idx].second)
-                        val cells = splitTableCells(rowLine)
-                        if (cells.size < headers.size) cells + List(headers.size - cells.size) { "" }
-                        else cells.take(headers.size)
+                    val rawHeaders = splitTableCells(line)
+                    val rawRows = (i + 2..j).map { idx ->
+                        splitTableCells(markdown.substring(lines[idx].first, lines[idx].second))
                     }
-                    segments += Segment.Table(s, endEx, headers, aligns, rows, markdown.substring(s, endEx))
+                    val maxCols = maxOf(rawHeaders.size, rawRows.maxOfOrNull { it.size } ?: 0)
+                    val headers = if (rawHeaders.size < maxCols) rawHeaders + List(maxCols - rawHeaders.size) { "" } else rawHeaders
+                    val normAligns = if (aligns.size < maxCols) aligns + List(maxCols - aligns.size) { TableAlign.NONE } else aligns
+                    val rows = rawRows.map { cells ->
+                        if (cells.size < maxCols) cells + List(maxCols - cells.size) { "" } else cells
+                    }
+                    segments += Segment.Table(s, endEx, headers, normAligns, rows, markdown.substring(s, endEx))
                     proseStart = endEx
                     i = j + 1
                     continue
@@ -151,7 +154,14 @@ object MarkdownCodec {
      * `> [!cd] 15 Percepción` (nunca `> [!cd 15 Percepción]`).
      * Si [blockId] no es null, se conserva al final de la última línea.
      */
-    fun serializeCallout(kind: CalloutKind, tag: String, title: String, body: String, blockId: String?): String {
+    fun serializeCallout(
+        kind: CalloutKind,
+        tag: String,
+        title: String,
+        body: String,
+        blockId: String?,
+        fold: String = "",
+    ): String {
         val normalizedTag: String
         val normalizedTitle: String
         val checkMatch = CHECK_TAG.matchEntire(tag.trim())
@@ -165,7 +175,7 @@ object MarkdownCodec {
         }
 
         val lines = mutableListOf<String>()
-        val header = if (normalizedTitle.isEmpty()) "> [!$normalizedTag]" else "> [!$normalizedTag] $normalizedTitle"
+        val header = if (normalizedTitle.isEmpty()) "> [!$normalizedTag]$fold" else "> [!$normalizedTag]$fold $normalizedTitle"
         lines += header
         if (body.isNotEmpty()) {
             for (l in body.split('\n')) {
@@ -205,13 +215,15 @@ object MarkdownCodec {
             rawLines[rawLines.lastIndex] = rawLines.last().removeRange(idMatch.range)
         }
         val tag = match.groupValues[1].trim()
-        val titleLine = CALLOUT_HEAD.matchEntire(rawLines[0])?.groupValues?.get(2)?.trim().orEmpty()
+        val headMatch = CALLOUT_HEAD.matchEntire(rawLines[0])
+        val fold = headMatch?.groupValues?.get(2).orEmpty()
+        val titleLine = headMatch?.groupValues?.get(3)?.trim().orEmpty()
         val body = if (rawLines.size > 1) {
             rawLines.drop(1).joinToString("\n") { it.removePrefix(">").removePrefix(" ") }
         } else ""
         val word = tag.substringBefore(' ').lowercase()
         val kind = CalloutKind.entries.firstOrNull { it.tag == word } ?: CalloutKind.OTHER
-        return Segment.Callout(start, endEx, kind, tag, titleLine, body, blockId, markdown.substring(start, endEx))
+        return Segment.Callout(start, endEx, kind, tag, titleLine, body, blockId, markdown.substring(start, endEx), fold)
     }
 
     private fun splitLines(text: String): List<Pair<Int, Int>> {
@@ -241,7 +253,7 @@ object MarkdownCodec {
         var escaped = false
         for (ch in trimmed) {
             if (escaped) {
-                cur.append(ch)
+                if (ch == '|') cur.append('|') else { cur.append('\\'); cur.append(ch) }
                 escaped = false
             } else if (ch == '\\') {
                 escaped = true

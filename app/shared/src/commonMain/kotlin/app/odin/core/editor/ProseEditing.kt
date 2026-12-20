@@ -121,7 +121,7 @@ object ProseEditing {
         return null
     }
 
-    /** `Tab` o `Shift+Tab` para cambiar el nivel de una lista o casilla (2 espacios). */
+    /** `Tab` o `Shift+Tab` para cambiar el nivel de una lista, casilla o cita (2 espacios). No afecta párrafos normales. */
     fun indentList(text: String, selStart: Int, selEnd: Int, outdent: Boolean): Pair<String, EditorSelection> {
         val start = lineStartAt(text, selStart.coerceIn(0, text.length))
         val end = lineEndAt(text, selEnd.coerceIn(selStart.coerceIn(0, text.length), text.length))
@@ -129,7 +129,10 @@ object ProseEditing {
         var firstDelta = 0
         var totalDelta = 0
         val updated = lines.mapIndexed { idx, line ->
-            val next = if (outdent) {
+            val isListOrQuote = LIST_TASK.matches(line) || LIST_BULLET.matches(line) || LIST_NUMBER.matches(line) || QUOTE_LINE.matches(line)
+            val next = if (!isListOrQuote) {
+                line
+            } else if (outdent) {
                 when {
                     line.startsWith("  ") -> line.drop(2)
                     line.startsWith("\t") -> line.drop(1)

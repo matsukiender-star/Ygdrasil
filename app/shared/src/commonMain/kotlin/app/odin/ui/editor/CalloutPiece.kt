@@ -13,7 +13,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -59,25 +62,31 @@ internal fun CalloutPiece(
         CalloutKind.CLIP -> "Recorte"
         CalloutKind.OTHER -> segment.tag
     }
-    val initialTitle = if (segment.title.equals(label, ignoreCase = true)) "" else segment.title
-    val titleState = remember(segment.blockId) { TextFieldState(initialTitle) }
+    val titleState = remember(segment.blockId) { TextFieldState(segment.title) }
     val bodyState = remember(segment.blockId) { TextFieldState(segment.body) }
+    var lastTitle by remember(segment.blockId) { mutableStateOf(segment.title) }
+    var lastBody by remember(segment.blockId) { mutableStateOf(segment.body) }
 
     LaunchedEffect(segment.title) {
-        val norm = if (segment.title.equals(label, ignoreCase = true)) "" else segment.title
-        if (titleState.text.toString() != norm && titleState.text.toString() != segment.title) {
-            titleState.edit { replace(0, length, norm) }
+        if (segment.title != lastTitle && segment.title != titleState.text.toString()) {
+            lastTitle = segment.title
+            titleState.edit { replace(0, length, segment.title) }
         }
     }
     LaunchedEffect(segment.body) {
-        if (bodyState.text.toString() != segment.body) {
+        if (segment.body != lastBody && segment.body != bodyState.text.toString()) {
+            lastBody = segment.body
             bodyState.edit { replace(0, length, segment.body) }
         }
     }
     LaunchedEffect(titleState.text.toString(), bodyState.text.toString()) {
         val t = titleState.text.toString()
         val b = bodyState.text.toString()
-        if (t != initialTitle || b != segment.body) onChange(t, b)
+        if (t != lastTitle || b != lastBody) {
+            lastTitle = t
+            lastBody = b
+            onChange(t, b)
+        }
     }
 
     Column(
