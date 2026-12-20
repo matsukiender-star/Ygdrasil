@@ -10,18 +10,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
@@ -38,7 +43,9 @@ import app.odin.ui.kit.cat
 sealed interface MdNode {
     data class Heading(val level: Int, val text: String) : MdNode
     data class Para(val text: String) : MdNode
-    data class Item(val marker: String, val text: String) : MdNode
+    /** [checked]: null si es lista normal; true/false si es casilla (`- [ ]`, `- [x]`). */
+    data class Item(val marker: String, val text: String, val checked: Boolean? = null) : MdNode
+    data class Quote(val text: String) : MdNode
     data class Table(val header: List<String>?, val rows: List<List<String>>) : MdNode
 }
 
@@ -46,6 +53,7 @@ object NotebookMd {
     private val heading = Regex("^(#{1,6})[ \t]+(.*)$")
     private val bullet = Regex("^[ \t]*[-*+][ \t]+(.*)$")
     private val numbered = Regex("^[ \t]*(\\d+)[.)][ \t]+(.*)$")
+    private val task = Regex("^\\[([ xX])][ \t]*(.*)$")
     private val sep = Regex("^\\|?[ \t]*:?-{2,}:?[ \t]*(\\|[ \t]*:?-{2,}:?[ \t]*)*\\|?$")
 
     private fun cells(line: String) = line.trim().removePrefix("|").removeSuffix("|").split('|').map { it.trim() }
@@ -54,7 +62,9 @@ object NotebookMd {
         val out = mutableListOf<MdNode>()
         val para = StringBuilder()
         var table = mutableListOf<String>()
-        fun flushPara() { if (para.isNotBlank()) out += MdNode.Para(para.toString().trim()); para.clear() }
+        val quote = StringBuilder()
+        fun flushQuote() { if (quote.isNotBlank()) out += MdNode.Quote(quote.toString().trim()); quote.clear() }
+        fun flushPara() { if (para.isNotBlank()) out += MdNode.Para(para.toString().trim()); para.clear(); flushQuote() }
         fun flushTable() {
             if (table.isEmpty()) return
             val hasHead = table.size > 1 && sep.matches(table[1].trim())
@@ -66,13 +76,24 @@ object NotebookMd {
             val line = raw.trimEnd()
             if (line.trimStart().startsWith("|")) { flushPara(); table += line; continue }
             flushTable()
+            if (line.trimStart().startsWith(">")) {
+                if (para.isNotBlank()) { out += MdNode.Para(para.toString().trim()); para.clear() }
+                if (quote.isNotEmpty()) quote.append('\n')
+                quote.append(line.trimStart().removePrefix(">").removePrefix(" "))
+                continue
+            }
+            flushQuote()
             val h = heading.matchEntire(line.trim())
             val b = bullet.matchEntire(line)
             val n = numbered.matchEntire(line)
             when {
                 line.isBlank() -> flushPara()
                 h != null -> { flushPara(); out += MdNode.Heading(h.groupValues[1].length, h.groupValues[2].trim()) }
-                b != null -> { flushPara(); out += MdNode.Item("•", b.groupValues[1]) }
+                b != null -> {
+                    flushPara()
+                    val t = task.matchEntire(b.groupValues[1])
+                    out += if (t != null) MdNode.Item("", t.groupValues[2], t.groupValues[1] != " ") else MdNode.Item("•", b.groupValues[1])
+                }
                 n != null -> { flushPara(); out += MdNode.Item(n.groupValues[1] + ".", n.groupValues[2]) }
                 else -> { if (para.isNotEmpty()) para.append('\n'); para.append(line.trim()) }
             }
@@ -82,9 +103,9 @@ object NotebookMd {
         return out
     }
 
-    private val inline = Regex("@\\[([^\\]\\n]{1,80})]\\(([^)\\s]{1,60})\\)|\\*\\*([^*\\n]+)\\*\\*|\\*(?!\\s)([^*\\n]*[^*\\s\\n])\\*")
+    private val inline = Regex("@\\[([^\\]\\n]{1,80})]\\(([^)\\s]{1,60})\\)|\\*\\*([^*\\n]+)\\*\\*|\\*(?!\\s)([^*\\n]*[^*\\s\\n])\\*|~~([^~\\n]+)~~|`([^`\\n]+)`")
 
-    /** Negritas, cursivas y menciones (`@Nombre` clicable que llama a [onMention] con el id). */
+    /** Negritas, cursivas, tachado, código inline y menciones (`@Nombre` clicable que llama a [onMention] con el id). */
     fun inline(text: String, c: Campaign?, mention: (Category?) -> Color, onMention: (String) -> Unit): AnnotatedString = buildAnnotatedString {
         var last = 0
         for (m in inline.findAll(text)) {
@@ -99,7 +120,9 @@ object NotebookMd {
                     withLink(LinkAnnotation.Clickable(id, TextLinkStyles(style)) { onMention(id) }) { append("@$name") }
                 }
                 m.groups[3] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[3]) }
-                else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[4]) }
+                m.groups[4] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[4]) }
+                m.groups[5] != null -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(m.groupValues[5]) }
+                else -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = mention(null))) { append(m.groupValues[6]) }
             }
         }
         append(text.substring(last))
@@ -107,6 +130,8 @@ object NotebookMd {
 }
 
 /** Texto Markdown con el estilo de la app. [book]: títulos con filete del color de acento (vista de libro). */
+private val imageOnly = Regex("!\\[[^\\]]*]\\(([^)\\s]+)\\)")
+
 @Composable
 fun MdBody(text: String, c: Campaign?, onMention: (String) -> Unit, modifier: Modifier = Modifier, book: Boolean = false) {
     val colors = Yg.c
@@ -121,10 +146,28 @@ fun MdBody(text: String, c: Campaign?, onMention: (String) -> Unit, modifier: Mo
                     YText(n.text, style = if (n.level <= 2) Yg.type.title else Yg.type.heading, color = colors.text)
                     if (book) Box(Modifier.padding(top = 4.dp).fillMaxWidth(if (n.level <= 2) 0.5f else 0.25f).height(1.dp).background(colors.accent))
                 }
-                is MdNode.Para -> BasicText(inline(n.text), style = Yg.type.body.copy(color = colors.text))
+                is MdNode.Para -> {
+                    // Un párrafo que es solo una imagen (`![](imagenes/x.png)`, por ejemplo pegada en el modo Libre) se dibuja.
+                    val img = imageOnly.matchEntire(n.text.trim())?.groupValues?.get(1)?.let { LocalImageLoader.current(it) }
+                    if (img != null) androidx.compose.foundation.Image(img, null, Modifier.fillMaxWidth().heightIn(max = 480.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    else BasicText(inline(n.text), style = Yg.type.body.copy(color = colors.text))
+                }
                 is MdNode.Item -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    YText(n.marker, color = colors.accent)
-                    BasicText(inline(n.text), Modifier.weight(1f), style = Yg.type.body.copy(color = colors.text))
+                    if (n.checked == null) YText(n.marker, color = colors.accent)
+                    else Box(
+                        Modifier.padding(top = 3.dp).size(16.dp).border(1.dp, colors.accent, YShape)
+                            .background(if (n.checked) colors.accent else Color.Transparent, YShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (n.checked) YText("✓", style = Yg.type.small, color = colors.onAccent) }
+                    val done = n.checked == true
+                    BasicText(
+                        inline(n.text), Modifier.weight(1f),
+                        style = Yg.type.body.copy(color = if (done) colors.muted else colors.text, textDecoration = if (done) TextDecoration.LineThrough else null),
+                    )
+                }
+                is MdNode.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
+                    Box(Modifier.width(3.dp).fillMaxHeight().background(colors.accent))
+                    BasicText(inline(n.text), Modifier.padding(start = 12.dp), style = Yg.type.body.copy(color = colors.muted, fontStyle = FontStyle.Italic))
                 }
                 is MdNode.Table -> MdTable(n, inline)
             }

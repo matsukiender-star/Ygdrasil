@@ -159,6 +159,9 @@ class DesktopPlatform : Platform {
 
     private val pdfEngine = PdfBoxEngine()
     override fun pdf() = pdfEngine
+    /** Chromium para el editor Libre; sus archivos van junto a los datos de la app. */
+    val editorHost = KcefEditorHost(app.odin.data.FolderCampaignStore.defaultRoot().parentFile)
+    override fun webEditor() = editorHost
 
     override fun loadImage(path: String): ImageBitmap? {
         val f = File(path)

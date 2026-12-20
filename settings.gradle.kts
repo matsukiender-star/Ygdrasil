@@ -30,6 +30,8 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // El puente nativo del navegador del editor (KCEF) se publica aquí, y solo eso.
+        maven("https://jogamp.org/deployment/maven") { content { includeGroupAndSubgroups("org.jogamp") } }
     }
 }
 

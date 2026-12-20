@@ -134,12 +134,19 @@ fun YgTheme(settings: AppSettings, theme: CampaignTheme? = null, content: @Compo
         LocalDensity provides density,
         LocalCategoryColors provides settings.categoryColors,
         LocalTexture provides texture,
+        LocalTextureName provides theme?.texture,
         content = content,
     )
 }
 
 private val LocalCategoryColors = staticCompositionLocalOf { emptyMap<Category, Long>() }
 private val LocalTexture = staticCompositionLocalOf<ImageBitmap?> { null }
+
+/** Nombre de la textura del tema (`cuero`, `laton`, `madera`), para que el editor Libre pinte el mismo fondo. */
+val LocalTextureName = staticCompositionLocalOf<String?> { null }
+
+/** Qué tan fuerte se ve la textura sobre el color de fondo. */
+fun textureAlpha(dark: Boolean) = if (dark) 0.10f else 0.07f
 
 /** Color de una categoría, con el que eligió el DM si lo cambió. */
 @Composable
@@ -149,7 +156,7 @@ fun Yg.cat(category: Category): Color = Color(LocalCategoryColors.current[catego
 @Composable
 fun Modifier.ygBackground(color: Color): Modifier {
     val tex = LocalTexture.current ?: return background(color)
-    val alpha = if (Yg.c.isDark) 0.10f else 0.07f
+    val alpha = textureAlpha(Yg.c.isDark)
     val brush = remember(tex) { ShaderBrush(ImageShader(tex, TileMode.Repeated, TileMode.Repeated)) }
     return background(color).drawBehind { drawRect(brush, alpha = alpha) }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -196,7 +197,9 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
                             ) { change, amount -> change.consume(); dragDy += amount.y; dragStep() }
                         },
                     ) { YIcon(Icons.Outlined.DragIndicator, "Arrastrar para mover el bloque", tint = colors.muted, size = 18.dp) }
-                    if (active) {
+                    if (active && isTableDraft(draft)) {
+                        TableEditing(draft, { draft = it; apply() }, Modifier.weight(1f)) { finish() }
+                    } else if (active) {
                         Editing(draft, { draft = it; apply() }, candidates, Modifier.weight(1f), ns, parts.takeWhile { it.id != p.id }.sumOf { it.text.length } + lead.length) { finish() }
                     } else {
                         val block = remember(p.text) { Blocks.parse(p.text).firstOrNull() }
@@ -273,7 +276,7 @@ private fun Editing(draft: String, onDraft: (String) -> Unit, candidates: List<a
         )
         if (showMenu) {
             Popup(alignment = Alignment.BottomStart, properties = PopupProperties(focusable = false)) {
-                Column(Modifier.widthIn(min = 220.dp).background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(vertical = 4.dp)) {
+                Column(Modifier.width(260.dp).background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(vertical = 4.dp)) {
                     options.forEachIndexed { i, o ->
                         val src = remember { MutableInteractionSource() }
                         val hovered by src.collectIsHoveredAsState()

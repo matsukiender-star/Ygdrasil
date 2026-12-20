@@ -1,5 +1,7 @@
 package app.odin.ui.session
 
+import app.odin.ui.kit.floatsOverEditor
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +44,7 @@ fun QuickNoteOverlay(state: AppState) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(remember { MutableInteractionSource() }, null) { ui.quickNoteOpen = false }.padding(top = 96.dp),
+        Modifier.fillMaxSize().floatsOverEditor().background(Color.Black.copy(alpha = 0.45f)).clickable(remember { MutableInteractionSource() }, null) { ui.quickNoteOpen = false }.padding(top = 96.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(

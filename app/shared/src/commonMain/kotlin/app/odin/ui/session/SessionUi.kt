@@ -11,6 +11,8 @@ import app.odin.core.api.CampaignApi
 import app.odin.core.api.Change
 import app.odin.core.newId
 import app.odin.core.nowMillis
+import app.odin.core.notebook.Attachment
+import app.odin.core.notebook.AttachmentKind
 import app.odin.core.notebook.Block
 import app.odin.core.notebook.BlockMark
 import app.odin.core.notebook.BlockState
@@ -22,6 +24,7 @@ import app.odin.core.notebook.SessionFlow
 import app.odin.core.notebook.SessionRole
 import app.odin.core.notebook.SessionStatus
 import app.odin.core.notebook.Templates
+import app.odin.core.readClipboardImagePng
 import app.odin.ui.AppState
 import app.odin.ui.Tab
 import app.odin.ui.api
@@ -56,12 +59,14 @@ class SessionUi(private val app: AppState) {
     var enemies by mutableStateOf<List<Pair<Int, String>>>(emptyList()) // (cantidad, id de ficha)
     /** Marcas de una página que no es de ninguna sesión (se pierden al salir de Mesa). */
     private var localMarks by mutableStateOf<Map<String, BlockMark>>(emptyMap())
+    /** Imágenes pegadas en Mesa cuando no hay sesión ligada. */
+    private var localImages by mutableStateOf<List<String>>(emptyList())
 
     var quickNoteOpen by mutableStateOf(false)
     var quickText by mutableStateOf("")
 
     fun reset() {
-        selectedId = null; closingId = null; newSessionOpen = false; mesaActive = false; quickNoteOpen = false; quickText = ""; enemies = emptyList()
+        selectedId = null; closingId = null; newSessionOpen = false; mesaActive = false; quickNoteOpen = false; quickText = ""; enemies = emptyList(); localImages = emptyList()
     }
 
     // ---------- Mesa ----------
@@ -97,12 +102,46 @@ class SessionUi(private val app: AppState) {
     fun startPage(page: Page) = start(page.sessionId, listOf(page.id))
 
     private fun start(sessionId: String?, pageIds: List<String>) {
-        mesaSessionId = sessionId; mesaPageIds = pageIds; localMarks = emptyMap(); enemies = emptyList()
+        mesaSessionId = sessionId; mesaPageIds = pageIds; localMarks = emptyMap(); localImages = emptyList(); enemies = emptyList()
         startedAt = nowMillis(); mesaActive = true
         app.campaign?.let { c -> cur = playable(c).indexOfFirst { it.id !in marks(c) }.coerceAtLeast(0) }
     }
 
     fun exitMesa(): Boolean = mesaActive.also { mesaActive = false; enemies = emptyList() }
+
+    /** Imágenes pegadas o adjuntas a la Mesa actual (rutas relativas dentro de la campaña). */
+    fun mesaImages(c: Campaign): List<String> =
+        mesaSessionId?.let { id ->
+            c.sessions.firstOrNull { it.id == id }?.attachments
+                ?.filter { it.kind == AttachmentKind.IMAGE }
+                ?.map { it.refId }
+        } ?: localImages
+
+    /** Guarda una imagen del portapapeles en `imagenes/` de la campaña y la muestra en la Mesa. */
+    fun pasteMesaImage(pngBytes: ByteArray? = readClipboardImagePng()): Boolean {
+        if (!mesaActive) return false
+        val c = app.campaign ?: return false
+        if (pngBytes == null || pngBytes.isEmpty()) {
+            app.notify("No hay ninguna imagen en el portapapeles")
+            return true
+        }
+        val rel = runCatching { app.repo.storeFile(c.id, "imagenes", "mesa-${nowMillis()}.png", pngBytes) }
+            .getOrElse {
+                app.notify("No se pudo guardar la imagen: ${it.message}")
+                return true
+            }
+        val sid = mesaSessionId
+        if (sid != null) app.api { cc, now -> SessionFlow.attach(cc, sid, Attachment(AttachmentKind.IMAGE, rel), now) }
+        else localImages = (localImages + rel).distinct()
+        app.notify("Imagen pegada en la Mesa")
+        return true
+    }
+
+    fun removeMesaImage(relative: String) {
+        val sid = mesaSessionId
+        if (sid != null) app.api { cc, now -> SessionFlow.detach(cc, sid, Attachment(AttachmentKind.IMAGE, relative), now) }
+        else localImages = localImages - relative
+    }
 
     /** Ctrl+E: sale de Mesa, o dirige la sesión abierta o la página abierta de la Libreta. */
     fun toggle(): Boolean {

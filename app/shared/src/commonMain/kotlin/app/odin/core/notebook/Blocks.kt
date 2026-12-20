@@ -28,6 +28,7 @@ object Blocks {
     private val head = Regex("^> ?\\[!([^\\]]+)](.*)$")
     private val idTail = Regex("[ \t]\\^(b-[A-Za-z0-9]+)[ \t]*$")
     private val check = Regex("^cd[ \t]+(\\d+)[ \t]+(.+)$", RegexOption.IGNORE_CASE)
+    private val checkTitle = Regex("^(?:cd[ \t]+)?(\\d+)[ \t]+(.+)$", RegexOption.IGNORE_CASE)
     private val creature = Regex("(\\d+)[ \t]*[×xX*][ \t]*@\\[([^\\]]+)](?:\\(([^)\\s]+)\\))?")
 
     fun parse(body: String): List<Block> {
@@ -105,8 +106,9 @@ object Blocks {
 
     fun check(b: Block): Check? {
         if (b !is Block.Callout || b.kind != CalloutKind.CHECK) return null
-        val m = check.matchEntire(b.tag) ?: return null
-        return Check(m.groupValues[1].toInt(), m.groupValues[2].trim())
+        val m = check.matchEntire(b.tag)
+            ?: if (b.tag.equals("cd", ignoreCase = true)) checkTitle.matchEntire(b.title.trim()) else null
+        return m?.let { Check(it.groupValues[1].toInt(), it.groupValues[2].trim()) }
     }
 
     /** "3 × @[Lobo](id)" -> (3, id). Sin id se busca la ficha por nombre; si no existe, se omite. */

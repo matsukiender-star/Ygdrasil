@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,10 +30,14 @@ import app.odin.core.Campaign
 import app.odin.core.SessionLog
 import app.odin.core.notebook.SessionStatus
 import app.odin.ui.AppState
+import app.odin.ui.kit.LocalWidePanes
 import app.odin.ui.kit.ThreePane
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YDialog
+import app.odin.ui.kit.YDivider
+import app.odin.ui.kit.YIcon
+import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.YTextField
@@ -62,23 +68,40 @@ fun SessionsScreen(state: AppState, c: Campaign) {
     ThreePane(
         left = {
             Column(Modifier.fillMaxSize().background(Yg.c.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    YIcon(Icons.Outlined.EventNote, null, tint = Yg.c.muted, size = 18.dp)
+                    YText("SESIONES", style = Yg.type.label, color = Yg.c.muted, modifier = Modifier.weight(1f))
+                    if (LocalWidePanes.current) {
+                        YIconButton(Icons.Outlined.ChevronLeft, "Ocultar sesiones", { leftOpen = false })
+                    }
+                }
+                YTextField(query, { query = it }, placeholder = "Buscar sesión…")
                 YButton("Nueva sesión", { ui.newSessionOpen = true }, Modifier.fillMaxWidth(), kind = YButtonKind.FILLED, icon = Icons.Outlined.Add)
-                YTextField(c.nextSession, { v -> state.update("next") { it.copy(nextSession = v) } }, label = "Próxima sesión")
-                YTextField(query, { query = it }, label = "Buscar (${shown.size})", placeholder = "Texto, número o fecha…")
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (shown.isEmpty()) YText(if (c.sessions.isEmpty()) "Aún no hay sesiones. Crea la primera." else "Ninguna coincide.", color = Yg.c.muted)
                     shown.forEach { s -> SessionRow(s, s.id == sel?.id, s.id == upcoming.firstOrNull()?.id) { ui.selectedId = s.id } }
                 }
+                YDivider()
+                YTextField(c.nextSession, { v -> state.update("next") { it.copy(nextSession = v) } }, label = "Próxima sesión")
             }
         },
         center = {
             if (sel == null) Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 YText("Crea una sesión con el botón de la izquierda.", color = Yg.c.muted)
-            } else SessionDetail(state, c, sel)
+            } else SessionDetail(
+                state,
+                c,
+                sel,
+                showLeftToggle = !leftOpen,
+                onOpenLeft = { leftOpen = true },
+            )
         },
         right = null,
-        leftOpen = leftOpen, rightOpen = false,
-        onToggleLeft = { leftOpen = !leftOpen }, onToggleRight = {},
+        leftOpen = leftOpen,
+        rightOpen = false,
+        onToggleLeft = { leftOpen = !leftOpen },
+        onToggleRight = {},
+        showBar = false,
     )
     if (ui.newSessionOpen) NewSessionDialog(ui, null) { ui.newSessionOpen = false }
 }
@@ -86,18 +109,24 @@ fun SessionsScreen(state: AppState, c: Campaign) {
 @Composable
 private fun SessionRow(s: SessionLog, selected: Boolean, next: Boolean, onClick: () -> Unit) {
     val colors = Yg.c
+    val bg = if (selected) colors.accent else colors.bg
+    val fg = if (selected) colors.onAccent else colors.text
+    val sub = if (selected) colors.onAccent else colors.muted
+    val mod = if (selected) {
+        Modifier.fillMaxWidth().background(bg, YShape)
+    } else {
+        Modifier.fillMaxWidth().background(bg, YShape).border(1.dp, colors.line, YShape)
+    }
     Column(
-        Modifier.fillMaxWidth().background(if (selected) colors.bg else colors.surface, YShape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.line, YShape)
-            .clickable(role = Role.Button, onClick = onClick).padding(10.dp),
+        mod.clickable(role = Role.Button, onClick = onClick).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            YText("Sesión ${s.number}", style = Yg.type.heading, modifier = Modifier.weight(1f), maxLines = 1)
-            if (next) YText("PRÓXIMA", style = Yg.type.small, color = colors.accent)
+            YText("Sesión ${s.number}", style = Yg.type.heading, color = fg, modifier = Modifier.weight(1f), maxLines = 1)
+            if (next) YText("PRÓXIMA", style = Yg.type.small, color = if (selected) colors.onAccent else colors.accent)
         }
-        YText(listOf(s.status.label(), s.realDate, s.worldDate).filter { it.isNotBlank() }.joinToString(" · "), style = Yg.type.small, color = colors.muted, maxLines = 1)
-        if (s.summary.isNotBlank()) YText(mentionDisplay(s.summary), style = Yg.type.small, color = colors.muted, maxLines = 2)
+        YText(listOf(s.status.label(), s.realDate, s.worldDate).filter { it.isNotBlank() }.joinToString(" · "), style = Yg.type.small, color = sub, maxLines = 1)
+        if (s.summary.isNotBlank()) YText(mentionDisplay(s.summary), style = Yg.type.small, color = sub, maxLines = 2)
     }
 }
 

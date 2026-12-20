@@ -39,19 +39,48 @@ data class DiceFormula(val groups: List<Pair<Int, Int>>, val modifier: Int) {
 
 /** Una tirada hecha: cada dado (caras y resultado), el modificador y el total. */
 data class DiceRoll(val label: String, val formula: DiceFormula, val dice: List<Pair<Int, Int>>, val total: Int) {
-    /** "Iniciativa: 1d20+2 = [14] + 2 = 16". */
-    fun describe(): String {
+    fun displayLabel(): String = label.ifBlank { "Tirada" }
+
+    /** "1d20+2 = [14] + 2" (sin etiqueta ni total final). */
+    fun detail(): String {
         val faces = dice.joinToString(" + ") { "[${it.second}]" }
         val mod = if (formula.modifier != 0) " ${if (formula.modifier > 0) "+" else "−"} ${kotlin.math.abs(formula.modifier)}" else ""
-        return "${label.ifBlank { "Tirada" }}: $formula = $faces$mod = $total"
+        return "$formula = $faces$mod"
+    }
+
+    /** "Iniciativa: 1d20+2 = [14] + 2 = 16". */
+    fun describe(): String = "${displayLabel()}: ${detail()} = $total"
+}
+
+/** Historial de tiradas de la sesión, de la más nueva a la más vieja. */
+class RollHistory(val maxSize: Int = 100) {
+    private val items = mutableListOf<DiceRoll>()
+    val entries: List<DiceRoll> get() = items.toList()
+
+    fun record(rolls: List<DiceRoll>) {
+        if (rolls.isEmpty()) return
+        items.addAll(0, rolls)
+        while (items.size > maxSize) items.removeAt(items.lastIndex)
+    }
+
+    fun clear() {
+        items.clear()
     }
 }
 
 object Dice {
+    val QUICK_SIDES = listOf(4, 6, 8, 10, 12, 20, 100)
+
     /** Tira con un sorteo justo; la animación de los dados 3D solo enseña lo que ya salió. */
     fun roll(label: String, f: DiceFormula, rnd: Random = Random.Default): DiceRoll {
         val dice = f.groups.flatMap { (n, sides) -> List(n) { sides to rnd.nextInt(1, sides + 1) } }
         return DiceRoll(label, f, dice, dice.sumOf { it.second } + f.modifier)
+    }
+
+    /** Interpreta una expresión (p. ej. "2d6+3" o "1d20+5") y la tira, o devuelve null si no es válida. */
+    fun rollExpression(expression: String, label: String = "", rnd: Random = Random.Default): DiceRoll? {
+        val f = DiceFormula.parse(expression) ?: DiceFormula.find(expression) ?: return null
+        return roll(label.ifBlank { f.toString() }, f, rnd)
     }
 }
 

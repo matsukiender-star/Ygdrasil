@@ -43,6 +43,11 @@ class NotebookState(private val app: AppState) {
     var pdfPage by mutableStateOf(0)
     /** La última selección de texto de la página abierta; la ponen los editores. */
     var selection by mutableStateOf<TextSel?>(null)
+    /** El editor pidió "Pasar a ficha nueva" con la [selection] actual; lo atiende la barra de la página. */
+    var cutRequested by mutableStateOf(false)
+    /** Negritas y cursivas por el registro de atajos; lo pone el editor abierto. */
+    var formatHandler: ((app.odin.ui.ShortcutAction) -> Boolean)? = null
+    fun format(a: app.odin.ui.ShortcutAction) = formatHandler?.invoke(a) ?: false
 
     /** Plantillas de fábrica y las propias de la campaña (`plantillas/<nombre>.md`). */
     fun templates(): List<Template> {
@@ -110,6 +115,20 @@ class NotebookState(private val app: AppState) {
     fun renamePage(id: String, title: String) = app.api { c, now ->
         val p = c.pages.firstOrNull { it.id == id }
         CampaignApi.renamePage(c, id, if (p == null) title else unique(c, p.path.substringBeforeLast('/', ""), title.trim(), id), now)
+    }
+
+    /** Orden del índice dentro de una carpeta: primero las que tienen lugar, luego por título. */
+    fun sorted(list: List<Page>) = list.sortedWith(compareBy<Page>({ it.order ?: Int.MAX_VALUE }, { it.title.lowercase() }))
+
+    /** Suelta la página [id] en [folder], antes de [beforeId] (o al final si es null). */
+    fun dropPage(id: String, folder: String, beforeId: String?) = app.api { c, now ->
+        val p = c.pages.firstOrNull { it.id == id } ?: return@api CampaignApi.placePage(c, id, "", emptyList(), now)
+        val path = if (p.path.substringBeforeLast('/', "") == folder) p.path
+            else (if (folder.isEmpty()) "" else "$folder/") + unique(c, folder, p.title, id) + ".md"
+        val siblings = sorted(c.pages.filter { it.id != id && it.path.substringBeforeLast('/', "") == folder }).map { it.id }.toMutableList()
+        val at = beforeId?.let { siblings.indexOf(it) }?.takeIf { it >= 0 } ?: siblings.size
+        siblings.add(at, id)
+        CampaignApi.placePage(c, id, path, siblings, now)
     }
 
     fun deletePage(id: String) {

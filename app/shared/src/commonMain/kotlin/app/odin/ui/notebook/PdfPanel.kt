@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,6 +107,7 @@ private fun PdfReader(state: AppState, ns: NotebookState, c: Campaign, engine: P
     var pending by remember(path, ns.pdfPage) { mutableStateOf<PdfRect?>(null) }
     var label by remember(path, ns.pdfPage) { mutableStateOf("") }
     var box by remember { mutableStateOf(IntSize.Zero) }
+    var big by remember(path) { mutableStateOf(false) }
 
     LaunchedEffect(path) {
         runCatching { engine.pageCount(path) }.onSuccess { count = it; ns.pdfPage = ns.pdfPage.coerceIn(0, (it - 1).coerceAtLeast(0)) }
@@ -157,11 +159,15 @@ private fun PdfReader(state: AppState, ns: NotebookState, c: Campaign, engine: P
     val img = image
     if (img == null) YText("Dibujando la página…", color = colors.muted)
     else {
-        YText("Arrastra sobre la página para recortar.", style = Yg.type.small, color = colors.muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            YButton("Ver en grande", { big = true }, kind = app.odin.ui.kit.YButtonKind.FILLED)
+            YText("Clic para leer en grande · arrastra para recortar", Modifier.weight(1f), style = Yg.type.small, color = colors.muted)
+        }
         Image(
             img, "Página ${page + 1}",
             Modifier.fillMaxWidth().aspectRatio(img.width.toFloat() / img.height).border(1.dp, colors.line)
                 .onSizeChanged { box = it }
+                .pointerInput(path, page, "tap") { detectTapGestures(onTap = { big = true }) }
                 .pointerInput(path, page) {
                     detectDragGestures(
                         onDragStart = { drag = it to it },
@@ -190,6 +196,7 @@ private fun PdfReader(state: AppState, ns: NotebookState, c: Campaign, engine: P
             contentScale = ContentScale.FillBounds,
         )
     }
+    if (big) PdfBigView(engine, path, item.title, n, page, { go(it) }) { big = false }
     pending?.let { r ->
         Column(Modifier.fillMaxWidth().border(1.dp, colors.accent, YShape).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             YTextField(label, { label = it }, label = "Etiqueta del recorte", placeholder = "Ej.: Mapa del nivel 1")

@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -66,7 +68,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * La registran [YMenu] y [YDialog] mientras están abiertos.
  */
 class EscapeStack {
-    private val closers = mutableListOf<Pair<Any, () -> Unit>>()
+    // Lista observable: el editor Libre (Chromium) se esconde mientras haya un menú o ventana abierta encima.
+    private val closers = androidx.compose.runtime.mutableStateListOf<Pair<Any, () -> Unit>>()
 
     fun push(close: () -> Unit): Any = Any().also { closers += it to close }
 
@@ -110,11 +113,12 @@ internal fun Modifier.escapeKeys(): Modifier {
 }
 
 /** Abajo del elemento que lo abre; si no cabe, arriba. Nunca se sale de la ventana. */
-private class BelowAnchor(private val gap: Int = 0) : PopupPositionProvider {
+private class BelowAnchor(private val gap: Int = 0, private val placed: ((IntRect) -> Unit)? = null) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val x = anchorBounds.left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
         val below = anchorBounds.bottom + gap
         val y = if (below + popupContentSize.height <= windowSize.height) below else (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0)
+        placed?.invoke(IntRect(x, y, x + popupContentSize.width, y + popupContentSize.height))
         return IntOffset(x, y)
     }
 }
@@ -133,9 +137,12 @@ private class BottomCenter(private val margin: Int) : PopupPositionProvider {
 fun YMenu(open: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     if (!open) return
     EscapeEffect(true, onDismiss)
+    // Antes de acomodarse no tapa nada; al saber su lugar, solo esconde el editor si cae encima.
+    val area = CountFloating(androidx.compose.ui.geometry.Rect.Zero)
     val c = Yg.c
     val focus = remember { FocusRequester() }
-    Popup(popupPositionProvider = BelowAnchor(), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true, dismissOnBackPress = false)) {
+    val anchor = remember { BelowAnchor { r -> area.value = androidx.compose.ui.geometry.Rect(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat()) } }
+    Popup(popupPositionProvider = anchor, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true, dismissOnBackPress = false)) {
         Column(
             Modifier.widthIn(min = 180.dp, max = 360.dp).heightIn(max = 420.dp).background(c.surface, YShape)
                 .border(1.dp, c.line, YShape).escapeKeys().focusRequester(focus).focusable()
@@ -147,18 +154,23 @@ fun YMenu(open: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope
 }
 
 @Composable
-fun YMenuItem(text: String, onClick: () -> Unit, icon: ImageVector? = null, selected: Boolean = false) {
+fun YMenuItem(text: String, onClick: () -> Unit, icon: ImageVector? = null, selected: Boolean = false, enabled: Boolean = true) {
     val c = Yg.c
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
+    val fg = when {
+        !enabled -> c.muted
+        selected -> c.accent
+        else -> c.text
+    }
     Row(
-        Modifier.fillMaxWidth().background(if (hovered) c.line else Color.Transparent).hoverable(src)
-            .clickable(src, null, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(if (hovered && enabled) c.line else Color.Transparent).hoverable(src)
+            .clickable(src, null, enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (icon != null) YIcon(icon, null, tint = if (selected) c.accent else c.text, size = 18.dp)
-        YText(text, color = if (selected) c.accent else c.text, maxLines = 1)
+        if (icon != null) YIcon(icon, null, tint = fg, size = 18.dp)
+        YText(text, color = fg, maxLines = 1)
     }
 }
 
@@ -221,6 +233,7 @@ fun YDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     EscapeEffect(true, onDismiss)
+    CountFloating()
     val c = Yg.c
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
     Popup(popupPositionProvider = WholeWindow, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true, dismissOnBackPress = false, dismissOnClickOutside = false)) {
@@ -289,3 +302,49 @@ fun YToast(text: String?) {
     }
 }
 
+
+/**
+ * Ventana grande sobre casi toda la app (por ejemplo, para leer un PDF), con velo oscuro alrededor.
+ * Esc la cierra; un clic en el velo no, para no perder lo que se está leyendo.
+ */
+@Composable
+fun YLargeOverlay(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    EscapeEffect(true, onDismiss)
+    CountFloating()
+    val c = Yg.c
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+    Popup(popupPositionProvider = WholeWindow, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).escapeKeys().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxSize().background(c.surface, shape).border(1.dp, c.line, shape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        }
+    }
+}
+
+/**
+ * Las zonas que tapan los menús, diálogos y ventanas grandes abiertos, en píxeles de la ventana. El editor Libre
+ * (Chromium, una ventana nativa) se esconde solo si alguna cae encima de él, para no taparla. Los diálogos tapan todo;
+ * un menú, solo su rectángulo. Los paneles fijos (por ejemplo, la tirada del panel) no cuentan.
+ */
+object FloatingLayers {
+    val ALL = androidx.compose.ui.geometry.Rect(-1e6f, -1e6f, 1e6f, 1e6f)
+    internal val areas = androidx.compose.runtime.mutableStateListOf<androidx.compose.runtime.MutableState<androidx.compose.ui.geometry.Rect>>()
+    fun covers(r: androidx.compose.ui.geometry.Rect) = areas.any { it.value.overlaps(r) }
+}
+
+/** Registra una capa flotante mientras está abierta; devuelve su zona para que el menú la ajuste al acomodarse. */
+@Composable
+internal fun CountFloating(initial: androidx.compose.ui.geometry.Rect = FloatingLayers.ALL): androidx.compose.runtime.MutableState<androidx.compose.ui.geometry.Rect> {
+    val area = remember { mutableStateOf(initial) }
+    DisposableEffect(area) {
+        FloatingLayers.areas.add(area)
+        onDispose { FloatingLayers.areas.remove(area) }
+    }
+    return area
+}
+
+/** Para capas que se dibujan dentro de la app y no como ventana aparte (la tirada, la nota rápida): avisan al editor Libre dónde caen. */
+@Composable
+fun Modifier.floatsOverEditor(): Modifier {
+    val area = CountFloating(androidx.compose.ui.geometry.Rect.Zero)
+    return this.then(Modifier.onGloballyPositioned { area.value = it.boundsInWindow() })
+}

@@ -462,28 +462,3 @@ private fun PasteCreatureDialog(state: AppState, onDismiss: () -> Unit) {
         }
     }
 }
-
-/** Tirada libre: dados rápidos o una fórmula escrita. */
-@Composable
-fun DiceRollerDialog(state: AppState) {
-    var formula by remember { mutableStateOf("1d20") }
-    val close = { state.diceRollerOpen = false }
-    YDialog(
-        title = "Tirar dados",
-        onDismiss = close,
-        actions = {
-            YButton("Cerrar", onClick = close)
-            YButton("Tirar", { state.roll("Tirada" to formula); close() }, kind = YButtonKind.FILLED)
-        },
-    ) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(4, 6, 8, 10, 12, 20, 100).forEach { s -> YButton("d$s", { state.roll("d$s" to "1d$s"); close() }) }
-        }
-        YTextField(formula, { formula = it }, Modifier.fillMaxWidth(), label = "Fórmula", placeholder = "8d6, 1d20+5, 2d8+1d6+3…")
-        val last = state.rollLog.take(8)
-        if (last.isNotEmpty()) {
-            YText("ÚLTIMAS TIRADAS", style = Yg.type.small, color = Yg.c.muted)
-            last.forEach { YText(it.describe(), style = Yg.type.small, color = Yg.c.text) }
-        }
-    }
-}

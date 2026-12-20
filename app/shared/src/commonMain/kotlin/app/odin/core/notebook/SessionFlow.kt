@@ -50,6 +50,12 @@ object SessionFlow {
         return ok(withSession(c, s.copy(attachments = s.attachments + a), now), sessionChange(sessionId))
     }
 
+    fun detach(c: Campaign, sessionId: String, a: Attachment, now: Long): ApiResult {
+        val s = c.sessions.firstOrNull { it.id == sessionId } ?: return noSession
+        if (s.attachments.none { it.kind == a.kind && it.refId == a.refId }) return ok(c)
+        return ok(withSession(c, s.copy(attachments = s.attachments.filterNot { it.kind == a.kind && it.refId == a.refId }), now), sessionChange(sessionId))
+    }
+
     fun mark(c: Campaign, sessionId: String, blockId: String, m: BlockMark?, now: Long): ApiResult {
         val s = c.sessions.firstOrNull { it.id == sessionId } ?: return noSession
         val st = if (m == null) s.blockState - blockId else s.blockState + (blockId to m)

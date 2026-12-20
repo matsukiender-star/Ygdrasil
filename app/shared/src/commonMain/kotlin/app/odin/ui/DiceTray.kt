@@ -1,5 +1,7 @@
 package app.odin.ui
 
+import app.odin.ui.kit.floatsOverEditor
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,28 +52,35 @@ import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.random.Random
 
-private const val ROLL_SECONDS = 1.5f
+private const val ROLL_SECONDS = 1.35f
 private const val MAX_SHOWN = 20
+private const val GRAVITY = 980f
 
-/** Un dado en la bandeja: dónde está, a dónde va y en qué cara cae. */
+/** Un dado en la bandeja: posición, altura, velocidad, giro físico y cara en la que cae. */
 private class TrayDie(
     val sides: Int,
     val face: Int,
     val label: (Int) -> String,
     var x: Float,
     var y: Float,
+    var z: Float,
     var vx: Float,
     var vy: Float,
-    val spinAxis: V3,
-    val spin: Float,
+    var vz: Float,
+    var rot: M3,
+    var omegaZ: Float,
+    val delay: Float,
     val final: M3,
 ) {
     fun rotation(t: Float): M3 {
-        val left = (1f - t).coerceIn(0f, 1f)
-        return final * M3.axis(spinAxis, spin * left * left)
+        if (t >= 1f) return final
+        val u = ((t - 0.58f) / 0.42f).coerceIn(0f, 1f)
+        val smooth = u * u * (3f - 2f * u)
+        return rot.slerpTo(final, smooth)
     }
 }
 
@@ -105,7 +114,7 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
             val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)
             last = now
             elapsed += dt
-            step(dice, dt, trayW, trayH, rPx)
+            step(dice, dt, elapsed, trayW, trayH, rPx)
             t = (elapsed / ROLL_SECONDS).coerceAtMost(1f)
         }
         t = 1f
@@ -113,7 +122,7 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
     EscapeEffect(true) { state.rolls = emptyList() }
 
     Column(
-        modifier.widthIn(max = 640.dp).clip(YShape).background(colors.surface).border(1.dp, colors.accent, YShape).padding(12.dp),
+        modifier.floatsOverEditor().widthIn(max = 640.dp).clip(YShape).background(colors.surface).border(1.dp, colors.accent, YShape).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,8 +137,11 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
                     trayW = size.width; trayH = size.height
                     dice += spawn(rolls, size.width, size.height, rPx, state.rollSeq)
                 }
-                @Suppress("UNUSED_EXPRESSION") t
-                dice.forEach { d -> drawDie(d, d.rotation(t), rPx, dieColor, ink, colors.line, text, t >= 1f) }
+                val elapsed = t * ROLL_SECONDS
+                val shadowColor = colors.text.copy(alpha = 0.16f)
+                dice.filter { elapsed >= it.delay }.forEach { d ->
+                    drawDie(d, d.rotation(t), rPx, dieColor, ink, colors.line, shadowColor, text, t >= 1f)
+                }
             }
         }
         rolls.forEach { roll ->
@@ -146,37 +158,75 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
 private fun spawn(rolls: List<DiceRoll>, w: Float, h: Float, r: Float, seed: Int): List<TrayDie> {
     val rnd = Random(seed * 7919 + 13)
     val all = rolls.flatMap { roll -> roll.dice }.take(MAX_SHOWN)
+    val lanes = (all.size.coerceAtLeast(1)).coerceAtMost(4)
+    val usableH = (h - 2f * r).coerceAtLeast(1f)
     return all.mapIndexed { i, (sides, value) ->
         val faces = DiceShapes.faces(sides)
         val idx = if (sides == 100) 0 else (value - 1).coerceIn(0, faces.size - 1)
         val label: (Int) -> String = { f -> if (sides == 100) (if (f == idx) "$value" else "${(f + 1) * 10}") else "${f + 1}" }
         // La cara del resultado mira a la cámara; un giro al azar sobre el eje de la vista para que no salgan iguales.
         val final = M3.axis(V3(0f, 0f, 1f), rnd.nextFloat() * 2f * PI.toFloat()) * M3.align(DiceShapes.normal(faces[idx]), V3(0f, 0f, 1f))
+        val lane = if (lanes == 1) 0.5f else (i % lanes) / (lanes - 1f)
+        val startY = (r + lane * usableH + (rnd.nextFloat() - 0.5f) * r * 0.8f).coerceIn(r, (h - r).coerceAtLeast(r))
+        val initialRot = M3.axis(
+            V3(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f),
+            rnd.nextFloat() * 2f * PI.toFloat(),
+        )
         TrayDie(
             sides, idx, label,
-            x = r + rnd.nextFloat() * r, y = r + (i % 3) * (h - 2 * r) / 2f,
-            vx = w * (0.9f + rnd.nextFloat() * 0.8f), vy = (rnd.nextFloat() - 0.5f) * h * 2f,
-            spinAxis = V3(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f),
-            spin = (8f + rnd.nextFloat() * 8f) * PI.toFloat(),
+            x = r * 0.6f,
+            y = startY,
+            z = 12f + rnd.nextFloat() * 16f,
+            vx = w * (1.25f + rnd.nextFloat() * 0.75f),
+            vy = (rnd.nextFloat() - 0.5f) * h * 2.2f,
+            vz = 80f + rnd.nextFloat() * 70f,
+            rot = initialRot,
+            omegaZ = (rnd.nextFloat() - 0.5f) * 9f,
+            delay = (i * 0.025f).coerceAtMost(0.14f),
             final = final,
         )
     }
 }
 
-/** Física sencilla: avanzan, rebotan en las paredes y entre ellos, y el roce los frena. */
-private fun step(dice: List<TrayDie>, dt: Float, w: Float, h: Float, r: Float) {
+/** Física de lanzamiento: entran rodando desde un lado, botan, rebotan en las orillas y frenan con fricción. */
+private fun step(dice: List<TrayDie>, dt: Float, elapsed: Float, w: Float, h: Float, r: Float) {
     if (w <= 0f) return
-    val friction = 1f - (2.6f * dt).coerceAtMost(0.9f)
-    for (d in dice) {
-        d.x += d.vx * dt; d.y += d.vy * dt
-        if (d.x < r) { d.x = r; d.vx = -d.vx * 0.6f }
-        if (d.x > w - r) { d.x = w - r; d.vx = -d.vx * 0.6f }
-        if (d.y < r) { d.y = r; d.vy = -d.vy * 0.6f }
-        if (d.y > h - r) { d.y = h - r; d.vy = -d.vy * 0.6f }
-        d.vx *= friction; d.vy *= friction
+    val active = dice.filter { elapsed >= it.delay }
+    for (d in active) {
+        val dx = d.vx * dt
+        val dy = d.vy * dt
+        d.x += dx
+        d.y += dy
+        d.vz -= GRAVITY * dt
+        d.z += d.vz * dt
+        if (d.z <= 0f) {
+            d.z = 0f
+            d.vz = if (-d.vz * 0.42f < 25f) 0f else -d.vz * 0.42f
+        }
+        val onTable = d.z <= 0.5f
+        val drag = if (onTable) 2.6f else 0.4f
+        val friction = exp(-drag * dt)
+        val spinFriction = exp(-(if (onTable) 2.4f else 0.5f) * dt)
+
+        if (d.x < r) { d.x = r; d.vx = -d.vx * 0.58f; d.omegaZ += d.vy / r * 0.18f }
+        if (d.x > w - r) { d.x = w - r; d.vx = -d.vx * 0.58f; d.omegaZ -= d.vy / r * 0.18f }
+        if (d.y < r) { d.y = r; d.vy = -d.vy * 0.58f; d.omegaZ -= d.vx / r * 0.18f }
+        if (d.y > h - r) { d.y = h - r; d.vy = -d.vy * 0.58f; d.omegaZ += d.vx / r * 0.18f }
+
+        val dist = hypot(dx, dy)
+        if (dist > 1e-3f) {
+            d.rot = M3.axis(V3(-dy, dx, 0f), dist / r.coerceAtLeast(1f)) * d.rot
+        }
+        if (kotlin.math.abs(d.omegaZ) > 1e-3f) {
+            d.rot = M3.axis(V3(0f, 0f, 1f), d.omegaZ * dt) * d.rot
+        }
+
+        d.vx *= friction
+        d.vy *= friction
+        d.omegaZ *= spinFriction
     }
-    for (i in dice.indices) for (j in i + 1 until dice.size) {
-        val a = dice[i]; val b = dice[j]
+    for (i in active.indices) for (j in i + 1 until active.size) {
+        val a = active[i]; val b = active[j]
         val dx = b.x - a.x; val dy = b.y - a.y
         val dist = hypot(dx, dy).coerceAtLeast(0.01f)
         val min = 2f * r * 0.95f
@@ -185,12 +235,27 @@ private fun step(dice: List<TrayDie>, dt: Float, w: Float, h: Float, r: Float) {
             val nx = dx / dist; val ny = dy / dist
             a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push
             val rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
-            if (rel < 0) { a.vx += rel * nx; a.vy += rel * ny; b.vx -= rel * nx; b.vy -= rel * ny }
+            if (rel < 0f) {
+                val imp = rel * 0.8f
+                a.vx += imp * nx; a.vy += imp * ny; b.vx -= imp * nx; b.vy -= imp * ny
+                val tan = (b.vx - a.vx) * -ny + (b.vy - a.vy) * nx
+                a.omegaZ += tan / r * 0.12f
+                b.omegaZ -= tan / r * 0.12f
+            }
         }
     }
 }
 
-private fun DrawScope.drawDie(d: TrayDie, rot: M3, r: Float, color: Color, ink: Color, edge: Color, text: TextMeasurer, settled: Boolean) {
+private fun DrawScope.drawDie(d: TrayDie, rot: M3, r: Float, color: Color, ink: Color, edge: Color, shadow: Color, text: TextMeasurer, settled: Boolean) {
+    val scale = 1f + d.z * 0.004f
+    val drawR = r * scale
+    val drawX = d.x
+    val drawY = d.y - d.z * 0.45f
+    drawOval(
+        color = shadow,
+        topLeft = Offset(d.x - r * 0.85f + d.z * 0.35f, d.y - r * 0.55f + d.z * 0.35f + r * 0.25f),
+        size = androidx.compose.ui.geometry.Size(r * 1.7f, r * 0.9f),
+    )
     val faces = DiceShapes.faces(d.sides)
     val light = V3(-0.35f, 0.45f, 0.82f).norm()
     val visible = faces.indices.map { i -> Triple(i, faces[i].map { rot * it }, rot * DiceShapes.normal(faces[i])) }
@@ -198,7 +263,7 @@ private fun DrawScope.drawDie(d: TrayDie, rot: M3, r: Float, color: Color, ink: 
         .sortedBy { (_, pts, _) -> pts.sumOf { it.z.toDouble() } / pts.size }
     for ((i, pts, n) in visible) {
         val path = Path().apply {
-            pts.forEachIndexed { k, p -> val o = Offset(d.x + p.x * r, d.y - p.y * r); if (k == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+            pts.forEachIndexed { k, p -> val o = Offset(drawX + p.x * drawR, drawY - p.y * drawR); if (k == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
             close()
         }
         val shade = (0.45f + 0.55f * (n dot light).coerceAtLeast(0f)).coerceIn(0f, 1f)
@@ -208,9 +273,9 @@ private fun DrawScope.drawDie(d: TrayDie, rot: M3, r: Float, color: Color, ink: 
             val c = pts.reduce { a, b -> a + b } * (1f / pts.size)
             val big = settled && i == d.face
             val layout = text.measure(d.label(i), TextStyle(color = ink, fontSize = (if (d.sides <= 8) 13 else 11).sp, fontWeight = FontWeight.Bold))
-            val k = n.z * (if (big) 1.35f else 1f)
+            val k = n.z * scale * (if (big) 1.35f else 1f)
             withTransform({
-                translate(d.x + c.x * r - layout.size.width / 2f, d.y - c.y * r - layout.size.height / 2f)
+                translate(drawX + c.x * drawR - layout.size.width / 2f, drawY - c.y * drawR - layout.size.height / 2f)
                 scale(k, k, Offset(layout.size.width / 2f, layout.size.height / 2f))
             }) { drawText(layout) }
         }

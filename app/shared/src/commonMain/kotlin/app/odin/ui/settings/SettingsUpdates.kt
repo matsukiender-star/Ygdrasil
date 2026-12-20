@@ -64,7 +64,7 @@ class UpdateUi(private val app: AppState) {
             busy = false
             if (d.path == null) { status = d.error; return@launch }
             release = null
-            status = if (app.platform.installUpdate(d.path, kind)) "Listo: cierra y vuelve a abrir Ygdrasil para usar la ${r.tag}."
+            status = if (app.platform.installUpdate(d.path, kind)) "Listo: cierra y vuelve a abrir Ygdrasil para usar la ${Updater.formatVersion(r.tag)}."
             else "No se pudo aplicar la actualización. El paquete verificado quedó en $folder."
         }
     }
@@ -79,7 +79,7 @@ internal fun UpdatesSettings(state: AppState) {
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        YText("Versión instalada: $APP_VERSION", style = Yg.type.heading)
+        YText("Versión instalada: ${Updater.formatVersion(APP_VERSION)}", style = Yg.type.heading)
         YCheckbox(s.updateCheck, { state.changeAppSettings(s.copy(updateCheck = it)) }, "Buscar actualizaciones al abrir (una vez al día)")
         YCheckbox(s.updatePre, { state.changeAppSettings(s.copy(updatePre = it)) }, "Versiones de prueba")
         YText("Las versiones de prueba pueden traer fallos. Solo se ofrecen si las activas.", style = Yg.type.small, color = Yg.c.muted)
@@ -99,8 +99,8 @@ fun UpdateDialog(state: AppState) {
         YButton("Ahora no", { ui.release = null })
         YButton(if (manual) "Abrir la página" else if (ui.busy) "Descargando…" else "Actualizar", { ui.install(r) }, enabled = !ui.busy, kind = YButtonKind.FILLED)
     }) {
-        YText("Versión ${r.tag.removePrefix("v")} · tienes la $APP_VERSION.", color = Yg.c.muted)
-        if (r.body.isBlank()) YText("Este release no trae notas.") else app.odin.ui.MarkdownText(r.body)
+        YText("${Updater.formatVersion(r.tag)} · tienes la ${Updater.formatVersion(APP_VERSION)}.", style = Yg.type.heading, color = Yg.c.accent)
+        if (r.body.isBlank()) YText("Este release no trae notas.") else app.odin.ui.notebook.MdBody(r.body, state.campaign, {})
         if (manual) YText("Este paquete se actualiza a mano: se abre la página del release.", style = Yg.type.small, color = Yg.c.muted)
         ui.status?.let { YText(it, color = Yg.c.danger) }
     }

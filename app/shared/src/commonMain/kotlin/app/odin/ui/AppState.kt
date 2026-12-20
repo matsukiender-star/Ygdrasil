@@ -344,12 +344,7 @@ class AppState(
 
     fun canRedo() = redo.isNotEmpty()
 
-    /**
-     * Ruta para abrir un retrato o archivo de la campaña. Las pantallas solo abren archivos con esta función.
-     * Las rutas relativas (`imagenes/…`) se resuelven dentro de la carpeta de la campaña; los enlaces y las rutas
-     * absolutas de la v0.0.2 se quedan tal cual.
-     */
-    /** Imagen de la campaña por ruta relativa (recortes de PDF), con caché. */
+    /** Imagen de la campaña por ruta relativa (recortes de PDF, Mesa), con caché. */
     fun pageImage(relative: String): ImageBitmap? {
         val path = filePath(relative)
         return coverCache.getOrPut(path) { runCatching { platform.loadImage(path) }.getOrNull() }
@@ -452,7 +447,7 @@ class AppState(
         return false
     }
 
-    private fun runShortcut(key: Key, ctrl: Boolean, shift: Boolean, alt: Boolean): Boolean = when (Shortcuts.find(Shortcuts.bindings(settings.shortcuts), key, ctrl, shift, alt)) {
+    private fun runShortcut(key: Key, ctrl: Boolean, shift: Boolean, alt: Boolean): Boolean = when (val action = Shortcuts.find(Shortcuts.bindings(settings.shortcuts), key, ctrl, shift, alt)) {
         ShortcutAction.CLOSE -> closeTop()
         ShortcutAction.SEARCH -> (campaign != null).also { if (it) searchOpen = true }
         ShortcutAction.UNDO -> true.also { undoLast() }
@@ -466,6 +461,8 @@ class AppState(
         ShortcutAction.QUICK_NOTE -> (campaign != null).also { if (it) sessionUi.quickNoteOpen = true }
         ShortcutAction.TOGGLE_MESA -> campaign != null && sessionUi.toggle()
         ShortcutAction.RUN_BLOCK -> sessionUi.run()
+        ShortcutAction.BOLD, ShortcutAction.ITALIC -> tab == Tab.NOTEBOOK && notebook.format(action)
+        ShortcutAction.PASTE_IMAGE -> sessionUi.mesaActive && !sessionUi.quickNoteOpen && !diceRollerOpen && !searchOpen && !settingsOpen && openEntryId == null && sessionUi.pasteMesaImage()
         null -> false
     }
 

@@ -17,6 +17,14 @@ import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
@@ -56,12 +64,41 @@ fun InspectPanel(state: AppState, ns: NotebookState, c: Campaign) {
                     }
                 }
                 InspectTab.PDF -> PdfPanel(state, ns, c)
-                InspectTab.NOTE -> YText("Aquí van las notas rápidas de la sesión.", color = colors.muted)
+                InspectTab.NOTE -> QuickNotesTab(state, ns, c)
                 InspectTab.DICE -> {
-                    YButton("Tirar dados", { state.diceRollerOpen = true }, icon = Icons.Outlined.Casino)
-                    DiceTray(state, Modifier.fillMaxWidth().height(220.dp))
+                    app.odin.ui.DiceQuickPanel(state, showTray = true)
                 }
             }
         }
+    }
+}
+
+/** Notas rápidas: las de la sesión en juego (o la abierta sin jugar); sin sesión, van a la página Bandeja. */
+@Composable
+private fun QuickNotesTab(state: AppState, ns: NotebookState, c: Campaign) {
+    val colors = Yg.c
+    val ui = state.sessionUi
+    val session = ui.activeSessionId()?.let { id -> c.sessions.firstOrNull { it.id == id } }
+    var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val save = { ui.addQuickNote(text); text = "" }
+    YText(if (session != null) "Se guardan en la sesión ${session.number}." else "No hay sesión en juego: se guardan en la página Bandeja.", style = Yg.type.small, color = colors.muted)
+    app.odin.ui.kit.YTextField(
+        text, { text = it },
+        Modifier.fillMaxWidth().onPreviewKeyEvent { ev ->
+            (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter && !ev.isShiftPressed).also { if (it) save() }
+        },
+        placeholder = "Escribe una nota y pulsa Enter",
+    )
+    YButton("Añadir nota", { save() })
+    if (session != null) {
+        if (session.quickNotes.isEmpty()) YText("Todavía no hay notas en esta sesión.", color = colors.muted)
+        session.quickNotes.asReversed().forEach { n ->
+            Column(Modifier.fillMaxWidth().background(colors.bg, app.odin.ui.kit.YShape).padding(10.dp)) {
+                YText(n.text, color = if (n.processed) colors.muted else colors.text)
+                if (n.processed) YText("Ya pasada al resumen", style = Yg.type.small, color = colors.muted)
+            }
+        }
+    } else c.pages.firstOrNull { it.title == "Bandeja" }?.let { tray ->
+        YButton("Abrir la Bandeja", { ns.open(tray.id) })
     }
 }

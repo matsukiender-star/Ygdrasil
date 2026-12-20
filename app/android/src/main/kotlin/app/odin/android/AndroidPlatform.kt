@@ -30,6 +30,9 @@ private const val MAX_IMAGE_SIDE = 1024
 class AndroidPlatform(private val activity: ComponentActivity) : Platform {
     override val isMobile: Boolean = true
     private var pending: ((String?) -> Unit)? = null
+    private val editorHost by lazy { AndroidWebEditorHost(activity.filesDir) }
+
+    override fun webEditor() = editorHost
 
     private val openLauncher = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {

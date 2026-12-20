@@ -13,6 +13,12 @@ Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0,
 | kotlinx.coroutines | 1.11.0 | Apache 2.0 | Tareas en segundo plano y guardado automático |
 | kotlinx.serialization | 1.11.0 | Apache 2.0 | Guardar y leer JSON |
 | Apache PDFBox (con fontbox, pdfbox-io y commons-logging) | 3.0.5 | Apache 2.0 | Lector de PDF en escritorio (render, búsqueda y recortes) |
+| Atomic Editor (`@atomic-editor/editor`) | 0.6.2 | MIT | Base del editor Markdown en modo Libre |
+| CodeMirror 6 (`@codemirror/*`) | 6.x | MIT | Motor de edición de texto del modo Libre |
+| Lezer (`@lezer/*`) | 1.x | MIT | Analizador sintáctico de Markdown para CodeMirror 6 |
+| React (`react`, `react-dom`) | 19.3.1 | MIT | Interfaz interna de Atomic Editor |
+| KCEF (`dev.datlag:kcef`) | 2025.03.23 | Apache 2.0 | Arranque e integración de Chromium en escritorio |
+| JCEF / CEF (`dev.datlag:jcef`) | 2025.03.23 | BSD 3-Clause | Chromium Embedded Framework para escritorio |
 | Skia / Skiko (dentro de Compose Desktop) | la de Compose | BSD 3 / Apache 2.0 | Dibujo |
 
 ## Herramientas (no van dentro de la app)
@@ -21,12 +27,14 @@ Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0,
 |---|---|
 | Amazon Corretto 21 (JDK) | GPL v2 con Classpath Exception |
 | Gradle 9.9.2 | Apache 2.0 |
+| esbuild 0.28.2 | MIT (solo compilación del editor web) |
 
 ## Gráficos, textos e ideas
 
 - **Texturas:** desde la v0.1.0 la app no usa texturas (estilo plano). Las 30 imágenes generadas con fal.ai usando **FLUX.1 [schnell]** (licencia Apache 2.0) siguen en `assets/generadas/` para los temas con texturas de la etapa 8.
 - **Listas del generador de NPC:** escritas para este proyecto (`core/NpcGenerator.kt`).
 - **Tipografías (desde la v0.1.0):** **Montserrat** (SemiBold y Bold, títulos) de JulietaUla/Montserrat y **Open Sans** (Regular y SemiBold, texto) de googlefonts/opensans. Las dos con licencia **SIL Open Font License 1.1** (permite empaquetarlas en la app); textos en `licencias/OFL-Montserrat.txt` y `licencias/OFL-OpenSans.txt`. Archivos en `app/shared/src/commonMain/composeResources/font/`.
+- **Sumizuri (Akari):** partes de `app/desktop/src/main/kotlin/app/odin/desktop/KcefEditorHost.kt` (arranque de KCEF e integración de Chromium en Compose) se basan en `DesktopBrowserRuntime` y `WebBrowserView` de [Sumizuri](https://github.com/not-akari/sumizuri) (Copyright not-akari, licencia **GPL-3.0**).
 - **Fichas importadas:** la app solo lee un archivo `.json` que el usuario guarda de su propia ficha; no se conecta a ningún sitio. La interfaz no nombra a ninguna plataforma de terceros (TwinCoders/Nivel 20 dijo que no a una integración el 08-12-2026).
 
 ## Contenido de reglas: SRD 5.1

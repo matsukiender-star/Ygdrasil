@@ -48,20 +48,23 @@ private val clipImage = Regex("!\\[[^\\]]*]\\(([^)\\s]+)\\)")
 
 /**
  * Cómo se ve un bloque. [book]: vista de libro, sin casilla ni botón (solo lectura). [onRoll] abre los dados.
+ * [framed]: false cuando el contenedor padre (p. ej. MesaView) ya aporta fondo/borde y no se quiere doble recuadro.
  * La casilla "Leído" es solo visual: marcar bloques jugados es del modo Mesa.
  */
 @Composable
-fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Unit, onRoll: () -> Unit, book: Boolean = false, modifier: Modifier = Modifier) {
+fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Unit, onRoll: () -> Unit, book: Boolean = false, modifier: Modifier = Modifier, framed: Boolean = true) {
     val colors = Yg.c
     if (block !is Block.Callout) {
         MdBody(raw.trim('\n'), c, onMention, modifier, book)
         return
     }
     val body: @Composable () -> Unit = { MdBody(block.content, c, onMention, book = book) }
+    val cardMod = if (framed) modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp)
+        else modifier.fillMaxWidth().padding(4.dp)
     when (block.kind) {
-        CalloutKind.READ -> Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).background(colors.surface, YShape)) {
+        CalloutKind.READ -> Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).let { if (framed) it.background(colors.surface, YShape) else it }) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(colors.accent))
-            Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f).padding(if (framed) 12.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (block.title.isNotBlank()) YText(block.title, style = Yg.type.label, color = colors.accent)
                 body()
                 if (!book) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -72,7 +75,7 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
         }
         CalloutKind.CHECK -> {
             val check = Blocks.check(block)
-            Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(cardMod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     YText(if (check != null) "CD ${check.dc} · ${check.skill}" else block.tag, style = Yg.type.heading, modifier = Modifier.weight(1f))
                     if (!book) YButton("Tirar", onRoll)
@@ -81,7 +84,7 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
             }
         }
         CalloutKind.SECRET -> Row(
-            modifier.fillMaxWidth().dashedBorder(colors.muted).padding(12.dp),
+            modifier.fillMaxWidth().let { if (framed) it.dashedBorder(colors.muted).padding(12.dp) else it.padding(4.dp) },
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             YIcon(Icons.Outlined.Lock, "Secreto", tint = colors.muted, size = 18.dp)
@@ -90,7 +93,7 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
                 body()
             }
         }
-        CalloutKind.ENCOUNTER -> Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CalloutKind.ENCOUNTER -> Column(cardMod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             YText(block.title.ifBlank { "Encuentro" }, style = Yg.type.heading)
             val crew = Blocks.encounterCreatures(block, c)
             if (crew.isEmpty()) body() else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -107,14 +110,14 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
                 BasicText(block.content.ifBlank { block.title }, style = Yg.type.body.copy(color = colors.muted, fontStyle = FontStyle.Italic))
             }
         }
-        CalloutKind.CLIP -> Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        CalloutKind.CLIP -> Column(cardMod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             YText(block.title.ifBlank { "Recorte" }, style = Yg.type.label, color = colors.accent)
             val path = clipImage.find(block.content)?.groupValues?.get(1)
             val img = path?.let { LocalImageLoader.current(it) }
             if (img != null) Image(img, block.title.ifBlank { "Recorte" }, Modifier.fillMaxWidth().heightIn(max = 360.dp), contentScale = ContentScale.Fit)
             MdBody(block.content.replace(clipImage, "").trim(), c, onMention, book = book)
         }
-        else -> Column(modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        else -> Column(cardMod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (block.title.isNotBlank() || block.kind == CalloutKind.OTHER) YText(block.title.ifBlank { block.tag }, style = Yg.type.label, color = colors.accent)
             body()
         }

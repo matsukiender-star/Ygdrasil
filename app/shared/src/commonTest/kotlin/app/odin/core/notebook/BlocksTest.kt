@@ -48,6 +48,74 @@ class BlocksTest {
         assertNull(Blocks.check(Blocks.parse("> [!leer] x\n").first()))
     }
 
+    @Test fun checkBothFormatsWithId() {
+        val oldMultiline = "> [!cd 15 Percepción]\n> Ven a Tadeo ^b-a81\n"
+        val oldWithTitle = "> [!cd 15 Percepción] Ruido\n> Ven a Tadeo ^b-a82\n"
+        val newMultiline = "> [!cd] 15 Percepción\n> Ven a Tadeo ^b-a83\n"
+        val newSingleLine = "> [!cd] 15 Percepción ^b-a84\n"
+
+        val parsed = listOf(oldMultiline, oldWithTitle, newMultiline, newSingleLine)
+            .map { Blocks.parse(it).first() as Block.Callout }
+
+        assertEquals(listOf("b-a81", "b-a82", "b-a83", "b-a84"), parsed.map { it.id })
+        parsed.forEach {
+            assertEquals(CalloutKind.CHECK, it.kind)
+            assertEquals(Check(15, "Percepción"), Blocks.check(it))
+        }
+    }
+
+    @Test fun markdownRoundTripExact() {
+        val doc = """
+            # Puerto Gris
+
+            Intro con @[Ilse](npc-ilse) y *cursiva*.
+
+            > [!leer] Niebla
+            > Sal y brea ^b-r01
+
+            > [!cd 15 Percepción]
+            > Ven a Tadeo ^b-c01
+
+            > [!cd] 15 Percepción
+            > Oyen pasos en el muelle ^b-c02
+
+            > [!cd] 15 Percepción ^b-c03
+
+            > [!secreto] Llave
+            > Está bajo la tabla ^b-s01
+
+            > [!encuentro] Muelle
+            > - 2 × @[Lobo](cri-lobo) ^b-e01
+
+            > [!nota] Recordar
+            > Llevar cuerda ^b-n01
+
+            > [!pregunta]
+            > ¿Abren la compuerta? ^b-q01
+
+            > [!warning] Ojo
+            > Esto no se toca
+
+            ```
+            > [!secreto] Dentro de código
+            > No debe parsearse
+            ```
+
+            | Columna | Valor |
+            | --- | --- |
+            | Pista | 15 |
+        """.trimIndent() + "\n"
+
+        val bs = Blocks.parse(doc)
+        assertEquals(doc, bs.joinToString("") { doc.substring(it.start, it.end) })
+        assertEquals(doc, Blocks.ensureIds(doc) { "b-extra" })
+
+        val noTrailingNewline = doc.trimEnd('\n')
+        val bs2 = Blocks.parse(noTrailingNewline)
+        assertEquals(noTrailingNewline, bs2.joinToString("") { noTrailingNewline.substring(it.start, it.end) })
+        assertEquals(noTrailingNewline, Blocks.ensureIds(noTrailingNewline) { "b-extra" })
+    }
+
     @Test fun calloutInsideCodeFenceIgnored() {
         val b = "```\n> [!secreto] no\n> x\n```\n"
         assertTrue(Blocks.parse(b).none { it is Block.Callout })

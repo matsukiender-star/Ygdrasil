@@ -8,3 +8,6 @@ local.properties
 *.json.tmp
 *-log.txt
 conceptos/referencia-grafo-obsidian.png
+
+# Editor web (npm)
+web/editor/node_modules/

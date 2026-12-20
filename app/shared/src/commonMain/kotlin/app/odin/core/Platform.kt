@@ -33,6 +33,8 @@ interface Platform {
     fun loadImage(path: String): ImageBitmap?
     /** Lector de PDF en panel; null donde no hay (Android abre el PDF con la app del sistema). */
     fun pdf(): PdfEngine? = null
+    /** Editor Libre con CodeMirror en el navegador de la plataforma; null donde no hay (se usa el editor de Compose). */
+    fun webEditor(): app.odin.core.notebook.WebEditorHost? = null
     /** Qué paquete corre la app (AppImage, exe, apk...). UNKNOWN = el actualizador queda apagado. */
     fun packageKind(): PackageKind = PackageKind.UNKNOWN
     /** Baja una dirección (GET) y devuelve el cuerpo, o null si falla o no hay internet. */

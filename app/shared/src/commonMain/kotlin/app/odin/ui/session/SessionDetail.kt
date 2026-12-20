@@ -2,9 +2,11 @@
 
 package app.odin.ui.session
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -41,10 +44,10 @@ import app.odin.ui.AppState
 import app.odin.ui.ConfirmDeleteDialog
 import app.odin.ui.Tab
 import app.odin.ui.api
+import app.odin.ui.kit.LocalWidePanes
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YCheckbox
-import app.odin.ui.kit.YDivider
 import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YPicker
 import app.odin.ui.kit.YShape
@@ -55,17 +58,26 @@ import app.odin.ui.kit.Yg
 private val APPEAR = setOf(Category.PLACE, Category.PLAYER, Category.CHARACTER, Category.THEME)
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        YText(title.uppercase(), style = Yg.type.label, color = Yg.c.muted)
+private fun SessionCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val colors = Yg.c
+    Column(
+        modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        YText(title.uppercase(), style = Yg.type.label, color = colors.muted)
         content()
-        YDivider()
     }
 }
 
 /** Una sesión: páginas, pendiente de la anterior, adjuntos, notas rápidas y el diario de después. */
 @Composable
-fun SessionDetail(state: AppState, c: Campaign, s: SessionLog) {
+fun SessionDetail(
+    state: AppState,
+    c: Campaign,
+    s: SessionLog,
+    showLeftToggle: Boolean = false,
+    onOpenLeft: () -> Unit = {},
+) {
     val colors = Yg.c
     val ui = state.sessionUi
     var diaryOpen by remember(s.id) { mutableStateOf(s.summary.isNotBlank() || s.status == SessionStatus.PLAYED) }
@@ -74,18 +86,8 @@ fun SessionDetail(state: AppState, c: Campaign, s: SessionLog) {
     val pages = sessionPages(c, s)
     val prev = c.sessions.filter { it.number < s.number }.maxByOrNull { it.number }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                YText("Sesión ${s.number}", style = Yg.type.title)
-                YText(listOf(s.status.label(), s.realDate, s.worldDate).filter { it.isNotBlank() }.joinToString(" · "), style = Yg.type.small, color = colors.muted)
-            }
-            YIconButton(Icons.Outlined.Delete, "Eliminar sesión", onClick = { deleting = true })
-            if (s.status != SessionStatus.PLAYED) YButton("Cerrar sesión", { ui.closingId = s.id })
-            YButton("Dirigir", { ui.startSession(s.id) }, kind = YButtonKind.FILLED, icon = Icons.Outlined.PlayArrow)
-        }
-
-        Section("Páginas") {
+    val planCard: @Composable () -> Unit = {
+        SessionCard("Plan de sesión (Libreta)") {
             if (pages.isEmpty()) YText("Esta sesión aún no tiene páginas.", color = colors.muted)
             pages.forEach { p ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,13 +98,23 @@ fun SessionDetail(state: AppState, c: Campaign, s: SessionLog) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val free = c.pages.filter { p -> pages.none { it.id == p.id } }
                 if (free.isNotEmpty()) YPicker(null, "Vincular página existente", free, { it.title }, { ui.markPage(it.id, s.id) })
-                YPicker(null, "Crear página nueva", androidx.compose.runtime.remember { ui.sessionTemplates() }, { it.title }, { ui.newSessionPage(s.id, it.id) })
+                YPicker(null, "Crear página nueva", remember { ui.sessionTemplates() }, { it.title }, { ui.newSessionPage(s.id, it.id) })
             }
         }
-
-        Section("Pendiente de la sesión anterior") { Pending(state, c, s, prev) }
-
-        Section("Adjuntos") {
+    }
+    val diaryCard: @Composable () -> Unit = {
+        SessionCard("Diario de después") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                YText(if (diaryOpen) "▾ Ocultar diario" else "▸ Abrir diario", Modifier.clickable(role = Role.Button) { diaryOpen = !diaryOpen }, style = Yg.type.label, color = colors.accent)
+            }
+            if (diaryOpen) Diary(state, c, s)
+        }
+    }
+    val pendingCard: @Composable () -> Unit = {
+        SessionCard("Pendiente de la sesión anterior") { Pending(state, c, s, prev) }
+    }
+    val attachmentsCard: @Composable () -> Unit = {
+        SessionCard("Adjuntos de sesión") {
             s.attachments.forEach { a -> AttachmentRow(state, c, s, a) }
             if (s.attachments.isEmpty()) YText("Sin adjuntos.", color = colors.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -121,18 +133,62 @@ fun SessionDetail(state: AppState, c: Campaign, s: SessionLog) {
                 })
             }
         }
-
-        val notes = s.quickNotes
-        if (notes.isNotEmpty()) Section("Notas rápidas (${notes.count { !it.processed }} sin procesar)") {
+    }
+    val notes = s.quickNotes
+    val quickNotesCard: @Composable () -> Unit = {
+        if (notes.isNotEmpty()) SessionCard("Notas rápidas (${notes.count { !it.processed }} sin procesar)") {
             notes.forEach { n -> YText((if (n.processed) "✓ " else "• ") + n.text, color = if (n.processed) colors.muted else colors.text) }
         }
+    }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            YText(if (diaryOpen) "▾ Diario de después" else "▸ Diario de después", Modifier.clickable(role = Role.Button) { diaryOpen = !diaryOpen }, style = Yg.type.heading)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().background(colors.surface, YShape).border(1.dp, colors.line, YShape).padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showLeftToggle && LocalWidePanes.current) {
+                YIconButton(Icons.Outlined.ChevronRight, "Mostrar sesiones", onOpenLeft)
+            }
+            Column(Modifier.weight(1f)) {
+                YText("SESIÓN ${s.number}", style = Yg.type.title, maxLines = 1)
+                YText(
+                    listOf(s.status.label(), s.realDate, s.worldDate, c.name).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = Yg.type.small,
+                    color = colors.muted,
+                    maxLines = 1,
+                )
+            }
+            YIconButton(Icons.Outlined.Delete, "Eliminar sesión", onClick = { deleting = true })
+            if (s.status != SessionStatus.PLAYED) YButton("Cerrar sesión", { ui.closingId = s.id })
+            YButton("Entrar a Mesa", { ui.startSession(s.id) }, kind = YButtonKind.FILLED, icon = Icons.Outlined.PlayArrow)
         }
-        if (diaryOpen) Diary(state, c, s)
 
-        YButton("Preparar la siguiente sesión", { nextOpen = true })
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 680.dp) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        planCard()
+                        diaryCard()
+                        YButton("Preparar la siguiente sesión", { nextOpen = true })
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        pendingCard()
+                        quickNotesCard()
+                        attachmentsCard()
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    planCard()
+                    pendingCard()
+                    quickNotesCard()
+                    attachmentsCard()
+                    diaryCard()
+                    YButton("Preparar la siguiente sesión", { nextOpen = true })
+                }
+            }
+        }
     }
     if (nextOpen) NewSessionDialog(ui, s.id) { nextOpen = false }
     if (deleting) ConfirmDeleteDialog(state, "Eliminar sesión ${s.number}", "la sesión ${s.number}", {

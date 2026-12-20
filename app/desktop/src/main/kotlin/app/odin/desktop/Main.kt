@@ -20,13 +20,14 @@ import java.io.File
 
 fun main() = application {
     val scope = rememberCoroutineScope()
+    val platform = remember { DesktopPlatform() }
     val state = remember {
         val store = FolderCampaignStore()
         val settings = SettingsStore(File(FolderCampaignStore.defaultRoot().parentFile, "ajustes.json"))
-        AppState(store, DesktopPlatform(), scope, settings.load(), settings::save)
+        AppState(store, platform, scope, settings.load(), settings::save)
     }
     Window(
-        onCloseRequest = { state.requestExit(::exitApplication) },
+        onCloseRequest = { state.requestExit { platform.editorHost.dispose(); exitApplication() } },
         title = "Ygdrasil: organizador de campañas",
         state = rememberWindowState(width = 1500.dp, height = 920.dp),
         onPreviewKeyEvent = { ev ->

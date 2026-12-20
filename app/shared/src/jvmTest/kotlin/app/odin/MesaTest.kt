@@ -65,4 +65,16 @@ class MesaTest {
         assertTrue(tray.body.contains("el barquero miente"))
         assertFalse(st.sessionUi.quickNoteOpen)
     }
+
+    @Test
+    fun pasteAndRemoveMesaImage() {
+        val (st, _) = mesa()
+        val fakePng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        assertTrue(st.sessionUi.pasteMesaImage(fakePng))
+        val imgs = st.sessionUi.mesaImages(st.campaign!!)
+        assertEquals(1, imgs.size)
+        assertTrue(imgs[0].startsWith("imagenes/"))
+        st.sessionUi.removeMesaImage(imgs[0])
+        assertTrue(st.sessionUi.mesaImages(st.campaign!!).isEmpty())
+    }
 }

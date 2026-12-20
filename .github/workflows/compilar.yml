@@ -23,9 +23,19 @@ jobs:
           distribution: corretto
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Caché de JBR+JCEF (Windows)
+        uses: actions/cache@v4
+        with:
+          path: app/desktop/build/jcef-cache
+          key: jcef-windows-25.0.4.1-b635.79
       - name: Pruebas e instalador
         shell: bash
         run: ./gradlew --no-daemon :app:shared:jvmTest :app:desktop:packageExe
+      - name: Verificar Chromium empacado
+        shell: bash
+        run: |
+          test -f app/desktop/build/jcef-resources/windows-x64/navegador/install.lock
+          test -f app/desktop/build/jcef-resources/windows-x64/navegador/jcef_helper.exe
       - name: Juntar
         shell: bash
         run: |
@@ -49,8 +59,17 @@ jobs:
           distribution: corretto
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Caché de JBR+JCEF (Linux)
+        uses: actions/cache@v4
+        with:
+          path: app/desktop/build/jcef-cache
+          key: jcef-linux-25.0.4.1-b635.79
       - name: Paquetes
         run: ./gradlew --no-daemon :app:desktop:packageDeb :app:desktop:packageAppImage
+      - name: Verificar Chromium empacado
+        run: |
+          test -f app/desktop/build/compose/binaries/main/app/Ygdrasil/lib/app/resources/navegador/install.lock
+          test -x app/desktop/build/compose/binaries/main/app/Ygdrasil/lib/app/resources/navegador/jcef_helper
       - name: AppImage y tar.gz
         run: |
           set -e

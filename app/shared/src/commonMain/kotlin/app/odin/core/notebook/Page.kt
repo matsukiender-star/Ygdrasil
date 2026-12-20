@@ -25,6 +25,8 @@ data class Page(
     val private: Boolean = false,
     @Transient val body: String = "",
     val extraHeader: String = "",
+    /** Lugar dentro de su carpeta en el índice (`orden:` en la cabecera); sin él, va después y por título. */
+    val order: Int? = null,
 )
 
 @Serializable

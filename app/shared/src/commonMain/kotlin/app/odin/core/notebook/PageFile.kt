@@ -1,7 +1,7 @@
 package app.odin.core.notebook
 
 /**
- * Lee y escribe el `.md` de una página: cabecera YAML de llaves planas (`id, modo, sesion, rol, plantilla, privada`)
+ * Lee y escribe el `.md` de una página: cabecera YAML de llaves planas (`id, modo, sesion, rol, plantilla, privada, orden`)
  * y el cuerpo. El título sale del nombre del archivo, no del primer `#`.
  *
  * - Lo que no se reconoce en la cabecera va a [Page.extraHeader] tal cual y se reescribe después de las llaves conocidas.
@@ -22,6 +22,7 @@ object PageFile {
         var role: SessionRole? = null
         var template: String? = null
         var private = false
+        var order: Int? = null
         val extra = mutableListOf<String>()
         if (t.startsWith("---\n")) {
             var pos = 4
@@ -47,12 +48,13 @@ object PageFile {
                         "rol" -> when (v) { "sesion" -> role = SessionRole.SESSION; "parte" -> role = SessionRole.PART; else -> extra += line }
                         "plantilla" -> template = v.ifEmpty { null }
                         "privada" -> when (v) { "true" -> private = true; "false" -> {}; else -> extra += line }
+                        "orden" -> v.toIntOrNull()?.let { order = it } ?: run { extra += line }
                         else -> extra += line
                     }
                 }
             }
         }
-        return Page(id ?: newId(), path, title, mode, sessionId, role, template, private, body, extra.joinToString("\n"))
+        return Page(id ?: newId(), path, title, mode, sessionId, role, template, private, body, extra.joinToString("\n"), order)
     }
 
     fun write(page: Page): String = buildString {
@@ -62,6 +64,7 @@ object PageFile {
         page.sessionRole?.let { append("rol: ").append(if (it == SessionRole.SESSION) "sesion" else "parte").append('\n') }
         page.template?.let { append("plantilla: ").append(it).append('\n') }
         if (page.private) append("privada: true\n")
+        page.order?.let { append("orden: ").append(it).append('\n') }
         if (page.extraHeader.isNotEmpty()) append(page.extraHeader).append('\n')
         append("---\n").append(page.body.replace("\r\n", "\n"))
     }

@@ -3,6 +3,7 @@ package app.odin
 import app.odin.core.Dice
 import app.odin.core.DiceFormula
 import app.odin.core.DistanceUnit
+import app.odin.core.RollHistory
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,6 +58,42 @@ class DiceTest {
         assertEquals("9 m, nadar 6 m", DistanceUnit.METERS.convertText("30 pies, nadar 20 pies"))
         assertEquals("30 pies", DistanceUnit.FEET.convertText("30 pies"))
     }
+
+    @Test
+    fun rollExpressionAndDetails() {
+        assertEquals(listOf(4, 6, 8, 10, 12, 20, 100), Dice.QUICK_SIDES)
+        val r = Dice.rollExpression("2d6+3", rnd = Random(3))!!
+        assertEquals("2d6+3", r.displayLabel())
+        assertTrue(r.detail().startsWith("2d6+3 = ["))
+        assertEquals("${r.displayLabel()}: ${r.detail()} = ${r.total}", r.describe())
+        assertEquals(r.dice.sumOf { it.second } + 3, r.total)
+
+        val custom = Dice.rollExpression("1d20+5", label = "Ataque", rnd = Random(5))!!
+        assertEquals("Ataque", custom.displayLabel())
+        assertEquals(1, custom.dice.size)
+        assertTrue(custom.dice[0].second in 1..20)
+
+        assertNull(Dice.rollExpression(""))
+        assertNull(Dice.rollExpression("texto sin dados"))
+        assertNull(Dice.rollExpression("1d7"))
+    }
+
+    @Test
+    fun rollHistoryKeepsNewestFirstRespectsMaxAndClears() {
+        val h = RollHistory(maxSize = 3)
+        val r1 = Dice.rollExpression("1d6", "Primera", Random(1))!!
+        val r2 = Dice.rollExpression("1d8", "Segunda", Random(2))!!
+        val r3 = Dice.rollExpression("1d10", "Tercera", Random(3))!!
+        val r4 = Dice.rollExpression("1d20", "Cuarta", Random(4))!!
+        h.record(listOf(r1))
+        h.record(listOf(r2, r3))
+        assertEquals(listOf("Segunda", "Tercera", "Primera"), h.entries.map { it.displayLabel() })
+        h.record(listOf(r4))
+        assertEquals(3, h.entries.size)
+        assertEquals("Cuarta", h.entries.first().displayLabel())
+        h.clear()
+        assertTrue(h.entries.isEmpty())
+    }
 }
 
 class DiceShapesTest {
@@ -80,5 +117,20 @@ class DiceShapesTest {
         assertTrue(n.z > 0.999f, "$n")
         val flipped = app.odin.core.M3.align(app.odin.core.V3(0f, 0f, -1f), app.odin.core.V3(0f, 0f, 1f)) * app.odin.core.V3(0f, 0f, -1f)
         assertTrue(flipped.z > 0.999f, "$flipped")
+    }
+
+    @Test
+    fun transposeAndSlerpBehaveAsRotations() {
+        val a = app.odin.core.M3.axis(app.odin.core.V3(1f, 0.5f, -0.3f), 1.1f)
+        val id = a * a.transpose()
+        assertTrue(kotlin.math.abs(id.m[0] - 1f) < 1e-4f && kotlin.math.abs(id.m[4] - 1f) < 1e-4f && kotlin.math.abs(id.m[8] - 1f) < 1e-4f)
+        val b = app.odin.core.M3.axis(app.odin.core.V3(0f, 0f, 1f), 1.6f)
+        val start = a.slerpTo(b, 0f)
+        val end = a.slerpTo(b, 1f)
+        val mid = a.slerpTo(b, 0.5f)
+        val v = app.odin.core.V3(1f, 0f, 0f)
+        assertTrue(((start * v) - (a * v)).len() < 1e-4f)
+        assertTrue(((end * v) - (b * v)).len() < 1e-4f)
+        assertTrue((mid * v).len() in 0.99f..1.01f)
     }
 }

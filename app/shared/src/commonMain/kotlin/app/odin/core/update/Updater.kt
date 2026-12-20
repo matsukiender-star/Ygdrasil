@@ -54,6 +54,10 @@ object Updater {
 
     fun isTest(r: Release): Boolean = '-' in r.tag
 
+    /** Muestra siempre la versión con una sola "v" minúscula al principio ("0.3.5" -> "v0.3.5"). */
+    fun formatVersion(raw: String): String =
+        raw.trim().let { if (it.startsWith("v", ignoreCase = true)) "v" + it.drop(1) else "v$it" }
+
     private val SUM_LINE = Regex("""([0-9a-fA-F]{64})\s+\*?(.+)""")
 
     /** "v0.3.4-pre" -> [0, 3, 4]. Lo que va después del guion no cuenta. */

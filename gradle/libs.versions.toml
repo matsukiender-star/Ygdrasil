@@ -1,4 +1,6 @@
 [versions]
+kcef = "2025.03.23"
+jbrJcef = "25.0.4.1-b635.79"
 agp = "9.5.3"
 activityCompose = "1.13.0"
 composeMultiplatform = "1.12.1"
@@ -10,6 +12,7 @@ serialization = "1.11.0"
 pdfbox = "3.0.5"
 
 [libraries]
+kcef = { module = "dev.datlag:kcef", version.ref = "kcef" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }

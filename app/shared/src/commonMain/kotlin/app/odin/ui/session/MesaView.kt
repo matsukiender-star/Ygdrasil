@@ -1,5 +1,6 @@
 package app.odin.ui.session
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +20,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
@@ -41,10 +48,14 @@ import app.odin.core.notebook.Blocks
 import app.odin.core.notebook.CalloutKind
 import app.odin.ui.AppState
 import app.odin.ui.DiceTray
+import app.odin.ui.kit.LocalWidePanes
 import app.odin.ui.kit.ThreePane
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
+import app.odin.ui.kit.YDialog
+import app.odin.ui.kit.YDivider
 import app.odin.ui.kit.YIcon
+import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
@@ -71,7 +82,18 @@ fun MesaView(state: AppState, c: Campaign) {
         left = { Scenes(ui, scenes, steps, marks, curStep) },
         center = {
             Column(Modifier.fillMaxSize()) {
-                Header(state, ui, session, c, steps)
+                Header(
+                    state,
+                    ui,
+                    session,
+                    c,
+                    steps,
+                    leftOpen = leftOpen,
+                    rightOpen = rightOpen,
+                    onToggleLeft = { leftOpen = !leftOpen },
+                    onToggleRight = { rightOpen = !rightOpen },
+                )
+                YDivider()
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(steps) { step ->
                         val i = play.indexOfFirst { it.id == step.id }
@@ -83,17 +105,34 @@ fun MesaView(state: AppState, c: Campaign) {
         right = { Right(state, ui, c) },
         leftOpen = leftOpen, rightOpen = rightOpen,
         onToggleLeft = { leftOpen = !leftOpen }, onToggleRight = { rightOpen = !rightOpen },
+        showBar = false,
     )
 }
 
 @Composable
-private fun Header(state: AppState, ui: SessionUi, session: SessionLog?, c: Campaign, steps: List<MesaStep>) {
+private fun Header(
+    state: AppState,
+    ui: SessionUi,
+    session: SessionLog?,
+    c: Campaign,
+    steps: List<MesaStep>,
+    leftOpen: Boolean,
+    rightOpen: Boolean,
+    onToggleLeft: () -> Unit,
+    onToggleRight: () -> Unit,
+) {
     val title = session?.let { "Sesión ${it.number}" } ?: c.pages.firstOrNull { p -> steps.firstOrNull()?.pageId == p.id }?.title ?: "Mesa"
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (LocalWidePanes.current) {
+            YIconButton(Icons.Outlined.Folder, if (leftOpen) "Plegar escenas" else "Mostrar escenas", onToggleLeft)
+        }
         YText(title, style = Yg.type.heading, modifier = Modifier.weight(1f), maxLines = 1)
         Clock(ui.startedAt)
         YButton("Nota rápida", { ui.quickNoteOpen = true })
         YButton("Salir de Mesa", { ui.exitMesa() })
+        if (LocalWidePanes.current) {
+            YIconButton(Icons.Outlined.Info, if (rightOpen) "Plegar panel" else "Mostrar panel", onToggleRight)
+        }
     }
 }
 
@@ -120,15 +159,18 @@ private fun Scenes(ui: SessionUi, scenes: List<MesaScene>, steps: List<MesaStep>
                 else -> "Pendiente"
             }
             val active = status == "Activa"
+            val bg = if (active) colors.accent else androidx.compose.ui.graphics.Color.Transparent
+            val fg = if (active) colors.onAccent else colors.text
+            val sub = if (active) colors.onAccent else colors.muted
             Column(
-                Modifier.fillMaxWidth().border(if (active) 2.dp else 1.dp, if (active) colors.accent else colors.line, YShape)
+                Modifier.fillMaxWidth().background(bg, YShape)
                     .clickable(role = Role.Button) {
                         val j = play.indexOfFirst { it.scene == i && it.id !in marks }.takeIf { it >= 0 } ?: play.indexOfFirst { it.scene == i }
                         if (j >= 0) ui.cur = j
-                    }.padding(8.dp),
+                    }.padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
-                YText(sc.title, maxLines = 2)
-                if (status.isNotEmpty()) YText(status, style = Yg.type.small, color = if (active) colors.accent else colors.muted)
+                YText(sc.title, color = fg, maxLines = 2)
+                if (status.isNotEmpty()) YText(status, style = Yg.type.small, color = sub)
             }
         }
     }
@@ -148,15 +190,18 @@ private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep
             CalloutKind.ENCOUNTER -> "Encuentro: " + b.title.ifBlank { "resuelto" }
             else -> "Leído: " + b.title.ifBlank { "bloque" }
         }
-        Row(Modifier.fillMaxWidth().border(1.dp, colors.line, YShape).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().background(colors.surface, YShape).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             YIcon(Icons.Outlined.Check, "Jugado", tint = colors.muted, size = 18.dp)
             YText(listOf(what, mark.result.takeIf { it.isNotBlank() }?.let { "sacó $it" }).filterNotNull().joinToString(" · "), color = colors.muted, maxLines = 1)
         }
         return
     }
-    Column(Modifier.fillMaxWidth().border(if (current) 2.dp else 1.dp, if (current) colors.accent else colors.line, YShape).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val cardMod = Modifier.fillMaxWidth().background(colors.surface, YShape)
+        .let { if (current) it.border(1.5.dp, colors.accent, YShape) else it }
+        .padding(12.dp)
+    Column(cardMod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (b.kind == CalloutKind.SECRET) Secret(state, c, step, onMention)
-        else BlockView(step.block, step.raw, c, onMention, {}, book = true)
+        else BlockView(step.block, step.raw, c, onMention, {}, book = true, framed = false)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when (b.kind) {
                 CalloutKind.READ -> YButton("Leído", { ui.runAt(index) }, kind = YButtonKind.FILLED)
@@ -177,7 +222,7 @@ private fun Secret(state: AppState, c: Campaign, step: MesaStep, onMention: (Str
     val colors = Yg.c
     var held by remember(step.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().pointerInput(step.id) { detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }) }) {
-        if (held) BlockView(step.block, step.raw, c, onMention, {}, book = true)
+        if (held) BlockView(step.block, step.raw, c, onMention, {}, book = true, framed = false)
         else Row(Modifier.fillMaxWidth().background(colors.line, YShape).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             YIcon(Icons.Outlined.Lock, null, size = 18.dp)
             YText("Secreto · Mantener para ver")
@@ -188,21 +233,74 @@ private fun Secret(state: AppState, c: Campaign, step: MesaStep, onMention: (Str
 @Composable
 private fun Right(state: AppState, ui: SessionUi, c: Campaign) {
     val colors = Yg.c
+    var zoomed by remember { mutableStateOf<String?>(null) }
+    val images = ui.mesaImages(c)
     Column(Modifier.fillMaxSize().background(colors.surface).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         YText("DADOS", style = Yg.type.label, color = colors.muted)
         YButton("Tirar dados", { state.diceRollerOpen = true })
         DiceTray(state, Modifier.fillMaxWidth().height(160.dp))
+        YDivider()
+        YText("IMÁGENES", style = Yg.type.label, color = colors.muted)
+        YButton("Pegar imagen", { ui.pasteMesaImage() }, icon = Icons.Outlined.ContentPaste)
+        if (images.isEmpty()) {
+            YText("Pulsa Ctrl+V para pegar una imagen del portapapeles.", style = Yg.type.small, color = colors.muted)
+        } else {
+            images.forEach { rel ->
+                MesaImageCard(state, rel, onZoom = { zoomed = rel }, onRemove = { ui.removeMesaImage(rel) })
+            }
+        }
+        YDivider()
         YText("ENEMIGOS", style = Yg.type.label, color = colors.muted)
         val list = ui.enemies.mapNotNull { (n, id) -> c.entries.firstOrNull { it.id == id }?.let { n to it } }
         if (list.isEmpty()) YText("Pulsa \"Abrir enemigos\" en un encuentro.", color = colors.muted)
         list.forEach { (n, e) -> Enemy(state, e, n) }
+    }
+    zoomed?.let { rel ->
+        val bmp = state.pageImage(rel)
+        YDialog(
+            title = rel.substringAfterLast('/'),
+            onDismiss = { zoomed = null },
+            actions = {
+                YButton("Quitar", { ui.removeMesaImage(rel); zoomed = null })
+                YButton("Cerrar", { zoomed = null }, kind = YButtonKind.FILLED)
+            },
+        ) {
+            if (bmp != null) {
+                Image(bmp, contentDescription = rel.substringAfterLast('/'), modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp), contentScale = ContentScale.Fit)
+            } else {
+                YText("No se pudo cargar la imagen.", color = colors.muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MesaImageCard(state: AppState, relative: String, onZoom: () -> Unit, onRemove: () -> Unit) {
+    val colors = Yg.c
+    val name = relative.substringAfterLast('/')
+    val bmp = state.pageImage(relative)
+    Column(Modifier.fillMaxWidth().background(colors.bg, YShape).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            YText(name, style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f), maxLines = 1)
+            YIconButton(Icons.Outlined.Close, "Quitar imagen", onClick = onRemove)
+        }
+        if (bmp != null) {
+            Image(
+                bmp,
+                contentDescription = name,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).clickable(role = Role.Button, onClick = onZoom),
+                contentScale = ContentScale.Fit,
+            )
+        } else {
+            YText("No se pudo cargar la imagen.", style = Yg.type.small, color = colors.muted)
+        }
     }
 }
 
 @Composable
 private fun Enemy(state: AppState, e: Entry, count: Int) {
     val colors = Yg.c
-    Column(Modifier.fillMaxWidth().border(1.dp, colors.line, YShape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().background(colors.bg, YShape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         YText(if (count > 1) "${e.name} ×$count" else e.name, style = Yg.type.heading)
         val st = e.stats
         if (st == null) YText("Sin hoja de combate.", color = colors.muted)

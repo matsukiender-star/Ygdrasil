@@ -94,6 +94,27 @@ object CampaignApi {
         return ok(withPage(c, p.copy(path = pathOf(folder, p.path.substringAfterLast('/').removeSuffix(".md"))), now), Change("page", id, "update"))
     }
 
+    /**
+     * Pone la página [id] en [folder] (con [path] ya único) y acomoda esa carpeta en el orden de [orderedIds].
+     * Solo cambian las páginas cuyo lugar o carpeta cambió.
+     */
+    fun placePage(c: Campaign, id: String, path: String, orderedIds: List<String>, now: Long): ApiResult {
+        if (c.pages.none { it.id == id }) return noPage
+        val changes = mutableListOf<Change>()
+        val pages = c.pages.map { p ->
+            val i = orderedIds.indexOf(p.id)
+            val np = when {
+                p.id == id -> p.copy(path = path, title = path.substringAfterLast('/').removeSuffix(".md"), order = i)
+                i >= 0 -> p.copy(order = i)
+                else -> p
+            }
+            if (np != p) changes += Change("page", p.id, "update")
+            np
+        }
+        if (changes.isEmpty()) return ok(c)
+        return ApiResult.Ok(c.copy(pages = pages, updatedAt = now), changes)
+    }
+
     fun deletePage(c: Campaign, id: String, now: Long): ApiResult {
         if (c.pages.none { it.id == id }) return noPage
         val nc = c.copy(

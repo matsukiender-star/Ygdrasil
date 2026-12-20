@@ -72,4 +72,10 @@ class UpdaterTest {
         assertEquals("https://github.com/a/b.AppImage", parsed[0].assets[0].url)
         assertEquals(123L, parsed[0].assets[0].size)
     }
+
+    @Test fun formatVersionAddsLowercasePrefix() {
+        assertEquals("v0.3.5", Updater.formatVersion("0.3.5"))
+        assertEquals("v0.3.5", Updater.formatVersion("v0.3.5"))
+        assertEquals("v0.3.5", Updater.formatVersion("V0.3.5"))
+    }
 }

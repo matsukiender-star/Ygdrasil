@@ -143,7 +143,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
             TopBar(state, c)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK && !state.sessionUi.mesaActive) {
+                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK && state.tab != Tab.SESSIONS && !state.sessionUi.mesaActive) {
                         SideNav(
                             state = state,
                             section = navigationSectionFor(state),
@@ -208,7 +208,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     state.giveDraft?.let { GiveDialog(state, c, it) }
     state.portraitCropDraft?.let { PortraitCropDialog(state, it) }
     ItemDragGhost(state)
-    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!state.sessionUi.mesaActive && !(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
+    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!state.sessionUi.mesaActive && !state.diceRollerOpen && !(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
     if (state.diceRollerOpen) DiceRollerDialog(state)
     app.odin.ui.session.CloseSessionDialog(state, campaign)
     app.odin.ui.session.QuickNoteOverlay(state)
@@ -220,19 +220,17 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
 private fun TopBar(state: AppState, c: Campaign) {
     var menu by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Lo que ocupa la barra con textos crece con el tamaño de letra: en Normal caben desde ~1000 dp y en
-        // Muy grande hace falta 1.5 veces eso; si no, los menús quedan solo con íconos y nada se corta.
-        val iconsOnly = maxWidth < 1000.dp * state.settings.scale.factor
+        val titleMax = if (maxWidth < 960.dp) 160.dp else 260.dp
         YTopBar {
             TopBarMenu(state, menu) { menu = it }
             CampaignName(
                 c.name,
-                Modifier.widthIn(max = if (iconsOnly) 190.dp else 280.dp).padding(horizontal = 6.dp),
+                Modifier.widthIn(max = titleMax).padding(horizontal = 6.dp),
             )
-            Box(Modifier.width(1.dp).height(30.dp).background(YOnBar.copy(alpha = 0.7f)))
-            if (state.playerFilePath == null) NavigationMenus(state, iconsOnly)
+            Box(Modifier.width(1.dp).height(28.dp).background(YOnBar.copy(alpha = 0.55f)))
+            if (state.playerFilePath == null) NavigationMenus(state, Modifier.weight(1f))
+            else Spacer(Modifier.weight(1f))
             if (state.sessionUi.mesaActive || state.tableView) MesaBadge { if (!state.sessionUi.exitMesa()) state.toggleTableView() }
-            Spacer(Modifier.weight(1f))
             TopBarActions(state)
         }
     }
@@ -240,7 +238,7 @@ private fun TopBar(state: AppState, c: Campaign) {
 
 @Composable
 private fun CampaignName(name: String, modifier: Modifier = Modifier) {
-    YText(name, modifier, style = Yg.type.title, color = YOnBar, maxLines = 2)
+    YText(name, modifier, style = Yg.type.title, color = YOnBar, maxLines = 1)
 }
 
 @Composable
@@ -287,30 +285,27 @@ private fun TopBarActions(state: AppState) {
 }
 
 @Composable
-private fun NavigationMenus(state: AppState, iconsOnly: Boolean) {
+private fun NavigationMenus(state: AppState, modifier: Modifier = Modifier) {
     Row(
+        modifier.horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        navigationGroups.forEach { group -> NavigationGroupMenu(group, state, iconsOnly) }
+        navigationGroups.forEach { group -> NavigationGroupMenu(group, state) }
     }
 }
 
 @Composable
-private fun NavigationGroupMenu(group: NavigationGroup, state: AppState, iconsOnly: Boolean) {
+private fun NavigationGroupMenu(group: NavigationGroup, state: AppState) {
     var open by remember { mutableStateOf(false) }
     val selected = navigationSectionFor(state) == group.section
     Box {
-        if (iconsOnly) {
-            YTopBarIconButton(group.icon, group.label, selected = selected) { open = true }
-        } else {
-            YTopBarButton(
-                text = "${group.label} ▾",
-                onClick = { open = true },
-                icon = group.icon,
-                selected = selected,
-            )
-        }
+        YTopBarButton(
+            text = "${group.label} ▾",
+            onClick = { open = true },
+            icon = group.icon,
+            selected = selected,
+        )
         YMenu(open, { open = false }) {
             group.items.forEach { item ->
                 YMenuItem(item.label, { open = false; item.open(state, group.section) }, item.icon, item.isSelected(state, group.section))

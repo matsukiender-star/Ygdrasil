@@ -27,6 +27,32 @@ class M3(val m: FloatArray) {
 
     operator fun times(o: M3) = M3(FloatArray(9) { i -> val r = i / 3; val c = i % 3; (0..2).sumOf { k -> (m[r * 3 + k] * o.m[k * 3 + c]).toDouble() }.toFloat() })
 
+    /** Transpuesta (inversa exacta para matrices de rotación). */
+    fun transpose(): M3 = M3(floatArrayOf(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]))
+
+    /** Interpola suavemente esta rotación hacia [target] con [alpha] en 0f..1f. */
+    fun slerpTo(target: M3, alpha: Float): M3 {
+        val a = alpha.coerceIn(0f, 1f)
+        if (a <= 0f) return this
+        if (a >= 1f) return target
+        val rel = target * transpose()
+        val cosA = ((rel.m[0] + rel.m[4] + rel.m[8] - 1f) * 0.5f).coerceIn(-1f, 1f)
+        val angle = kotlin.math.acos(cosA)
+        if (angle < 1e-4f) return this
+        val rawAxis = if (angle > PI.toFloat() - 1e-3f) {
+            val diag = listOf(rel.m[0], rel.m[4], rel.m[8])
+            val maxI = diag.indices.maxBy { diag[it] }
+            when (maxI) {
+                0 -> V3(1f, rel.m[1], rel.m[2])
+                1 -> V3(rel.m[3], 1f, rel.m[5])
+                else -> V3(rel.m[6], rel.m[7], 1f)
+            }
+        } else {
+            V3(rel.m[7] - rel.m[5], rel.m[2] - rel.m[6], rel.m[3] - rel.m[1])
+        }
+        return if (rawAxis.len() < 1e-5f) this else axis(rawAxis, angle * a) * this
+    }
+
     companion object {
         val I = M3(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f))
 

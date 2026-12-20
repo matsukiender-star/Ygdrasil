@@ -26,9 +26,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,7 +94,7 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
                 add(TreeRow.Folder(f, depth, open))
                 if (open) emit(f, depth + 1)
             }
-            pages.filter { it.folder() == parent }.sortedBy { it.title.lowercase() }.forEach { add(TreeRow.PageRow(it, depth)) }
+            ns.sorted(pages.filter { it.folder() == parent }).forEach { add(TreeRow.PageRow(it, depth)) }
         }
         emit("", 0)
     }
@@ -94,11 +105,47 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
             YTextField(query, { query = it }, placeholder = "Buscar páginas…")
         }
         YDivider()
+        // Arrastre: la página se suelta sobre una carpeta (va al final) o sobre otra página (antes o después de ella).
+        var dragId by remember { mutableStateOf<String?>(null) }
+        var startY by remember { mutableStateOf(0f) }
+        var pointerY by remember { mutableStateOf(0f) }
+        val bounds = remember { mutableMapOf<String, Rect>() }
+        fun key(r: TreeRow) = when (r) { is TreeRow.Folder -> "f:" + r.path; is TreeRow.PageRow -> "p:" + r.page.id }
+        fun findTarget() = dragId?.let { rows.firstOrNull { r -> key(r) != "p:$it" && bounds[key(r)]?.let { b -> pointerY >= b.top && pointerY < b.bottom } == true } }
+        fun isLower(t: TreeRow?) = t?.let { bounds[key(it)]?.let { b -> pointerY > b.center.y } } == true
+        val target = findTarget()
+        val lowerHalf = isLower(target)
+        fun drop() {
+            val id = dragId ?: return
+            val t = findTarget()
+            val lowerHalf = isLower(t)
+            dragId = null
+            when (t) {
+                is TreeRow.Folder -> { closed = closed - t.path; ns.dropPage(id, t.path, null) }
+                is TreeRow.PageRow -> {
+                    val folder = t.page.folder()
+                    val siblings = ns.sorted(pages.filter { it.folder() == folder && it.id != id })
+                    val before = if (lowerHalf) siblings.getOrNull(siblings.indexOfFirst { it.id == t.page.id } + 1)?.id else t.page.id
+                    ns.dropPage(id, folder, before)
+                }
+                null -> if (pointerY > (bounds.values.maxOfOrNull { it.bottom } ?: Float.MAX_VALUE)) ns.dropPage(id, "", null)
+            }
+        }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
             rows.forEach { r ->
+                val k = key(r)
+                val isTarget = target != null && key(target) == k
+                val dragging = r is TreeRow.PageRow && r.page.id == dragId
+                val rowMod = Modifier.onGloballyPositioned { bounds[k] = it.boundsInRoot() }
+                    .graphicsLayer { if (dragging) { translationY = pointerY - startY; alpha = 0.8f } }
+                    .drawBehind {
+                        if (!isTarget) return@drawBehind
+                        if (r is TreeRow.Folder) drawRect(colors.accent.copy(alpha = 0.25f))
+                        else drawRect(colors.accent, topLeft = Offset(0f, if (lowerHalf) size.height - 2.dp.toPx() else 0f), size = Size(size.width, 2.dp.toPx()))
+                    }
                 when (r) {
                     is TreeRow.Folder -> Row(
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) { closed = if (r.open) closed + r.path else closed - r.path }
+                        rowMod.fillMaxWidth().clickable(role = Role.Button) { closed = if (r.open) closed + r.path else closed - r.path }
                             .padding(start = (10 + r.depth * 14).dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -106,7 +153,12 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
                         YIcon(if (r.open) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, null, tint = colors.muted, size = 18.dp)
                         YText(r.path.substringAfterLast('/'), style = Yg.type.label, maxLines = 1)
                     }
-                    is TreeRow.PageRow -> PageRowView(ns, r, ns.openPageId == r.page.id, onRename = { renaming = r.page }, onDelete = { deleting = r.page })
+                    is TreeRow.PageRow -> PageRowView(
+                        ns, r, ns.openPageId == r.page.id, rowMod, searching,
+                        onDragStart = { y -> dragId = r.page.id; startY = (bounds[k]?.top ?: 0f) + y; pointerY = startY },
+                        onDrag = { dy -> pointerY += dy }, onDragEnd = ::drop, onDragCancel = { dragId = null },
+                        onRename = { renaming = r.page }, onDelete = { deleting = r.page },
+                    )
                 }
             }
             if (rows.isEmpty()) YText(if (searching) "Sin resultados" else "Aún no hay páginas", Modifier.padding(12.dp), color = colors.muted)
@@ -127,16 +179,35 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
 }
 
 @Composable
-private fun PageRowView(ns: NotebookState, r: TreeRow.PageRow, selected: Boolean, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun PageRowView(
+    ns: NotebookState, r: TreeRow.PageRow, selected: Boolean, modifier: Modifier, searching: Boolean,
+    onDragStart: (Float) -> Unit, onDrag: (Float) -> Unit, onDragEnd: () -> Unit, onDragCancel: () -> Unit,
+    onRename: () -> Unit, onDelete: () -> Unit,
+) {
     val colors = Yg.c
     var menu by remember { mutableStateOf(false) }
     val p = r.page
+    val start by rememberUpdatedState(onDragStart)
+    val move by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onDragEnd)
+    val cancel by rememberUpdatedState(onDragCancel)
     Row(
-        Modifier.fillMaxWidth().background(if (selected) colors.line else colors.surface).clickable(role = Role.Button) { ns.open(p.id) }
-            .padding(start = (10 + r.depth * 14 + 24).dp, end = 6.dp).heightIn(min = 32.dp),
+        modifier.fillMaxWidth().background(if (selected) colors.line else colors.surface).clickable(role = Role.Button) { ns.open(p.id) }
+            .padding(start = (10 + r.depth * 14).dp, end = 6.dp).heightIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // Asa para arrastrar, como la de los bloques. En la búsqueda no hay orden que cambiar.
+        Box(
+            Modifier.size(18.dp).let { m ->
+                if (searching) m else m.pointerInput(p.id) {
+                    detectDragGestures(
+                        onDragStart = { start(it.y) }, onDragEnd = { end() }, onDragCancel = { cancel() },
+                    ) { change, amount -> change.consume(); move(amount.y) }
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) { if (!searching) YIcon(Icons.Outlined.DragIndicator, "Arrastrar para mover la página", tint = colors.muted, size = 16.dp) }
         if (p.sessionId != null) Box(Modifier.size(8.dp).background(colors.accent, CircleShape).semantics { contentDescription = "Página de sesión" })
         YText(p.title, Modifier.weight(1f), maxLines = 1)
         Box {
