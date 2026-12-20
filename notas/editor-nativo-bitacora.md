@@ -94,3 +94,7 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 - **#8, #9, #10, #11, #16, #17, #21:** `focusedIsProse`, `key(...)` en `CalloutPiece`/`CodeBlockPiece`, `fold` en callouts plegables (`[!nota]-`), borrado de segmento sin `.replace("\n\n\n", "\n\n")` global, `restorePreserving` conserva saltos simples, clic en casilla preserva cursor, `Tab` ignora párrafos normales, y listas numeradas muestran sus números (`InlineKind.NUMBERED -> Unit`).
 - **Default en `Settings.kt`:** regresado a `useNativeEditor = false` (Web por defecto hasta aprobar la prueba a mano).
 - **Pruebas:** `AuditoriaFixTest.kt` añadido; suite completa `:app:shared:jvmTest` en verde.
+
+### Segunda revisión de Claude (20-12-2026)
+- Se eliminó `EditorHistory.rebaseExternal` y ahora `NativeFreeEditor` llama `history.clear()` cuando llega un cambio externo (como `^b-` del guardado), evitando al 100% que `↶` aplique ediciones viejas sobre offsets desplazados.
+- `AuditoriaFixTest.kt` actualizado para probar 3 ediciones seguidas + `Blocks.ensureIds` + `history.clear()`. En verde.

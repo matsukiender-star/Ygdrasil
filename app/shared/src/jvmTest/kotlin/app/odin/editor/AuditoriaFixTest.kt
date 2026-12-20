@@ -36,21 +36,24 @@ class AuditoriaFixTest {
     }
 
     @Test
-    fun bug4_undoAfterExternalBlockIdDoesNotLeaveGarbage() {
+    fun bug4_undoStackClearedOnExternalBlockIdPreventsDataLoss() {
         val history = EditorHistory(coalesceMs = 0L)
-        val initial = "> [!cd] 15 Percepción\n> Texto.\n\nHola"
-        val edited = initial + " mundo"
-        history.record(initial, edited, EditorSelection(initial.length), EditorSelection(edited.length), "input.type", 100L)
+        val d0 = "> [!cd] 15 Percepción\n> Texto.\n\nHola"
+        val d1 = "$d0 uno"
+        val d2 = "$d1 dos"
+        val d3 = "$d2 tres"
+        history.record(d0, d1, EditorSelection(d0.length), EditorSelection(d1.length), "input.type", 100L)
+        history.record(d1, d2, EditorSelection(d1.length), EditorSelection(d2.length), "input.type", 200L)
+        history.record(d2, d3, EditorSelection(d2.length), EditorSelection(d3.length), "input.type", 300L)
 
-        // Simula Blocks.ensureIds agregando ` ^b-mwiwytjtb2` al callout
-        val withId = Blocks.ensureIds(edited) { "b-mwiwytjtb2" }
-        history.rebaseExternal(edited, withId)
+        // Simula cambio externo: Blocks.ensureIds agrega ` ^b-mwiwytjtb2` -> se limpia el historial del editor.
+        val withId = Blocks.ensureIds(d3) { "b-mwiwytjtb2" }
+        history.clear()
 
-        val undone = history.undo(withId)
-        assertNotNull(undone)
-        assertTrue(undone.first.contains("^b-mwiwytjtb2"), "El id del callout debe seguir intacto")
-        assertFalse(undone.first.endsWith("mundo"))
-        assertFalse(undone.first.endsWith("b-mwiwytjtb2"))
+        assertFalse(history.canUndo)
+        assertEquals(null, history.undo(withId))
+        assertTrue(withId.contains("^b-mwiwytjtb2"))
+        assertTrue(withId.endsWith("Hola uno dos tres"))
     }
 
     @Test

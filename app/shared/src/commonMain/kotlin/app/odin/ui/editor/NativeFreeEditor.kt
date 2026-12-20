@@ -98,7 +98,9 @@ internal fun NativeFreeEditor(
             history.record(prev, next, activeSelection, activeSelection, userEvent, timestampMs = nowMillis())
             historyVersion++
         } else {
-            history.rebaseExternal(prev, next)
+            // Al llegar un cambio externo (p. ej. `^b-` del guardado), vaciamos el historial
+            // para no aplicar ediciones viejas sobre offsets desplazados.
+            history.clear()
             val diff = ChangeSet.diff(prev, next)
             activeSelection = activeSelection.map(diff)
             historyVersion++

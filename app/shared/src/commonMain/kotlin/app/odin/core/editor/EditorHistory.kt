@@ -78,34 +78,4 @@ class EditorHistory(
         undoStack.addLast(entry)
         return nextDoc to entry.afterSelection
     }
-
-    /**
-     * Reajusta las pilas de deshacer/rehacer cuando llega un cambio externo
-     * (por ejemplo, `Blocks.ensureIds` agregando ` ^b-xxxx` al guardar),
-     * para que `undo()` nunca deshaga en un offset desplazado ni deje ids sueltos.
-     */
-    fun rebaseExternal(beforeExternal: String, afterExternal: String) {
-        if (beforeExternal == afterExternal) return
-        val ext = ChangeSet.diff(beforeExternal, afterExternal)
-        fun rebaseChangeSet(cs: ChangeSet): ChangeSet {
-            val mapped = cs.changes.map { ch ->
-                val from = ext.mapPos(ch.from, assoc = -1)
-                val to = maxOf(from, ext.mapPos(ch.to, assoc = -1))
-                ch.copy(from = from, to = to)
-            }
-            return ChangeSet(mapped, ext.newLength)
-        }
-        fun rebaseEntry(e: Entry): Entry = e.copy(
-            forward = rebaseChangeSet(e.forward),
-            inverse = rebaseChangeSet(e.inverse),
-            beforeSelection = e.beforeSelection?.map(ext, assoc = -1),
-            afterSelection = e.afterSelection?.map(ext, assoc = -1),
-        )
-        val newUndo = undoStack.map(::rebaseEntry)
-        val newRedo = redoStack.map(::rebaseEntry)
-        undoStack.clear()
-        undoStack.addAll(newUndo)
-        redoStack.clear()
-        redoStack.addAll(newRedo)
-    }
 }
