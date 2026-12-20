@@ -21,3 +21,11 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 - **Etapa 6 (`EditorHistory.kt`, `NativeFreeEditor.kt`, `Settings.kt`, `SettingsAppearance.kt`, `PageEditor.kt`):** historial `undo`/`redo` con agrupación (500 ms), diff silencioso para inyección de `^b-` sin mover cursor, contador de palabras e interruptor `Editor de la Libreta: Nativo (Compose) / Web (respaldo)`.
 - **Verificación JVM:** 419/420 en la primera corrida completa; se ajustó el test `navigationTraverseForwardAndBack` para avanzar al final/inicio del segmento multilínea antes de saltar.
 - **Pendiente de prueba manual de Matsuki:** escribir en Amanda (Hyprland) y Quinn con teclas muertas y acentos, probar arrastre visual de selección cruzando tablas/callouts, y decidir cuándo retirar el respaldo web.
+
+### Commit Etapa 1 — QA y correcciones
+- Se agregó soporte `__negrita__` y `_cursiva_` protegiendo `snake_case`.
+- QA adversario detectó y se corrigieron:
+  1. `ChangeSet.invert` en `EditorTransaction.kt`: clamping seguro de `oldTo` cuando `ch.from > originalDoc.length`.
+  2. `InlineMarkdown.kt`: se detectan primero los rangos de código en línea para ignorar formato literal dentro de backticks.
+  3. `MarkdownCodec.kt`: `splitTableCells` conserva `\` final si `escaped` queda en `true`.
+- Pruebas añadidas: casos borde, ida y vuelta de todos los `.md` en `notas/` y `docs/`, underscore sin romper `snake_case` y código literal. Todas en verde.
