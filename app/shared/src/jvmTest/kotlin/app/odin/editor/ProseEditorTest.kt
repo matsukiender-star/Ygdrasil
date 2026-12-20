@@ -75,5 +75,15 @@ class ProseEditorTest {
 
         // toggleTaskAtLine con indentación
         assertEquals("  - [x] Tarea", ProseEditing.toggleTaskAtLine("  - [ ] Tarea", 2))
+
+        // toggleWrap sobre un encabezado nunca envuelve los `#`
+        val (hWrapped, _) = ProseEditing.toggleWrap("## Título", 0, 9, "**")
+        assertEquals("## **Título**", hWrapped)
+
+        // ProseBoundary blinda bloques especiales: escribir `a` o `@` antes de un callout/tabla no los desarma
+        val raw = app.odin.core.editor.ProseBoundary.restore("a", hasPrevSpecial = false, hasNextSpecial = true)
+        val combined = raw + "> [!leer] Sala\n> Texto. ^b-123"
+        val doc = app.odin.core.editor.MarkdownCodec.parse(combined)
+        assertTrue(doc.segments.any { it is app.odin.core.editor.Segment.Callout })
     }
 }

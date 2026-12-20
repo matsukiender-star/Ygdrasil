@@ -71,3 +71,14 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
   - `db14228` Etapa 6
 - Todos los archivos nuevos del editor están muy por debajo de 700–800 líneas (máximo 284 líneas).
 - Compilación de Android (`:app:android:assembleDebug`) en ejecución; pendiente de prueba a mano de Matsuki en Amanda (Hyprland) y Quinn.
+
+### Correcciones tras prueba visual de Matsuki (20-12-2026)
+- `ProseBoundary.kt`: blinda los `\n\n` estructurales alrededor de bloques especiales para que escribir antes/después de una tabla o callout nunca lo desarme ni exponga `^b-`, y elimina los espacios gigantes con un separador clickeable de `10.dp`.
+- `ProseEditing.kt`: `toggleWrap` envuelve solo el texto del encabezado (`## **Título**`), nunca `**## Título**`; `handleEnter` funciona también en medio de línea.
+- `ProsePiece.kt`: viñetas (`• `) y casillas tipográficas planas (`☐ ` / `☑ `, sin emoji azul), encabezados con `# ` oculto salvo si el cursor toca el marcador, `NumPadEnter` y `Ctrl+V` de imágenes (`readClipboardImagePng()`).
+- `MentionSupport.kt`: `MentionSearchPopup` anclado al bloque activo, chips de filtro por categoría, soporte `@criatura dragón` y lista scrollable sin límite de 8 resultados.
+- `TablePiece.kt`: word-wrap multilínea en celdas (convierte `\n` en espacio) y botón `Eliminar`.
+- `CalloutPiece.kt`: sin duplicar título `Leer en voz alta`, placeholder sutil y botón `×` para eliminar.
+- `ImagePiece.kt`: carga real de `ImageBitmap` con `LocalImageLoader` y botón `×` para eliminar.
+- `EditorContextMenu.kt`: barra en `FlowRow` (sin recortarse y sin emoji azul) con botón `Imagen`.
+- `NativeFreeEditor.kt`: `CodeBlockPiece` con cabecera de lenguaje, botón `Copiar` y botón `×` para eliminar.

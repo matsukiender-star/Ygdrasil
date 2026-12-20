@@ -28,8 +28,10 @@ import app.odin.ui.kit.Yg
 
 /**
  * Tarjeta editable para callouts / cajas de rol.
- * El id `^b-xxxx` nunca se muestra y se conserva al editar título o cuerpo.
- * En cajas `cd` muestra el botón «Tirar».
+ * - El id `^b-xxxx` nunca se muestra y se conserva al editar título o cuerpo.
+ * - No duplica el título por defecto (`Leer en voz alta`).
+ * - En cajas `cd` muestra el botón «Tirar».
+ * - Botón `×` accesible para eliminar el bloque (recuperable con `Ctrl+Z`).
  */
 @Composable
 internal fun CalloutPiece(
@@ -37,6 +39,7 @@ internal fun CalloutPiece(
     selected: Boolean,
     onChange: (title: String, body: String) -> Unit,
     onRoll: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
@@ -56,12 +59,14 @@ internal fun CalloutPiece(
         CalloutKind.CLIP -> "Recorte"
         CalloutKind.OTHER -> segment.tag
     }
-    val titleState = remember(segment.blockId) { TextFieldState(segment.title) }
+    val initialTitle = if (segment.title.equals(label, ignoreCase = true)) "" else segment.title
+    val titleState = remember(segment.blockId) { TextFieldState(initialTitle) }
     val bodyState = remember(segment.blockId) { TextFieldState(segment.body) }
 
     LaunchedEffect(segment.title) {
-        if (titleState.text.toString() != segment.title) {
-            titleState.edit { replace(0, length, segment.title) }
+        val norm = if (segment.title.equals(label, ignoreCase = true)) "" else segment.title
+        if (titleState.text.toString() != norm && titleState.text.toString() != segment.title) {
+            titleState.edit { replace(0, length, norm) }
         }
     }
     LaunchedEffect(segment.body) {
@@ -72,7 +77,7 @@ internal fun CalloutPiece(
     LaunchedEffect(titleState.text.toString(), bodyState.text.toString()) {
         val t = titleState.text.toString()
         val b = bodyState.text.toString()
-        if (t != segment.title || b != segment.body) onChange(t, b)
+        if (t != initialTitle || b != segment.body) onChange(t, b)
     }
 
     Column(
@@ -89,12 +94,17 @@ internal fun CalloutPiece(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             YText(label.uppercase(), style = Yg.type.small, color = accent)
-            BasicTextField(
-                state = titleState,
-                modifier = Modifier.weight(1f),
-                textStyle = Yg.type.heading.copy(color = colors.text),
-                cursorBrush = SolidColor(colors.accent),
-            )
+            Box(Modifier.weight(1f)) {
+                if (titleState.text.isEmpty()) {
+                    YText("Título opcional…", style = Yg.type.small, color = colors.muted)
+                }
+                BasicTextField(
+                    state = titleState,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = Yg.type.heading.copy(color = colors.text),
+                    cursorBrush = SolidColor(colors.accent),
+                )
+            }
             if (segment.kind == CalloutKind.CHECK) {
                 Box(
                     Modifier
@@ -105,6 +115,15 @@ internal fun CalloutPiece(
                 ) {
                     YText("Tirar", style = Yg.type.small, color = accent)
                 }
+            }
+            Box(
+                Modifier
+                    .focusProperties { canFocus = false }
+                    .border(1.dp, colors.line, YShape)
+                    .clickable(role = Role.Button, onClick = onDelete)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                YText("×", style = Yg.type.small, color = colors.danger)
             }
         }
         BasicTextField(

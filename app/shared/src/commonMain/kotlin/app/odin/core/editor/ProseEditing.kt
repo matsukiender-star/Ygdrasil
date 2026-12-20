@@ -17,8 +17,14 @@ object ProseEditing {
     fun toggleWrap(text: String, selStart: Int, selEnd: Int, mark: String): Pair<String, EditorSelection> {
         val rawStart = minOf(selStart, selEnd)
         val rawEnd = maxOf(selStart, selEnd)
-        val from = rawStart.coerceIn(0, text.length)
-        val to = rawEnd.coerceIn(from, text.length)
+        var from = rawStart.coerceIn(0, text.length)
+        var to = rawEnd.coerceIn(from, text.length)
+        // Si la selección empieza al inicio de un encabezado (`## Título`), envolver solo el texto.
+        val ls = lineStartAt(text, from)
+        val heading = HEADING_LINE.find(text.substring(ls, minOf(text.length, ls + 8)))
+        if (heading != null && from <= ls + heading.value.length - 1 && to > ls + heading.value.length) {
+            from = ls + heading.value.length
+        }
         val mLen = mark.length
         val hasBefore = from >= mLen && text.substring(from - mLen, from) == mark
         val hasAfter = to + mLen <= text.length && text.substring(to, to + mLen) == mark
@@ -62,7 +68,6 @@ object ProseEditing {
         val pos = cursor.coerceIn(0, text.length)
         val ls = lineStartAt(text, pos)
         val le = lineEndAt(text, pos)
-        if (pos < le) return null
         val line = text.substring(ls, le)
 
         LIST_TASK.matchEntire(line)?.let { m ->

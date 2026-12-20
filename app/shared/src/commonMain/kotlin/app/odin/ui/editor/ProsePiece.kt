@@ -16,6 +16,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -36,9 +38,10 @@ import app.odin.ui.kit.Yg
 
 /**
  * Campo de prosa único basado en `BasicTextField(TextFieldState)`.
- * Aplica estilos inline de Markdown y oculta delimitadores por elemento cuando el cursor
- * está fuera de ese elemento (borrándolos en orden inverso y sin solapamientos en
- * `OutputTransformation`). No muta el texto subyacente ni interfiere con IME/teclas muertas.
+ * - Oculta delimitadores por elemento (`**`, `*`, `~~`, `` ` ``, `# `) cuando el cursor está fuera.
+ * - Muestra viñetas (`• `) y casillas tipográficas planas (`☐ ` / `☑ `, sin emoji azul).
+ * - Maneja `Enter` / `NumPadEnter` para continuar listas/casillas/citas y `Tab`/`Shift+Tab`.
+ * - Maneja `Ctrl+V` de imágenes mediante [onPasteImage].
  */
 @Composable
 internal fun ProsePiece(
@@ -48,6 +51,7 @@ internal fun ProsePiece(
     onSelectionChange: (Int, Int) -> Unit,
     onBoundaryKey: (Key, Boolean) -> Boolean,
     onMentionQuery: (String?) -> Unit,
+    onPasteImage: () -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
@@ -70,7 +74,7 @@ internal fun ProsePiece(
         if (cur != text) onTextChange(cur)
         val cursor = state.selection.end.coerceIn(0, cur.length)
         val before = cur.substring(0, cursor)
-        val at = Regex("@([^\\s@\\[\\]()]*)$").find(before)
+        val at = Regex("@([^\\n@\\[\\]()]*)$").find(before)
         onMentionQuery(at?.groupValues?.get(1))
     }
 
@@ -100,21 +104,63 @@ internal fun ProsePiece(
                             addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cStart, cEnd)
                         }
                         InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.muted), cStart, cEnd)
+                        InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.muted), cStart, cEnd)
                         else -> Unit
                     }
                 }
             }
-            // Ocultar marcadores de elementos inactivos (fusionando rangos solapados y borrando de atrás hacia adelante).
-            val toHide = mergeRanges(
-                spans.filter { !it.containsCursor(curStart, curEnd) && it.kind != InlineKind.TASK_OPEN && it.kind != InlineKind.TASK_DONE }
-                    .flatMap { it.hiddenRanges }
-                    .map { it.first.coerceIn(0, length) until (it.last + 1).coerceIn(0, length) }
-                    .filter { it.first <= it.last },
-            )
-            for (r in toHide.asReversed()) {
-                val s = r.first.coerceIn(0, length)
-                val e = (r.last + 1).coerceIn(s, length)
-                if (e > s) replace(s, e, "")
+            // Reemplazos visuales ordenados de atrás hacia adelante sin solapamientos.
+            data class Repl(val range: IntRange, val text: String)
+            val repls = mutableListOf<Repl>()
+            for (span in spans) {
+                when (span.kind) {
+                    InlineKind.BULLET -> {
+                        val hr = span.hiddenRanges.firstOrNull() ?: continue
+                        val s = hr.first.coerceIn(0, length)
+                        val e = (hr.last + 1).coerceIn(s, length)
+                        if (curStart > e || curEnd < s) {
+                            val raw = src.substring(s, e)
+                            val indent = raw.takeWhile { it == ' ' || it == '\t' }
+                            repls += Repl(s until e, "$indent• ")
+                        }
+                    }
+                    InlineKind.TASK_OPEN, InlineKind.TASK_DONE -> {
+                        val hr = span.hiddenRanges.firstOrNull() ?: continue
+                        val s = hr.first.coerceIn(0, length)
+                        val e = (hr.last + 1).coerceIn(s, length)
+                        val raw = src.substring(s, e)
+                        val indent = raw.takeWhile { it == ' ' || it == '\t' }
+                        val glyph = if (span.kind == InlineKind.TASK_DONE) "☑ " else "☐ "
+                        repls += Repl(s until e, "$indent$glyph")
+                    }
+                    InlineKind.HEADING -> {
+                        val hr = span.hiddenRanges.firstOrNull() ?: continue
+                        val s = hr.first.coerceIn(0, length)
+                        val e = (hr.last + 1).coerceIn(s, length)
+                        if (curStart > e || curEnd < s) {
+                            repls += Repl(s until e, "")
+                        }
+                    }
+                    else -> {
+                        if (!span.containsCursor(curStart, curEnd)) {
+                            for (hr in span.hiddenRanges) {
+                                val s = hr.first.coerceIn(0, length)
+                                val e = (hr.last + 1).coerceIn(s, length)
+                                if (e > s) repls += Repl(s until e, "")
+                            }
+                        }
+                    }
+                }
+            }
+            val sorted = repls.sortedByDescending { it.range.first }
+            var lastStart = Int.MAX_VALUE
+            for (r in sorted) {
+                val s = r.range.first.coerceIn(0, length)
+                val e = (r.range.last + 1).coerceIn(s, length)
+                if (e <= lastStart && e >= s) {
+                    replace(s, e, r.text)
+                    lastStart = s
+                }
             }
         }
     }
@@ -143,10 +189,13 @@ internal fun ProsePiece(
             }
             .onPreviewKeyEvent { ev ->
                 if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if ((ev.isCtrlPressed || ev.isMetaPressed) && ev.key == Key.V) {
+                    if (onPasteImage()) return@onPreviewKeyEvent true
+                }
                 val cur = state.text.toString()
                 val sel = state.selection
                 when (ev.key) {
-                    Key.Enter -> if (!ev.isShiftPressed && sel.collapsed) {
+                    Key.Enter, Key.NumPadEnter -> if (!ev.isShiftPressed && sel.collapsed) {
                         val res = ProseEditing.handleEnter(cur, sel.end)
                         if (res != null) {
                             val (next, nextSel) = res
@@ -177,19 +226,4 @@ internal fun ProsePiece(
         outputTransformation = outputTransform,
         onTextLayout = { getLayout -> textLayout = getLayout() },
     )
-}
-
-private fun mergeRanges(ranges: List<IntRange>): List<IntRange> {
-    if (ranges.isEmpty()) return emptyList()
-    val sorted = ranges.sortedBy { it.first }
-    val merged = mutableListOf(sorted.first())
-    for (r in sorted.drop(1)) {
-        val last = merged.last()
-        if (r.first <= last.last + 1) {
-            merged[merged.lastIndex] = last.first..maxOf(last.last, r.last)
-        } else {
-            merged += r
-        }
-    }
-    return merged
 }

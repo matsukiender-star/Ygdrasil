@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.odin.ui.editor
 
 import androidx.compose.foundation.background
@@ -5,12 +7,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.Role
@@ -19,7 +20,7 @@ import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 
-/** Acciones del menú contextual estilo Obsidian (Formato, Párrafo, Insertar). */
+/** Acciones de la barra y menú de formato/inserción del editor nativo. */
 internal enum class EditorMenuAction(val label: String, val group: String) {
     BOLD("Negrita (Ctrl+B)", "Formato"),
     ITALIC("Cursiva (Ctrl+I)", "Formato"),
@@ -32,13 +33,14 @@ internal enum class EditorMenuAction(val label: String, val group: String) {
     TASK("Lista de tareas", "Párrafo"),
     QUOTE("Cita", "Párrafo"),
     INSERT_TABLE("Insertar tabla", "Insertar"),
+    INSERT_IMAGE("Insertar imagen", "Insertar"),
     INSERT_READ("Caja: Leer en voz alta", "Insertar"),
     INSERT_CHECK("Caja: Prueba (CD)", "Insertar"),
     INSERT_SECRET("Caja: Secreto", "Insertar"),
     INSERT_CODE("Bloque de código", "Insertar"),
 }
 
-/** Barra/menú compacto sin componentes Material 3 que no roba el foco del editor. */
+/** Barra adaptable en `FlowRow` (nunca se corta a la derecha), sin Material 3 ni emojis de sistema. */
 @Composable
 internal fun EditorToolbar(
     onAction: (EditorMenuAction) -> Unit,
@@ -48,20 +50,24 @@ internal fun EditorToolbar(
     canRedo: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Yg.c
-    Row(
+    FlowRow(
         modifier
             .fillMaxWidth()
             .focusProperties { canFocus = false },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         ToolbarBtn("B") { onAction(EditorMenuAction.BOLD) }
         ToolbarBtn("I") { onAction(EditorMenuAction.ITALIC) }
         ToolbarBtn("S") { onAction(EditorMenuAction.STRIKE) }
+        ToolbarBtn("H1") { onAction(EditorMenuAction.H1) }
         ToolbarBtn("H2") { onAction(EditorMenuAction.H2) }
-        ToolbarBtn("•") { onAction(EditorMenuAction.BULLET) }
-        ToolbarBtn("☑") { onAction(EditorMenuAction.TASK) }
+        ToolbarBtn("• Lista") { onAction(EditorMenuAction.BULLET) }
+        ToolbarBtn("☐ Tarea") { onAction(EditorMenuAction.TASK) }
+        ToolbarBtn("Cita") { onAction(EditorMenuAction.QUOTE) }
         ToolbarBtn("Tabla") { onAction(EditorMenuAction.INSERT_TABLE) }
+        ToolbarBtn("Imagen") { onAction(EditorMenuAction.INSERT_IMAGE) }
         ToolbarBtn("Leer") { onAction(EditorMenuAction.INSERT_READ) }
         ToolbarBtn("CD") { onAction(EditorMenuAction.INSERT_CHECK) }
         ToolbarBtn("Secreto") { onAction(EditorMenuAction.INSERT_SECRET) }

@@ -89,7 +89,7 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
             val useNative = state.settings.useNativeEditor
             val web = if (page.mode == PageMode.FREE && !useNative) state.platform.webEditor() else null
             if (page.mode == PageMode.FREE && useNative) {
-                app.odin.ui.editor.NativeFreeEditor(c, ns, page, body, rev, { body = it }, roll, Modifier.weight(1f).fillMaxWidth())
+                app.odin.ui.editor.NativeFreeEditor(state, c, ns, page, body, rev, { body = it }, roll, Modifier.weight(1f).fillMaxWidth())
             } else if (web != null) WebFreeEditor(web, state, ns, c, page, body, rev, { body = it }, Modifier.weight(1f).fillMaxWidth())
             else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 if (page.mode == PageMode.BLOCKS) key(rev) { BlockEditor(body, { body = it }, c, ns, roll) }

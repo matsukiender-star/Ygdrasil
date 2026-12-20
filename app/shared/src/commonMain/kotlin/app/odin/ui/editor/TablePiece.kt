@@ -7,13 +7,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.SolidColor
@@ -28,13 +32,15 @@ import app.odin.ui.kit.Yg
 
 /**
  * Cuadrícula editable de Compose para tablas GFM.
- * Cada celda tiene su propio `TextFieldState`.
+ * - Texto multilínea con word-wrap dentro de cada celda (reemplaza `\n` por espacio para no romper GFM).
+ * - Controles de fila/columna y botón `Eliminar` para borrar la tabla en un clic.
  */
 @Composable
 internal fun TablePiece(
     segment: Segment.Table,
     selected: Boolean,
     onChange: (headers: List<String>, alignments: List<TableAlign>, rows: List<List<String>>) -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
@@ -80,7 +86,8 @@ internal fun TablePiece(
         }
         Row(
             Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             TableAction("+ Fila") {
                 val emptyRow = List(segment.headers.size) { "" }
@@ -91,7 +98,7 @@ internal fun TablePiece(
                     onChange(segment.headers, segment.alignments, segment.rows.dropLast(1))
                 }
             }
-            TableAction("+ Columna") {
+            TableAction("+ Col") {
                 onChange(
                     segment.headers + "Columna",
                     segment.alignments + TableAlign.NONE,
@@ -99,13 +106,15 @@ internal fun TablePiece(
                 )
             }
             if (segment.headers.size > 1) {
-                TableAction("− Columna") {
+                TableAction("− Col") {
                     val nextHeaders = segment.headers.dropLast(1)
                     val nextCols = nextHeaders.size
                     val nextAligns = List(nextCols) { segment.alignments.getOrElse(it) { TableAlign.NONE } }
                     onChange(nextHeaders, nextAligns, segment.rows.map { it.take(nextCols) })
                 }
             }
+            Spacer(Modifier.weight(1f))
+            TableAction("Eliminar", danger = true, onClick = onDelete)
         }
     }
 }
@@ -129,7 +138,11 @@ private fun TableCellField(
     BasicTextField(
         state = state,
         modifier = modifier,
-        lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
+        lineLimits = TextFieldLineLimits.MultiLine(),
+        inputTransformation = InputTransformation {
+            val s = toString()
+            if ('\n' in s) replace(0, length, s.replace('\n', ' '))
+        },
         textStyle = Yg.type.body.copy(
             color = colors.text,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
@@ -139,15 +152,17 @@ private fun TableCellField(
 }
 
 @Composable
-private fun TableAction(label: String, onClick: () -> Unit) {
+private fun TableAction(label: String, danger: Boolean = false, onClick: () -> Unit) {
     val colors = Yg.c
+    val borderColor = if (danger) colors.danger else colors.line
+    val textColor = if (danger) colors.danger else colors.muted
     Box(
         Modifier
             .focusProperties { canFocus = false }
-            .border(1.dp, colors.line, YShape)
+            .border(1.dp, borderColor, YShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
-        YText(label, style = Yg.type.small, color = colors.muted)
+        YText(label, style = Yg.type.small, color = textColor)
     }
 }
