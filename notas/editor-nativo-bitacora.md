@@ -57,3 +57,17 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 - `NativeFreeEditor.kt`: inserción de tabla/callout/código usando el offset global real del cursor y sincronización silenciosa por `ChangeSet.diff` sin mover cursor ni scroll.
 - `Settings.kt`, `SettingsAppearance.kt` y `PageEditor.kt`: interruptor `Editor de la Libreta: Nativo (Compose) / Web (respaldo)`.
 - Suite completa `:app:shared:jvmTest` en verde.
+
+### Commit Etapa 7 — Cierre y seguimiento de versiones
+- Checklist de paridad actualizado en `docs/superpowers/plans/editor-nativo.md`.
+- Historial de commits en `v040-editor-nativo`:
+  - `cbfe6b5` base v0.3.5
+  - `8794806` Etapa 0
+  - `499348f` Etapa 1 (+ QA)
+  - `b29d2ae` Etapa 2 (+ QA)
+  - `2411e5d` Etapa 3 (+ QA)
+  - `876bac4` Etapa 4
+  - `77dc8ff` Etapa 5
+  - `db14228` Etapa 6
+- Todos los archivos nuevos del editor están muy por debajo de 700–800 líneas (máximo 284 líneas).
+- Compilación de Android (`:app:android:assembleDebug`) en ejecución; pendiente de prueba a mano de Matsuki en Amanda (Hyprland) y Quinn.

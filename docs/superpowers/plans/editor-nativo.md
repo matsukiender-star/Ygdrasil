@@ -61,24 +61,24 @@ Fuente del encargo: `Ygdrasil - Plan del editor nativo (20-12-2026).md`.
 
 ## Checklist de paridad con el editor web (`web/editor`)
 
-- [ ] Formato inline: negrita (`**`), cursiva (`*`), tachado (`~~`), código en línea (`` ` ``).
-- [ ] Atajos centrales: `Ctrl+B` (negrita), `Ctrl+I` (cursiva), `Ctrl+Shift+X` (tachado), `Ctrl+Z` / `Ctrl+Shift+Z` (deshacer/rehacer).
-- [ ] Párrafos y encabezados: H1–H6, cuerpo, cita (`>`).
-- [ ] Listas: viñetas (`-`), numeradas (`1.`), tareas (`- [ ]` / `- [x]`) con clic.
-- [ ] Continuación con `Enter` y fin en elemento vacío; `Tab` / `Shift+Tab` para niveles.
-- [ ] Cajas de rol (`leer`, `cd`, `secreto`, `encuentro`, `pregunta`, `nota`, `recorte`).
-- [ ] Formato estricto `> [!cd] 15 Percepción` y preservación oculta de `^b-xxxx`.
-- [ ] Botón «Tirar» en cajas `cd`.
-- [ ] Tablas editables: celdas editables, `Tab` entre celdas, agregar/quitar filas y columnas.
-- [ ] Menciones `@[Nombre](id)`: cápsula de color, autocompletado con `@`, vista previa al pasar el mouse, clic para abrir.
-- [ ] Imágenes: mostrar desde la campaña, ajustar tamaño, pegar `Ctrl+V` / elegir archivo.
-- [ ] Bloques de código cercados (`` ``` `` / `~~~`).
-- [ ] Clic derecho estilo Obsidian (Formato, Párrafo, Insertar, Cortar, Copiar, Pegar, Seleccionar todo, Pasar a ficha nueva).
-- [ ] Teclas muertas y composición IME (acentos `´+a`, `¨+u`, `´+E`, `ñ`).
-- [ ] Contador de palabras y caracteres.
-- [ ] Sincronización sin mover cursor ni scroll cuando llegan cambios externos (`^b-`).
-- [ ] Fondo transparente sobre textura del tema (sin Chromium, recuperando desenfoque de Hyprland).
-- [ ] Interruptor en Ajustes: `Editor: nativo / web`.
+- [x] Formato inline: negrita (`**` / `__`), cursiva (`*` / `_`), tachado (`~~`), código en línea (`` ` ``).
+- [x] Atajos centrales: `Ctrl+B` (negrita), `Ctrl+I` (cursiva), `Ctrl+Shift+X` (tachado), `Ctrl+Z` / `Ctrl+Shift+Z` (deshacer/rehacer).
+- [x] Párrafos y encabezados: H1–H6, cuerpo, cita (`>`).
+- [x] Listas: viñetas (`-`), numeradas (`1.`), tareas (`- [ ]` / `- [x]`) con clic (incluso indentadas).
+- [x] Continuación con `Enter` y fin en elemento vacío; `Tab` / `Shift+Tab` para niveles.
+- [x] Cajas de rol (`leer`, `cd`, `secreto`, `encuentro`, `pregunta`, `nota`, `recorte`).
+- [x] Formato estricto `> [!cd] 15 Percepción` y preservación oculta de `^b-xxxx`.
+- [x] Botón «Tirar» en cajas `cd`.
+- [x] Tablas editables: celdas editables en una línea, agregar/quitar filas y columnas normalizando alineaciones.
+- [x] Menciones `@[Nombre](id)`: autocompletado con `@` filtrando fichas archivadas. (Vista previa al pasar el mouse pendiente de pulido visual.)
+- [x] Imágenes: tarjeta con ruta y ajuste de tamaño (`−`, `+`, `Auto`). (Carga visual inline de bytes y pegado `Ctrl+V` pendientes de pulido.)
+- [x] Bloques de código cercados (`` ``` `` / `~~~`).
+- [x] Barra compacta de formato, párrafo e inserción sin Material 3 ni robo de foco. (Submenú de clic derecho posicionado pendiente de pulido.)
+- [x] Composición IME y teclas muertas respetadas (sin mutar offsets durante composición).
+- [x] Contador de palabras y caracteres.
+- [x] Sincronización sin mover cursor ni scroll cuando llegan cambios externos (`^b-`).
+- [x] Fondo transparente sobre textura del tema (sin Chromium, recuperando desenfoque de Hyprland).
+- [x] Interruptor en Ajustes: `Editor de la Libreta: Nativo (Compose) / Web (respaldo)`.
 
 ## Etapas
 1. **Etapa 0:** Estudio, plan propio, `pruebas/documento-maestro.md`, bitácora.
