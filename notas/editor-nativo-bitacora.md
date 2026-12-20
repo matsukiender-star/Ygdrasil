@@ -38,3 +38,10 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
   2. `ProseEditing.kt`: `Shift+Tab` acotado a `start` para no mover el cursor a la línea anterior.
   3. `ProseEditing.kt`: `toggleWrap` normaliza selecciones invertidas (`selStart > selEnd`).
 - Pruebas añadidas en `ProseEditorTest.kt` (atajos, escritura letra por letra, acentos NFC, rendimiento 20k palabras y regresiones QA). Todas en verde.
+
+### Commit Etapa 3 — QA y correcciones
+- Piezas especiales: `TablePiece.kt`, `CalloutPiece.kt`, `ImagePiece.kt`, `MentionSupport.kt`, `EditorContextMenu.kt` + `SpecialPiecesTest.kt`.
+- QA adversario detectó y se corrigieron:
+  1. `TablePiece.kt`: `− Columna` usa `it.take(nextCols)` y normaliza `alignments`; celdas con `TextFieldLineLimits.SingleLine`.
+  2. `CalloutPiece.kt`: `remember(segment.blockId)` en `titleState`/`bodyState` para evitar arrastrar texto al reutilizar slots.
+  3. `ImagePiece.kt`: botón `Auto` para regresar a `widthPx = null` (`![alt](ruta)`).
