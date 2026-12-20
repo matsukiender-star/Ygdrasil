@@ -42,6 +42,13 @@ internal fun AppearanceSettings(state: AppState) {
     YPicker("Fondo base", settings.base.label, BaseTheme.entries, { it.label }, { state.changeAppSettings(settings.copy(base = it)) })
     YPicker("Tamaño de letra", settings.scale.label, UiScale.entries, { it.label }, { state.changeAppSettings(settings.copy(scale = it)) })
     YPicker("Tono del fondo", settings.backdrop.label, Backdrop.entries, { it.label }, { state.changeAppSettings(settings.copy(backdrop = it)) })
+    YPicker(
+        "Editor de la Libreta",
+        if (settings.useNativeEditor) "Nativo (Compose)" else "Web (respaldo)",
+        listOf(true, false),
+        { if (it) "Nativo (Compose)" else "Web (respaldo)" },
+        { state.changeAppSettings(settings.copy(useNativeEditor = it)) },
+    )
     YText("Color de acento", style = Yg.type.small, color = colors.muted)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Accent.entries.forEach { accent ->

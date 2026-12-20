@@ -63,7 +63,12 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // el título en su fila, a todo lo ancho; en el libro lo muestra la propia vista
         if (!book) YTextField(title, { title = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) flush() }, label = "Título")
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             ModeSwitch(
                 listOf("Bloques", "Libre", "Libro"),
                 if (book) 2 else if (page.mode == PageMode.BLOCKS) 0 else 1,
@@ -76,16 +81,21 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
                 }
             }
             ModeSwitch(listOf("Preparar", "Mesa"), 0) { if (it == 1) { flush(); state.sessionUi.startPage(page) } }
+            PageTools(state, ns, c, page, book, ::flush)
         }
         ConflictNotice(state, ns, c, page)
-        PageTools(state, ns, c, page, book, ::flush)
         if (book) BookView(title, body, c, ns, roll, Modifier.weight(1f))
         else {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            val useNative = state.settings.useNativeEditor
+            val web = if (page.mode == PageMode.FREE && !useNative) state.platform.webEditor() else null
+            if (page.mode == PageMode.FREE && useNative) {
+                app.odin.ui.editor.NativeFreeEditor(c, ns, page, body, rev, { body = it }, roll, Modifier.weight(1f).fillMaxWidth())
+            } else if (web != null) WebFreeEditor(web, state, ns, c, page, body, rev, { body = it }, Modifier.weight(1f).fillMaxWidth())
+            else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 if (page.mode == PageMode.BLOCKS) key(rev) { BlockEditor(body, { body = it }, c, ns, roll) }
                 else FreeEditor(body, { body = it }, c, ns)
             }
-            if (page.mode == PageMode.FREE) Mentions(ns, c, body)
+            if (page.mode == PageMode.FREE && !useNative) Mentions(ns, c, body)
         }
     }
 }

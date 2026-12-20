@@ -51,3 +51,9 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 
 ### Commit Etapa 5 — Selección multi-pieza y pruebas
 - `PageSelectionOps.kt` + `PageSelectionTest.kt`: copiar/pegar entre mitad de párrafo y celda de tabla, cortar tabla y deshacer, selección invertida (`anchor > head`), negrita multi-pieza y pegado de Markdown compuesto. En verde.
+
+### Commit Etapa 6 — Historial, guardado silencioso y Ajustes
+- `EditorHistory.kt`: limpieza de warning `prev!!`, agrupación con `timestampMs = nowMillis()`.
+- `NativeFreeEditor.kt`: inserción de tabla/callout/código usando el offset global real del cursor y sincronización silenciosa por `ChangeSet.diff` sin mover cursor ni scroll.
+- `Settings.kt`, `SettingsAppearance.kt` y `PageEditor.kt`: interruptor `Editor de la Libreta: Nativo (Compose) / Web (respaldo)`.
+- Suite completa `:app:shared:jvmTest` en verde.
