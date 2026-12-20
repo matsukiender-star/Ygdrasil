@@ -45,3 +45,6 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
   1. `TablePiece.kt`: `− Columna` usa `it.take(nextCols)` y normaliza `alignments`; celdas con `TextFieldLineLimits.SingleLine`.
   2. `CalloutPiece.kt`: `remember(segment.blockId)` en `titleState`/`bodyState` para evitar arrastrar texto al reutilizar slots.
   3. `ImagePiece.kt`: botón `Auto` para regresar a `widthPx = null` (`![alt](ruta)`).
+
+### Commit Etapa 4 — Navegación y pruebas
+- `EditorNavigation.kt` + `EditorNavigationTest.kt`: matriz de navegación con piezas especiales consecutivas (`Tabla → Callout → Imagen → Código`), selección previa al borrado con `Backspace`/`Delete` y recorrido completo de ida y vuelta en `pruebas/documento-maestro.md`. En verde.
