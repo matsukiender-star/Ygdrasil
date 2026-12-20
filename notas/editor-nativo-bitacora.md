@@ -98,3 +98,8 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 ### Segunda revisión de Claude (20-12-2026)
 - Se eliminó `EditorHistory.rebaseExternal` y ahora `NativeFreeEditor` llama `history.clear()` cuando llega un cambio externo (como `^b-` del guardado), evitando al 100% que `↶` aplique ediciones viejas sobre offsets desplazados.
 - `AuditoriaFixTest.kt` actualizado para probar 3 ediciones seguidas + `Blocks.ensureIds` + `history.clear()`. En verde.
+
+### Tercera revisión de Claude (20-12-2026)
+- `ProseBoundary.remapAfterExternalEdit`: remapea `cursor` y `activeSelection` convirtiendo local -> global -> `ChangeSet.diff` -> nuevo segmento -> local, evitando que los botones de párrafo actúen en otra línea tras un `Ctrl+Z` de la app o la inyección de `^b-`.
+- `NativeFreeEditor.focusEndOfDocument`: clic en el espacio vacío debajo del texto (o al final del `Column`) enfoca el último bloque de prosa con el cursor al final (o agrega un párrafo si la página termina en bloque especial).
+- Pruebas añadidas en `AuditoriaFixTest.kt` (`thirdReview_*`). Suite completa `:app:shared:jvmTest` en verde.

@@ -3,6 +3,7 @@ package app.odin.ui.editor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,28 +86,63 @@ internal fun NativeFreeEditor(
     var cursor by remember(page.id) { mutableStateOf(PieceCursor(0, 0)) }
     var activeSelection by remember(page.id) { mutableStateOf(EditorSelection(0, 0)) }
     var pendingSelection by remember(page.id) { mutableStateOf<Pair<Int, TextRange>?>(null) }
+    var pendingFocusIndex by remember(page.id) { mutableStateOf<Int?>(null) }
     var focusedIsProse by remember(page.id) { mutableStateOf(true) }
     var mentionState by remember(page.id) { mutableStateOf<Pair<Int, MentionTrigger>?>(null) }
     var expandedEmptyGap by remember(page.id) { mutableStateOf<Int?>(null) }
     val scroll = rememberScrollState()
     val requesters = remember(page.id) { mutableMapOf<Int, FocusRequester>() }
 
+    LaunchedEffect(pendingFocusIndex) {
+        val target = pendingFocusIndex ?: return@LaunchedEffect
+        requesters[target]?.requestFocus()
+        pendingFocusIndex = null
+    }
+
     fun applyMarkdown(next: String, recordHistory: Boolean = true, userEvent: String = "input.type") {
         if (next == doc.markdown) return
         val prev = doc.markdown
+        val nextDoc = MarkdownCodec.parse(next)
         if (recordHistory) {
             history.record(prev, next, activeSelection, activeSelection, userEvent, timestampMs = nowMillis())
             historyVersion++
+            doc = nextDoc
         } else {
-            // Al llegar un cambio externo (p. ej. `^b-` del guardado), vaciamos el historial
-            // para no aplicar ediciones viejas sobre offsets desplazados.
+            // Al llegar un cambio externo (p. ej. `^b-` del guardado o Ctrl+Z de la app):
+            // 1) vaciamos el historial para no aplicar ediciones viejas sobre offsets desplazados.
+            // 2) remapeamos cursor/selección local -> global -> diff -> nuevo segmento -> local.
+            val (nextCursor, nextSel) = ProseBoundary.remapAfterExternalEdit(doc, nextDoc, cursor, activeSelection)
             history.clear()
-            val diff = ChangeSet.diff(prev, next)
-            activeSelection = activeSelection.map(diff)
+            cursor = nextCursor
+            activeSelection = nextSel
+            pendingSelection = nextCursor.segmentIndex to TextRange(nextSel.start, nextSel.end)
             historyVersion++
+            doc = nextDoc
         }
-        doc = MarkdownCodec.parse(next)
         onBody(next)
+    }
+
+    fun focusEndOfDocument() {
+        if (doc.segments.isEmpty()) {
+            cursor = PieceCursor(0, 0)
+            activeSelection = EditorSelection(0, 0)
+            pendingSelection = 0 to TextRange(0, 0)
+            focusedIsProse = true
+            requesters[0]?.requestFocus()
+        } else if (doc.segments.last() is Segment.Prose) {
+            val lastIdx = doc.segments.lastIndex
+            val lastSeg = doc.segments[lastIdx]
+            val hasPrev = lastIdx > 0 && doc.segments[lastIdx - 1] !is Segment.Prose
+            val endPos = ProseBoundary.strip(lastSeg.raw, hasPrev, false).length
+            cursor = PieceCursor(lastIdx, endPos)
+            activeSelection = EditorSelection(endPos, endPos)
+            pendingSelection = lastIdx to TextRange(endPos, endPos)
+            focusedIsProse = true
+            requesters[lastIdx]?.requestFocus()
+        } else {
+            applyMarkdown(doc.markdown + "\n\n", recordHistory = false, userEvent = "external")
+            pendingFocusIndex = doc.segments.lastIndex
+        }
     }
 
     LaunchedEffect(body, rev) {
@@ -251,7 +287,17 @@ internal fun NativeFreeEditor(
             canRedo = canRedo,
         )
         Column(
-            Modifier.weight(1f).fillMaxWidth().border(1.dp, colors.line, YShape).verticalScroll(scroll).padding(16.dp),
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .border(1.dp, colors.line, YShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = ::focusEndOfDocument,
+                )
+                .verticalScroll(scroll)
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             renderSegments.forEachIndexed { idx, seg ->
@@ -366,6 +412,17 @@ internal fun NativeFreeEditor(
                     }
                 }
             }
+            // Zona clickeable debajo del texto para enfocar el último bloque de prosa al final.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(120.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = ::focusEndOfDocument,
+                    ),
+            )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             YText(

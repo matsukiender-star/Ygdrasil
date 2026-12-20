@@ -97,4 +97,63 @@ class AuditoriaFixTest {
         val (out, _) = ProseEditing.indentList("Párrafo normal", 0, 0, outdent = false)
         assertEquals("Párrafo normal", out)
     }
+
+    @Test
+    fun thirdReview_externalUndoRemovingCalloutRemapsCursorAndParagraphButtonHitsRightLine() {
+        val before = "Intro\n\n> [!leer] Sala\n> Texto.\n\n- [ ] tarea boton\n- dos\nultima linea"
+        val after = "Intro\n\n- [ ] tarea boton\n- dos\nultima linea"
+        val prevDoc = MarkdownCodec.parse(before)
+        val nextDoc = MarkdownCodec.parse(after)
+
+        val segIdx = prevDoc.segments.indexOfLast { it is Segment.Prose }
+        val seg = prevDoc.segments[segIdx]
+        val prevDisplay = ProseBoundary.strip(seg.raw, hasPrevSpecial = true, hasNextSpecial = false)
+        val cursorOffsetInDisplay = prevDisplay.indexOf("ultima linea") + 3
+
+        val (newCursor, newSel) = ProseBoundary.remapAfterExternalEdit(
+            prevDoc = prevDoc,
+            nextDoc = nextDoc,
+            cursor = app.odin.core.editor.PieceCursor(segIdx, cursorOffsetInDisplay),
+            activeSelection = EditorSelection(cursorOffsetInDisplay, cursorOffsetInDisplay),
+        )
+        assertEquals(0, newCursor.segmentIndex)
+        val (quoted, _) = ProseEditing.toggleLinePrefix(nextDoc.markdown, newSel.start, newSel.end, "> ")
+        assertTrue(quoted.contains("- [ ] tarea boton"))
+        assertTrue(quoted.contains("- dos"))
+        assertTrue(quoted.endsWith("> ultima linea"))
+    }
+
+    @Test
+    fun thirdReview_externalBlockIdInjectionRemapsCursorWithoutDrifting() {
+        val before = "> [!cd] 15 Percepción\n> Texto.\n\nLinea final"
+        val after = Blocks.ensureIds(before) { "b-id9999" }
+        val prevDoc = MarkdownCodec.parse(before)
+        val nextDoc = MarkdownCodec.parse(after)
+
+        val segIdx = prevDoc.segments.indexOfLast { it is Segment.Prose }
+        val prevDisplay = ProseBoundary.strip(prevDoc.segments[segIdx].raw, hasPrevSpecial = true, hasNextSpecial = false)
+        val localPos = prevDisplay.indexOf("final")
+
+        val (newCursor, newSel) = ProseBoundary.remapAfterExternalEdit(
+            prevDoc = prevDoc,
+            nextDoc = nextDoc,
+            cursor = app.odin.core.editor.PieceCursor(segIdx, localPos),
+            activeSelection = EditorSelection(localPos, localPos),
+        )
+        val newDisplay = ProseBoundary.strip(nextDoc.segments[newCursor.segmentIndex].raw, hasPrevSpecial = true, hasNextSpecial = false)
+        assertEquals(localPos, newSel.start)
+        assertEquals("final", newDisplay.substring(newSel.start))
+    }
+
+    @Test
+    fun thirdReview_emptyDocRemapStaysAtZero() {
+        val prevDoc = MarkdownCodec.parse("Algo")
+        val nextDoc = MarkdownCodec.parse("")
+        val (c, s) = ProseBoundary.remapAfterExternalEdit(
+            prevDoc, nextDoc, app.odin.core.editor.PieceCursor(0, 2), EditorSelection(2, 2),
+        )
+        assertEquals(0, c.segmentIndex)
+        assertEquals(0, s.start)
+        assertEquals(0, s.end)
+    }
 }

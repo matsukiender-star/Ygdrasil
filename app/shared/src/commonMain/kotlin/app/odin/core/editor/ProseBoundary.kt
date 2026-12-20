@@ -56,4 +56,45 @@ object ProseBoundary {
         val suffix = if (hasNextSpecial) "\n".repeat(if (trail > 0) trail else 2) else ""
         return prefix + edited + suffix
     }
+
+    /**
+     * Remapea `cursor` y `activeSelection` (locales al `display` de su segmento)
+     * a través de un cambio externo (`Ctrl+Z` de la app o inyección de `^b-xxxx` al guardar).
+     * Convierte local -> global en [prevDoc], aplica [ChangeSet.diff], busca el nuevo
+     * segmento en [nextDoc] y convierte global -> local en su `display`.
+     */
+    fun remapAfterExternalEdit(
+        prevDoc: EditorDocument,
+        nextDoc: EditorDocument,
+        cursor: PieceCursor,
+        activeSelection: EditorSelection,
+    ): Pair<PieceCursor, EditorSelection> {
+        if (nextDoc.segments.isEmpty()) return PieceCursor(0, 0) to EditorSelection(0, 0)
+
+        val prevSeg = prevDoc.segments.getOrNull(cursor.segmentIndex)
+        val globalStart: Int
+        val globalEnd: Int
+        if (prevSeg != null) {
+            val hasPrev = cursor.segmentIndex > 0 && prevDoc.segments[cursor.segmentIndex - 1] !is Segment.Prose
+            val lead = if (prevSeg is Segment.Prose) leadingStripLength(prevSeg.raw, hasPrev) else 0
+            globalStart = (prevSeg.start + lead + activeSelection.start).coerceIn(0, prevDoc.markdown.length)
+            globalEnd = (prevSeg.start + lead + activeSelection.end).coerceIn(globalStart, prevDoc.markdown.length)
+        } else {
+            globalStart = 0
+            globalEnd = 0
+        }
+
+        val diff = ChangeSet.diff(prevDoc.markdown, nextDoc.markdown)
+        val newGlobalStart = diff.mapPos(globalStart, assoc = -1)
+        val newGlobalEnd = diff.mapPos(globalEnd, assoc = 1).coerceAtLeast(newGlobalStart)
+        val newIdx = nextDoc.segmentIndexAt(newGlobalEnd).coerceIn(0, nextDoc.segments.lastIndex)
+        val newSeg = nextDoc.segments[newIdx]
+        val newHasPrev = newIdx > 0 && nextDoc.segments[newIdx - 1] !is Segment.Prose
+        val newHasNext = newIdx < nextDoc.segments.lastIndex && nextDoc.segments[newIdx + 1] !is Segment.Prose
+        val newLead = if (newSeg is Segment.Prose) leadingStripLength(newSeg.raw, newHasPrev) else 0
+        val newDisplayLen = if (newSeg is Segment.Prose) strip(newSeg.raw, newHasPrev, newHasNext).length else newSeg.length
+        val localStart = (newGlobalStart - newSeg.start - newLead).coerceIn(0, newDisplayLen)
+        val localEnd = (newGlobalEnd - newSeg.start - newLead).coerceIn(localStart, newDisplayLen)
+        return PieceCursor(newIdx, localEnd) to EditorSelection(localStart, localEnd)
+    }
 }
