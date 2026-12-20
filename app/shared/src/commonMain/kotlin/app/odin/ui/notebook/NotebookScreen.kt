@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,5 +44,6 @@ private fun PageCenter(state: AppState, ns: NotebookState, c: Campaign) {
         }
         return
     }
-    PageEditor(state, ns, c, page)
+    // Cada página con su propio estado: sin esto el editor de la anterior escribía su texto en la nueva.
+    key(page.id) { PageEditor(state, ns, c, page) }
 }
