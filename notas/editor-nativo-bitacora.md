@@ -29,3 +29,12 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
   2. `InlineMarkdown.kt`: se detectan primero los rangos de código en línea para ignorar formato literal dentro de backticks.
   3. `MarkdownCodec.kt`: `splitTableCells` conserva `\` final si `escaped` queda en `true`.
 - Pruebas añadidas: casos borde, ida y vuelta de todos los `.md` en `notas/` y `docs/`, underscore sin romper `snake_case` y código literal. Todas en verde.
+
+### Commit Etapa 2 — QA y correcciones
+- `Shortcuts.kt` y `AppState.kt`: se agregó el atajo central `STRIKETHROUGH` (`Ctrl+Shift+X`).
+- `ProsePiece.kt`: ocultamiento real de delimitadores por elemento en `OutputTransformation` (`replace(s, e, "")` fusionando rangos solapados y borrando en orden inverso) y casillas interactivas.
+- QA adversario detectó y se corrigieron:
+  1. `ProsePiece.kt`: clic en casillas indentadas (`  - [ ] tarea`).
+  2. `ProseEditing.kt`: `Shift+Tab` acotado a `start` para no mover el cursor a la línea anterior.
+  3. `ProseEditing.kt`: `toggleWrap` normaliza selecciones invertidas (`selStart > selEnd`).
+- Pruebas añadidas en `ProseEditorTest.kt` (atajos, escritura letra por letra, acentos NFC, rendimiento 20k palabras y regresiones QA). Todas en verde.

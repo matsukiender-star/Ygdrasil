@@ -461,7 +461,7 @@ class AppState(
         ShortcutAction.QUICK_NOTE -> (campaign != null).also { if (it) sessionUi.quickNoteOpen = true }
         ShortcutAction.TOGGLE_MESA -> campaign != null && sessionUi.toggle()
         ShortcutAction.RUN_BLOCK -> sessionUi.run()
-        ShortcutAction.BOLD, ShortcutAction.ITALIC -> tab == Tab.NOTEBOOK && notebook.format(action)
+        ShortcutAction.BOLD, ShortcutAction.ITALIC, ShortcutAction.STRIKETHROUGH -> tab == Tab.NOTEBOOK && notebook.format(action)
         ShortcutAction.PASTE_IMAGE -> sessionUi.mesaActive && !sessionUi.quickNoteOpen && !diceRollerOpen && !searchOpen && !settingsOpen && openEntryId == null && sessionUi.pasteMesaImage()
         null -> false
     }

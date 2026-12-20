@@ -19,6 +19,7 @@ enum class ShortcutAction(val label: String) {
     RUN_BLOCK("Hacer el bloque actual (Mesa)"),
     BOLD("Negritas (Libreta)"),
     ITALIC("Cursivas (Libreta)"),
+    STRIKETHROUGH("Tachado (Libreta)"),
     PASTE_IMAGE("Pegar imagen (Mesa)"),
 }
 
@@ -42,6 +43,7 @@ object Shortcuts {
         ShortcutAction.RUN_BLOCK to KeyCombo(Key.Enter, ctrl = true),
         ShortcutAction.BOLD to KeyCombo(Key.B, ctrl = true),
         ShortcutAction.ITALIC to KeyCombo(Key.I, ctrl = true),
+        ShortcutAction.STRIKETHROUGH to KeyCombo(Key.X, ctrl = true, shift = true),
         ShortcutAction.PASTE_IMAGE to KeyCombo(Key.V, ctrl = true),
     )
 
