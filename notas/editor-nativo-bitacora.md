@@ -48,3 +48,6 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 
 ### Commit Etapa 4 — Navegación y pruebas
 - `EditorNavigation.kt` + `EditorNavigationTest.kt`: matriz de navegación con piezas especiales consecutivas (`Tabla → Callout → Imagen → Código`), selección previa al borrado con `Backspace`/`Delete` y recorrido completo de ida y vuelta en `pruebas/documento-maestro.md`. En verde.
+
+### Commit Etapa 5 — Selección multi-pieza y pruebas
+- `PageSelectionOps.kt` + `PageSelectionTest.kt`: copiar/pegar entre mitad de párrafo y celda de tabla, cortar tabla y deshacer, selección invertida (`anchor > head`), negrita multi-pieza y pegado de Markdown compuesto. En verde.
