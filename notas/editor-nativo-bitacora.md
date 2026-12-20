@@ -1,0 +1,23 @@
+# Bitácora — Editor nativo en Compose (`v040-editor-nativo`)
+
+Worktree: `~/Proyectos/Ygdrasil-editor-nativo`
+Rama: `v040-editor-nativo`
+Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1.12.1) sin modificar `main` ni `Ygdrasil-v035`.
+
+## Etapa 0 — Estudio y plan propio (20-12-2026)
+- Se revisaron los archivos de `web/editor/src/` (`main.jsx`, `contextmenu.js`, `format.js`, `callouts.js`, `mentions.js`, `deadkeys.js`), `WebEditor.kt`, `WebFreeEditor.kt`, `PageEditor.kt`, `NotebookState.kt`, `Blocks.kt`, `Shortcuts.kt`, `Settings.kt` y `SettingsAppearance.kt`.
+- Decisión de parser: parser/serializador propio *lossless* en `commonMain` (sin dependencias externas) para garantizar ida y vuelta exacta del Markdown, preservación de `^b-xxxx` y formato `> [!cd] 15 Percepción`.
+- Entregables creados:
+  - `docs/superpowers/plans/editor-nativo.md` (plan propio y checklist de paridad)
+  - `pruebas/documento-maestro.md` (documento maestro de prueba)
+  - `notas/editor-nativo-bitacora.md` (esta bitácora)
+
+## Etapas 1 a 6 — Implementación y pruebas (20-12-2026)
+- **Etapa 1 (`core/editor/`):** `EditorModel.kt`, `MarkdownCodec.kt`, `EditorTransaction.kt`, `InlineMarkdown.kt`. Pruebas: `MarkdownCodecTest`, `MarkdownFuzzTest` (300 docs), `CalloutFormatTest`, `TransactionTest`.
+- **Etapa 2 (`ProseEditing.kt`, `ProsePiece.kt`):** `BasicTextField(TextFieldState)` con `OutputTransformation` por elemento (sin tocar `composition`, que es `internal` en Compose 1.12.1 y sin mutar offsets del IME). Atajos, continuación con `Enter` y niveles con `Tab`/`Shift+Tab`.
+- **Etapa 3 (`TablePiece.kt`, `CalloutPiece.kt`, `ImagePiece.kt`, `MentionSupport.kt`, `EditorContextMenu.kt`):** cuadrícula editable de tablas, tarjetas de callout con `^b-` oculto y botón «Tirar» en `cd`, autocompletado de menciones, control de tamaño de imagen y barra/menú sin Material 3 con `focusProperties { canFocus = false }`.
+- **Etapa 4 (`EditorNavigation.kt`):** flechas entre piezas, selección en el primer Backspace/Delete y borrado en el segundo.
+- **Etapa 5 (`PageSelectionOps.kt`):** operaciones de copia, corte, formato y pegado sobre rango global de Markdown cruzando múltiples piezas.
+- **Etapa 6 (`EditorHistory.kt`, `NativeFreeEditor.kt`, `Settings.kt`, `SettingsAppearance.kt`, `PageEditor.kt`):** historial `undo`/`redo` con agrupación (500 ms), diff silencioso para inyección de `^b-` sin mover cursor, contador de palabras e interruptor `Editor de la Libreta: Nativo (Compose) / Web (respaldo)`.
+- **Verificación JVM:** 419/420 en la primera corrida completa; se ajustó el test `navigationTraverseForwardAndBack` para avanzar al final/inicio del segmento multilínea antes de saltar.
+- **Pendiente de prueba manual de Matsuki:** escribir en Amanda (Hyprland) y Quinn con teclas muertas y acentos, probar arrastre visual de selección cruzando tablas/callouts, y decidir cuándo retirar el respaldo web.
