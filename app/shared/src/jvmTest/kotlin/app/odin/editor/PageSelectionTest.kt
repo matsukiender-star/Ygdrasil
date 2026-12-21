@@ -60,4 +60,38 @@ class PageSelectionTest {
         assertTrue(doc.segments.any { it is Segment.Table })
         assertTrue(doc.segments.any { it is Segment.Callout })
     }
+
+    @Test
+    fun safeCutAcrossTableDoesNotLeaveBrokenRows() {
+        val md = "Antes.\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nDespués."
+        val doc = MarkdownCodec.parse(md)
+        val sel = EditorSelection(md.indexOf("Antes"), md.indexOf("| 1 |") + 3)
+        val (_, tr) = PageSelectionOps.safeCut(doc, sel)
+        val after = tr.changes.apply(md)
+        assertTrue(!after.contains("| --- |"), "No debe quedar separador GFM huérfano: $after")
+        assertTrue(after.contains("Después."))
+    }
+
+    @Test
+    fun safeWrapAcrossTableAndCalloutPreservesStructure() {
+        val md = "Hola\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n> [!leer] Sala\n> Aire frío. ^b-123"
+        val doc = MarkdownCodec.parse(md)
+        val tr = PageSelectionOps.safeWrapSelection(doc, EditorSelection(0, md.length), "**")
+        val after = tr.changes.apply(md)
+        assertTrue(after.contains("**Hola**"))
+        assertTrue(after.contains("| --- | --- |"))
+        assertTrue(after.contains("> [!leer] Sala"))
+        assertTrue(after.contains("^b-123"))
+    }
+
+    @Test
+    fun toPlainTextCleansMarkdownAndKeepsNames() {
+        val md = "## Título\n\nCon **negrita** y @[Lord Varn](e_1).\n> [!leer] Sala\n> Aire. ^b-1"
+        val plain = PageSelectionOps.toPlainText(md)
+        assertTrue(plain.contains("Título"))
+        assertTrue(plain.contains("@Lord Varn"))
+        assertTrue(!plain.contains("**"))
+        assertTrue(!plain.contains("^b-1"))
+        assertTrue(!plain.contains("[!leer]"))
+    }
 }
