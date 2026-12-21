@@ -157,3 +157,12 @@ Revisión de `BlockEditor.kt`, `BlockViews.kt` y `TableEditing.kt` sobre `v040-e
 ### Paso 4 — `PageMode.BLOCKS` conectado a `NativeFreeEditor(showBlockHandles = true)`
 - `PageEditor.kt`: `PageMode.BLOCKS` abre `NativeFreeEditor` con `showBlockHandles = true`, sin tocar el Markdown al cambiar entre Bloques y Libre.
 - Borrado de `BlockEditor.kt`, `TableEditing.kt`, `BlockViews.kt` y `MdView.kt`: **no se hizo** porque el encargo indicó conservarlos hasta que Matsuki apruebe la prueba a mano de los pasos 1 a 3.
+
+
+## Revisión de Claude sobre `94077d7` (un solo dibujo + menú `/` + manita/botones)
+
+- **Paso 1 (piezas con `readOnly`) — hecho:** se eliminó `ReadOnlyPieces.kt` (que duplicaba el dibujo) y se agregó `readOnly: Boolean = false` a las 5 piezas reales (`ProsePiece`, `TablePiece`, `CalloutPiece`, `ImagePiece` y `CodeBlockPiece`). `DocumentView.kt` (`ReadOnlyDocumentView`) solo delega a esas 5 piezas con `readOnly = true`, y lo usan Libro, Mesa y notas de actualización.
+- **Paso 2 (`moveBlockHandler` con offset global) — hecho:** se extrajo `resolveGlobalCursorOffset` + `moveBlockAtOffset` en `BlockHandles.kt` para usar la posición global real del cursor dentro de tramos de prosa multipárrafo en lugar de `activeSeg.start`.
+- **Paso 3 (menú `/` y handles en `showBlockHandles = true`) — hecho:** `ProsePiece` detecta `/` en la línea del cursor y enruta flechas/`Enter`/`Tab`/`Escape` a `SlashMenuPopup` desde `NativeFreeEditor`. Con `showBlockHandles = true`, `splitSegmentsForBlocks` divide tramos de prosa multipárrafo y cada bloque se envuelve en `BlockHandleRow` con manita (`DragIndicator` + arrastre) y botones `Subir bloque`, `Bajar bloque` y `Borrar bloque` (`YIconButton` con `focusProperties { canFocus = false }`).
+- **Paso 4 (borrar código viejo de Bloques) — no se hizo:** se mantienen `BlockEditor.kt`, `TableEditing.kt`, `BlockViews.kt` y `MdView.kt` hasta que Matsuki apruebe la prueba manual de los pasos 1 a 3.
+- **Pruebas UI con `runComposeUiTest` — no se hizo:** el caché local no tiene `org.jetbrains.compose.ui:ui-test:1.12.1`; se agregaron pruebas unitarias en `BlockHandlesAndSlashLogicTest.kt` para `resolveGlobalCursorOffset`, `moveBlockAtOffset`, `splitSegmentsForBlocks` y `detectSlashTrigger`.

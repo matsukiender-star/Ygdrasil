@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.odin.core.Campaign
 import app.odin.core.editor.Segment
 import app.odin.core.editor.TableAlign
 import app.odin.core.editor.TableOps
@@ -53,6 +54,8 @@ import app.odin.ui.kit.Yg
 
 /**
  * Cuadrícula editable de Compose para tablas GFM.
+ * - Con `readOnly = true` usa el mismo diseño de cuadrícula con `ProsePiece(readOnly = true)`
+ *   sin barra de acciones ni menú contextual.
  * - Texto multilínea con word-wrap dentro de cada celda.
  * - Clic derecho en cualquier celda abre [TableContextMenu] operando en `(row, col)`.
  * - `Tab`/`Shift+Tab` avanza/retrocede de celda; `↑`/`↓` en los bordes salen de la tabla.
@@ -60,9 +63,12 @@ import app.odin.ui.kit.Yg
 @Composable
 internal fun TablePiece(
     segment: Segment.Table,
-    selected: Boolean,
-    onChange: (headers: List<String>, alignments: List<TableAlign>, rows: List<List<String>>) -> Unit,
-    onDelete: () -> Unit,
+    readOnly: Boolean = false,
+    campaign: Campaign? = null,
+    onMention: (String) -> Unit = {},
+    selected: Boolean = false,
+    onChange: (headers: List<String>, alignments: List<TableAlign>, rows: List<List<String>>) -> Unit = { _, _, _ -> },
+    onDelete: () -> Unit = {},
     onFocused: () -> Unit = {},
     onExitUp: () -> Unit = {},
     onExitDown: () -> Unit = {},
@@ -72,6 +78,40 @@ internal fun TablePiece(
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
+    if (readOnly) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .border(1.dp, colors.line, YShape),
+        ) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(colors.surface)) {
+                segment.headers.forEach { header ->
+                    ProsePiece(
+                        text = header,
+                        readOnly = true,
+                        campaign = campaign,
+                        onMention = onMention,
+                        bold = true,
+                        modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, colors.line).padding(8.dp),
+                    )
+                }
+            }
+            segment.rows.forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    segment.headers.indices.forEach { col ->
+                        ProsePiece(
+                            text = row.getOrElse(col) { "" },
+                            readOnly = true,
+                            campaign = campaign,
+                            onMention = onMention,
+                            modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, colors.line).padding(8.dp),
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     var menuTarget by remember { mutableStateOf<Triple<Int, Int, IntOffset>?>(null) }
     val requesters = remember { mutableMapOf<Pair<Int, Int>, FocusRequester>() }
     val totalRows = segment.rows.size + 1 // fila 0 = encabezado, 1..n = datos

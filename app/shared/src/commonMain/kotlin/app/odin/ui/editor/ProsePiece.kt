@@ -1,6 +1,8 @@
 package app.odin.ui.editor
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
@@ -24,46 +26,127 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.em
+import app.odin.core.Campaign
 import app.odin.core.editor.InlineKind
 import app.odin.core.editor.InlineMarkdown
 import app.odin.core.editor.ProseEditing
 import app.odin.ui.kit.Yg
+import app.odin.ui.kit.cat
 
 /** Rango exacto de la consulta `@...` justo antes del cursor (nunca al final del bloque). */
 internal data class MentionTrigger(val start: Int, val end: Int, val query: String)
 
+/** Rango exacto de un comando `/...` en la línea actual del cursor. */
+internal data class SlashTrigger(val lineStart: Int, val lineEnd: Int, val query: String)
+
+private val slashLineRegex = Regex("^/([\\p{L}\\d ]*)$")
+
+/** Detecta si la línea donde está el cursor empieza con `/` y el cursor está al final de esa línea. */
+internal fun detectSlashTrigger(text: String, cursorOffset: Int): SlashTrigger? {
+    val cur = cursorOffset.coerceIn(0, text.length)
+    val lineStart = if (cur == 0) 0 else text.lastIndexOf('\n', cur - 1) + 1
+    val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }
+    if (cur != lineEnd) return null
+    val line = text.substring(lineStart, lineEnd)
+    val match = slashLineRegex.matchEntire(line) ?: return null
+    return SlashTrigger(lineStart, lineEnd, match.groupValues[1])
+}
+
 /**
- * Campo de prosa único basado en `BasicTextField(TextFieldState)`.
+ * Campo de prosa único basado en `BasicTextField(TextFieldState)` en modo editable
+ * y `BasicText` con el mismo dibujo de estilos/reemplazos cuando `readOnly = true`.
  * - Usa `lastEmitted` para evitar eco entre `LaunchedEffect` y no perder teclas a alta velocidad.
  * - Mantiene visibles los números en listas numeradas.
  * - Reemplaza viñetas (`• `) y casillas (`☐ ` / `☑ `) sin emojis azules.
  * - Preserva el cursor al hacer clic en una casilla.
- * - Aplica [pendingSelection] tras botones de párrafo o inserción de menciones.
+ * - Aplica [pendingSelection] tras botones de párrafo, menú `/` o inserción de menciones.
  */
 @Composable
 internal fun ProsePiece(
     text: String,
-    focusRequester: FocusRequester,
+    readOnly: Boolean = false,
+    campaign: Campaign? = null,
+    onMention: (String) -> Unit = {},
+    bold: Boolean = false,
+    focusRequester: FocusRequester = remember { FocusRequester() },
     pendingSelection: TextRange? = null,
     onPendingSelectionConsumed: () -> Unit = {},
-    onTextChange: (String) -> Unit,
-    onSelectionChange: (Int, Int) -> Unit,
-    onBoundaryKey: (Key, Boolean) -> Boolean,
-    onMentionTrigger: (MentionTrigger?) -> Unit,
+    onTextChange: (String) -> Unit = {},
+    onSelectionChange: (Int, Int) -> Unit = { _, _ -> },
+    onBoundaryKey: (Key, Boolean) -> Boolean = { _, _ -> false },
+    onMentionTrigger: (MentionTrigger?) -> Unit = {},
+    onSlashTrigger: (SlashTrigger?) -> Unit = {},
+    onSlashKey: (Key) -> Boolean = { false },
     onFocused: () -> Unit = {},
     onPasteImage: () -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
-    val bodyStyle = Yg.type.body.copy(color = colors.text)
+    val baseStyle = Yg.type.body.copy(
+        color = colors.text,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+    )
+
+    if (readOnly) {
+        val entryColors = campaign?.entries?.associate { it.id to Yg.cat(it.category) }.orEmpty()
+        val annotated = remember(text, colors, entryColors) {
+            buildAnnotatedString {
+                val lines = text.split('\n')
+                lines.forEachIndexed { lineIdx, line ->
+                    if (lineIdx > 0) append('\n')
+                    val spans = InlineMarkdown.parse(line)
+                    val lineStart = length
+                    append(line)
+                    for (span in spans) {
+                        val cStart = (lineStart + span.contentRange.first).coerceIn(lineStart, length)
+                        val cEnd = (lineStart + span.contentRange.last + 1).coerceIn(cStart, length)
+                        if (cEnd > cStart) {
+                            when (span.kind) {
+                                InlineKind.BOLD -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), cStart, cEnd)
+                                InlineKind.ITALIC -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), cStart, cEnd)
+                                InlineKind.STRIKE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), cStart, cEnd)
+                                InlineKind.CODE -> addStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = colors.accent), cStart, cEnd)
+                                InlineKind.LINK -> addStyle(SpanStyle(color = colors.accent), cStart, cEnd)
+                                InlineKind.MENTION -> {
+                                    val targetId = span.target
+                                    val chipColor = targetId?.let { entryColors[it] } ?: colors.accent
+                                    addStyle(SpanStyle(color = chipColor, fontWeight = FontWeight.SemiBold), cStart, cEnd)
+                                    if (targetId != null) {
+                                        addLink(LinkAnnotation.Clickable("mention:$targetId") { onMention(targetId) }, cStart, cEnd)
+                                    }
+                                }
+                                InlineKind.HEADING -> {
+                                    val level = span.target?.toIntOrNull() ?: 1
+                                    val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
+                                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cStart, cEnd)
+                                }
+                                InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.muted), cStart, cEnd)
+                                InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.muted), cStart, cEnd)
+                                else -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        BasicText(
+            text = annotated,
+            style = baseStyle,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
+
     val state = remember { TextFieldState(text) }
     var lastEmitted by remember { mutableStateOf(text) }
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -99,6 +182,7 @@ internal fun ProsePiece(
         val before = cur.substring(0, cursor)
         val at = Regex("@([^\\n@\\[\\]()]*)$").find(before)
         onMentionTrigger(at?.let { MentionTrigger(it.range.first, cursor, it.groupValues[1]) })
+        onSlashTrigger(detectSlashTrigger(cur, cursor))
     }
 
     LaunchedEffect(state.selection) {
@@ -108,6 +192,7 @@ internal fun ProsePiece(
         val before = cur.substring(0, cursor)
         val at = Regex("@([^\\n@\\[\\]()]*)$").find(before)
         onMentionTrigger(at?.let { MentionTrigger(it.range.first, cursor, it.groupValues[1]) })
+        onSlashTrigger(detectSlashTrigger(cur, cursor))
     }
 
     val outputTransform = remember(colors.accent, colors.muted, colors.text) {
@@ -226,6 +311,7 @@ internal fun ProsePiece(
                 if ((ev.isCtrlPressed || ev.isMetaPressed) && ev.key == Key.V) {
                     if (onPasteImage()) return@onPreviewKeyEvent true
                 }
+                if (ev.key in slashNavKeys && onSlashKey(ev.key)) return@onPreviewKeyEvent true
                 val cur = state.text.toString()
                 val sel = state.selection
                 when (ev.key) {
@@ -258,9 +344,13 @@ internal fun ProsePiece(
                     else -> false
                 }
             },
-        textStyle = bodyStyle,
+        textStyle = baseStyle,
         cursorBrush = SolidColor(colors.accent),
         outputTransformation = outputTransform,
         onTextLayout = { getLayout -> textLayout = getLayout() },
     )
 }
+
+private val slashNavKeys = setOf(
+    Key.DirectionUp, Key.DirectionDown, Key.Enter, Key.NumPadEnter, Key.Tab, Key.Escape,
+)

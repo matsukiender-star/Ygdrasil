@@ -25,18 +25,37 @@ import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 import app.odin.ui.notebook.LocalImageLoader
 
-/** Imagen local real de la campaña con ajuste de ancho (`![alt|ancho](ruta)`) y botón `Eliminar`. */
+/**
+ * Imagen local real de la campaña con ajuste de ancho (`![alt|ancho](ruta)`) y botón `Eliminar`.
+ * Con `readOnly = true` omite la cabecera de controles y deja solo la imagen centrada.
+ */
 @Composable
 internal fun ImagePiece(
     segment: Segment.Image,
-    selected: Boolean,
-    onResize: (Int?) -> Unit,
-    onDelete: () -> Unit,
+    readOnly: Boolean = false,
+    selected: Boolean = false,
+    onResize: (Int?) -> Unit = {},
+    onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
     val loader = LocalImageLoader.current
     val bitmap = remember(segment.path) { loader(segment.path) }
+    if (readOnly) {
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = segment.alt,
+                    contentScale = ContentScale.Fit,
+                    modifier = if (segment.widthPx != null) Modifier.width(segment.widthPx.dp) else Modifier.fillMaxWidth(),
+                )
+            } else {
+                YText(segment.alt.ifBlank { segment.path }, style = Yg.type.small, color = colors.muted)
+            }
+        }
+        return
+    }
     Column(
         modifier
             .fillMaxWidth()

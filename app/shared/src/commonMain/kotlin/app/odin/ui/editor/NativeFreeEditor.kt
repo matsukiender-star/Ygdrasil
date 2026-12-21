@@ -1,9 +1,7 @@
 package app.odin.ui.editor
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,32 +11,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
-import app.odin.core.editor.ChangeSet
 import app.odin.core.editor.EditorHistory
 import app.odin.core.editor.EditorNavigation
 import app.odin.core.editor.EditorSelection
@@ -59,14 +50,11 @@ import app.odin.ui.kit.Yg
 import app.odin.ui.notebook.NotebookState
 
 /**
- * Editor Libre nativo en Compose.
- * Incluye las correcciones de la auditoría de Claude (20-12-2026):
- * - Página vacía estable (nunca cambia de rama ni pierde foco tras la 1ª letra).
- * - Menciones reemplazadas por rango exacto (`MentionTrigger`) conservando el texto posterior.
- * - Botones Lista/Tarea/Cita/H1-H3 y menciones colocan el cursor después del marcador (`pendingSelection`).
- * - `EditorHistory.rebaseExternal` evita que `↶` corrompa el documento tras `Blocks.ensureIds`.
- * - `globalAt` exacto al insertar bloques desde la barra.
- * - Borrado local de un segmento sin tocar renglones vacíos en el resto de la página.
+ * Editor nativo en Compose compartido por Libre y Bloques.
+ * - `showBlockHandles = true` (modo Bloques): muestra manita para arrastrar y botones
+ *   Subir / Bajar / Borrar (sin robar foco) en cada bloque individual.
+ * - Menú `/` conectado en prosa con `SlashMenuPopup`.
+ * - `moveBlockHandler` usa el offset global real del cursor dentro del tramo de prosa.
  */
 @Composable
 internal fun NativeFreeEditor(
@@ -91,9 +79,19 @@ internal fun NativeFreeEditor(
     var pendingFocusIndex by remember(page.id) { mutableStateOf<Int?>(null) }
     var focusedIsProse by remember(page.id) { mutableStateOf(true) }
     var mentionState by remember(page.id) { mutableStateOf<Pair<Int, MentionTrigger>?>(null) }
+    var slashState by remember(page.id) { mutableStateOf<Pair<Int, SlashTrigger>?>(null) }
+    var slashHighlight by remember(page.id) { mutableIntStateOf(0) }
     var expandedEmptyGap by remember(page.id) { mutableStateOf<Int?>(null) }
+    var dragIdx by remember(page.id) { mutableStateOf<Int?>(null) }
+    var dragDy by remember(page.id) { mutableFloatStateOf(0f) }
+    val rowHeights = remember(page.id) { mutableStateMapOf<Int, Int>() }
     val scroll = rememberScrollState()
     val requesters = remember(page.id) { mutableMapOf<Int, FocusRequester>() }
+
+    val renderSegments = remember(doc, showBlockHandles) {
+        val base = if (showBlockHandles) splitSegmentsForBlocks(doc) else doc.segments
+        base.ifEmpty { listOf(Segment.Prose(0, 0, "")) }
+    }
 
     LaunchedEffect(pendingFocusIndex) {
         val target = pendingFocusIndex ?: return@LaunchedEffect
@@ -110,9 +108,6 @@ internal fun NativeFreeEditor(
             historyVersion++
             doc = nextDoc
         } else {
-            // Al llegar un cambio externo (p. ej. `^b-` del guardado o Ctrl+Z de la app):
-            // 1) vaciamos el historial para no aplicar ediciones viejas sobre offsets desplazados.
-            // 2) remapeamos cursor/selección local -> global -> diff -> nuevo segmento -> local.
             val (nextCursor, nextSel) = ProseBoundary.remapAfterExternalEdit(doc, nextDoc, cursor, activeSelection)
             history.clear()
             cursor = nextCursor
@@ -125,16 +120,16 @@ internal fun NativeFreeEditor(
     }
 
     fun focusEndOfDocument() {
-        if (doc.segments.isEmpty()) {
+        if (renderSegments.isEmpty()) {
             cursor = PieceCursor(0, 0)
             activeSelection = EditorSelection(0, 0)
             pendingSelection = 0 to TextRange(0, 0)
             focusedIsProse = true
             requesters[0]?.requestFocus()
-        } else if (doc.segments.last() is Segment.Prose) {
-            val lastIdx = doc.segments.lastIndex
-            val lastSeg = doc.segments[lastIdx]
-            val hasPrev = lastIdx > 0 && doc.segments[lastIdx - 1] !is Segment.Prose
+        } else if (renderSegments.last() is Segment.Prose) {
+            val lastIdx = renderSegments.lastIndex
+            val lastSeg = renderSegments[lastIdx]
+            val hasPrev = lastIdx > 0 && renderSegments[lastIdx - 1] !is Segment.Prose
             val endPos = ProseBoundary.strip(lastSeg.raw, hasPrev, false).length
             cursor = PieceCursor(lastIdx, endPos)
             activeSelection = EditorSelection(endPos, endPos)
@@ -143,7 +138,7 @@ internal fun NativeFreeEditor(
             requesters[lastIdx]?.requestFocus()
         } else {
             applyMarkdown(doc.markdown + "\n\n", recordHistory = false, userEvent = "external")
-            pendingFocusIndex = doc.segments.lastIndex
+            pendingFocusIndex = renderSegments.lastIndex + 1
         }
     }
 
@@ -154,7 +149,7 @@ internal fun NativeFreeEditor(
     }
 
     fun replaceSegment(index: Int, replacement: String) {
-        val seg = doc.segments.getOrNull(index)
+        val seg = renderSegments.getOrNull(index)
         if (seg == null) {
             applyMarkdown(replacement)
             return
@@ -164,10 +159,9 @@ internal fun NativeFreeEditor(
     }
 
     fun deleteSegment(index: Int) {
-        val seg = doc.segments.getOrNull(index) ?: return
+        val seg = renderSegments.getOrNull(index) ?: return
         var delStart = seg.start
         var delEnd = seg.endExclusive
-        // Limpiar solo saltos adyacentes a este segmento, nunca en otras partes de la página.
         if (delEnd + 2 <= doc.markdown.length && doc.markdown.substring(delEnd, delEnd + 2) == "\n\n") {
             delEnd += 2
         } else if (delStart >= 2 && doc.markdown.substring(delStart - 2, delStart) == "\n\n") {
@@ -197,12 +191,11 @@ internal fun NativeFreeEditor(
     }
 
     fun applyMenuAction(action: EditorMenuAction) {
-        val renderList = doc.segments.ifEmpty { listOf(Segment.Prose(0, 0, "")) }
-        val idx = cursor.segmentIndex.coerceIn(0, renderList.lastIndex)
-        val seg = renderList[idx]
-        val hasPrevSpecial = idx > 0 && renderList[idx - 1] !is Segment.Prose
-        val prevIsCallout = idx > 0 && renderList[idx - 1] is Segment.Callout
-        val hasNextSpecial = idx < renderList.lastIndex && renderList[idx + 1] !is Segment.Prose
+        val idx = cursor.segmentIndex.coerceIn(0, renderSegments.lastIndex)
+        val seg = renderSegments[idx]
+        val hasPrevSpecial = idx > 0 && renderSegments[idx - 1] !is Segment.Prose
+        val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
+        val hasNextSpecial = idx < renderSegments.lastIndex && renderSegments[idx + 1] !is Segment.Prose
         val display = if (seg is Segment.Prose) ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial) else ""
 
         fun updateProse(pair: Pair<String, EditorSelection>) {
@@ -231,10 +224,7 @@ internal fun NativeFreeEditor(
             EditorMenuAction.NUMBERED -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "1. "))
             EditorMenuAction.TASK -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "- [ ] "))
             EditorMenuAction.QUOTE -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "> "))
-            EditorMenuAction.INSERT_TABLE -> {
-                val block = "| Columna | Columna |\n| --- | --- |\n|  |  |"
-                applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, block).first, userEvent = "input.insert")
-            }
+            EditorMenuAction.INSERT_TABLE -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "| Columna | Columna |\n| --- | --- |\n|  |  |").first, userEvent = "input.insert")
             EditorMenuAction.INSERT_IMAGE -> state.platform.pickOpenFile("Elegir imagen", listOf("png", "jpg", "jpeg", "webp", "gif")) { path ->
                 path?.let { p ->
                     runCatching { state.platform.readBytes(p) }.getOrNull()?.let { bytes ->
@@ -244,8 +234,7 @@ internal fun NativeFreeEditor(
             }
             EditorMenuAction.INSERT_MENTION -> if (seg is Segment.Prose) {
                 val pos = activeSelection.end.coerceIn(0, display.length)
-                val replaced = display.replaceRange(pos, pos, "@")
-                updateProse(replaced to EditorSelection(pos + 1, pos + 1))
+                updateProse(display.replaceRange(pos, pos, "@") to EditorSelection(pos + 1, pos + 1))
             }
             EditorMenuAction.INSERT_READ -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!leer]\n> Texto.").first, userEvent = "input.insert")
             EditorMenuAction.INSERT_CHECK -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!cd] 15 Percepción\n> Qué encuentran si lo logran.").first, userEvent = "input.insert")
@@ -257,6 +246,22 @@ internal fun NativeFreeEditor(
             EditorMenuAction.CUT, EditorMenuAction.COPY, EditorMenuAction.COPY_PLAIN, EditorMenuAction.PASTE,
             EditorMenuAction.SELECT_ALL, EditorMenuAction.CUT_TO_ENTRY -> Unit
         }
+    }
+
+    fun applySlashOption(idx: Int, trig: SlashTrigger, opt: SlashOption) {
+        val seg = renderSegments.getOrNull(idx) as? Segment.Prose ?: return
+        val hasPrevSpecial = idx > 0 && renderSegments[idx - 1] !is Segment.Prose
+        val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
+        val hasNextSpecial = idx < renderSegments.lastIndex && renderSegments[idx + 1] !is Segment.Prose
+        val display = ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial)
+        val s = trig.lineStart.coerceIn(0, display.length)
+        val e = trig.lineEnd.coerceIn(s, display.length)
+        val replaced = display.replaceRange(s, e, opt.template)
+        replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, replaced, hasPrevSpecial, hasNextSpecial, prevIsCallout))
+        val afterPos = s + opt.template.length
+        pendingSelection = idx to TextRange(afterPos, afterPos)
+        slashState = null
+        slashHighlight = 0
     }
 
     fun doUndo() {
@@ -289,19 +294,10 @@ internal fun NativeFreeEditor(
             }
         }
         ns.moveBlockHandler = { delta ->
-            var nextId = 0
-            val bp = app.odin.core.notebook.BlockParts.splitIntoBlocks(doc.markdown) { nextId++ }
-            val activeSeg = doc.segments.getOrNull(cursor.segmentIndex)
-            val activeOffset = activeSeg?.start ?: 0
-            var acc = 0
-            val targetPart = bp.firstOrNull { p ->
-                val hit = activeOffset in acc until (acc + p.text.length)
-                acc += p.text.length
-                hit
-            } ?: bp.lastOrNull()
-            val moved = targetPart?.let { app.odin.core.notebook.BlockParts.movePart(bp, it.id, delta) }
-            if (moved != null) {
-                applyMarkdown(moved.joinToString("") { it.text }, userEvent = "move.block")
+            val globalOffset = resolveGlobalCursorOffset(doc, renderSegments, cursor, activeSelection)
+            val next = moveBlockAtOffset(doc.markdown, globalOffset, delta)
+            if (next != null) {
+                applyMarkdown(next, userEvent = "move.block")
                 true
             } else false
         }
@@ -311,10 +307,8 @@ internal fun NativeFreeEditor(
         }
     }
 
-    // Lectura explícita de historyVersion para que canUndo/canRedo recompongan la barra.
     val canUndo = historyVersion >= 0 && history.canUndo
     val canRedo = historyVersion >= 0 && history.canRedo
-    val renderSegments = doc.segments.ifEmpty { listOf(Segment.Prose(0, 0, "")) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EditorToolbar(
@@ -329,8 +323,6 @@ internal fun NativeFreeEditor(
                 .weight(1f)
                 .fillMaxWidth()
                 .border(1.dp, colors.line, YShape)
-                // Solo toques del mouse: `clickable` también toma la tecla Espacio que sube del campo
-                // enfocado y mandaba el cursor al final de la página en cada espacio.
                 .pointerInput(doc) { detectTapGestures { focusEndOfDocument() } }
                 .verticalScroll(scroll)
                 .padding(16.dp),
@@ -338,118 +330,195 @@ internal fun NativeFreeEditor(
         ) {
             renderSegments.forEachIndexed { idx, seg ->
                 val isSelected = cursor.segmentIndex == idx && cursor.selectedSegment
-                when (seg) {
-                    is Segment.Prose -> {
-                        val hasPrevSpecial = idx > 0 && renderSegments[idx - 1] !is Segment.Prose
-                        val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
-                        val hasNextSpecial = idx < renderSegments.lastIndex && renderSegments[idx + 1] !is Segment.Prose
-                        val display = ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial)
-                        if (display.isEmpty() && hasPrevSpecial && hasNextSpecial && expandedEmptyGap != idx) {
-                            Box(
-                                Modifier.fillMaxWidth().height(10.dp).clickable {
-                                    expandedEmptyGap = idx
-                                    cursor = PieceCursor(idx, 0)
-                                },
-                            )
-                        } else {
-                            val req = requesters.getOrPut(idx) { FocusRequester() }
-                            val lead = ProseBoundary.leadingStripLength(seg.raw, hasPrevSpecial)
-                            Box {
-                                ProsePiece(
-                                    text = display,
-                                    focusRequester = req,
-                                    pendingSelection = pendingSelection?.takeIf { it.first == idx }?.second,
-                                    onPendingSelectionConsumed = { pendingSelection = null },
-                                    onTextChange = { edited ->
-                                        if (edited.isNotEmpty() && expandedEmptyGap == idx) expandedEmptyGap = null
-                                        replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, edited, hasPrevSpecial, hasNextSpecial, prevIsCallout))
+                val pieceContent: @Composable () -> Unit = {
+                    when (seg) {
+                        is Segment.Prose -> {
+                            val hasPrevSpecial = idx > 0 && renderSegments[idx - 1] !is Segment.Prose
+                            val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
+                            val hasNextSpecial = idx < renderSegments.lastIndex && renderSegments[idx + 1] !is Segment.Prose
+                            val display = ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial)
+                            if (display.isEmpty() && hasPrevSpecial && hasNextSpecial && expandedEmptyGap != idx) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(10.dp).clickable {
+                                        expandedEmptyGap = idx
+                                        cursor = PieceCursor(idx, 0)
                                     },
-                                    onSelectionChange = { s, e ->
-                                        cursor = cursor.copy(segmentIndex = idx, offsetInSegment = e, selectedSegment = false)
-                                        activeSelection = EditorSelection(s, e)
-                                    },
-                                    onBoundaryKey = { key, _ ->
-                                        val res = when (key) {
-                                            Key.DirectionUp -> EditorNavigation.moveUp(doc, cursor)
-                                            Key.DirectionDown -> EditorNavigation.moveDown(doc, cursor)
-                                            Key.DirectionLeft -> EditorNavigation.moveLeft(doc, cursor)
-                                            Key.DirectionRight -> EditorNavigation.moveRight(doc, cursor)
-                                            Key.Backspace -> EditorNavigation.backspaceAtStart(doc, cursor)
-                                            Key.Delete -> EditorNavigation.deleteAtEnd(doc, cursor)
-                                            else -> NavResult.Unhandled
-                                        }
-                                        when (res) {
-                                            NavResult.Unhandled -> false
-                                            is NavResult.Move -> {
-                                                cursor = res.cursor
-                                                requesters[res.cursor.segmentIndex]?.requestFocus()
-                                                true
-                                            }
-                                            is NavResult.DeleteSegment -> {
-                                                deleteSegment(res.index)
-                                                true
-                                            }
-                                            is NavResult.MergeProse -> false
-                                        }
-                                    },
-                                    onMentionTrigger = { trig -> mentionState = trig?.let { idx to it } },
-                                    onFocused = { focusedIsProse = true },
-                                    onPasteImage = { pasteImageAt((seg.start + lead + activeSelection.end).coerceIn(0, doc.markdown.length)) },
-                                    modifier = Modifier.fillMaxWidth(),
                                 )
-                                val activeTrig = mentionState?.takeIf { it.first == idx }?.second
-                                if (activeTrig != null) {
-                                    MentionSearchPopup(
-                                        campaign = campaign,
-                                        query = activeTrig.query,
-                                        onPick = { entry ->
-                                            val insert = "@[${entry.name}](${entry.id}) "
-                                            val s = activeTrig.start.coerceIn(0, display.length)
-                                            val e = activeTrig.end.coerceIn(s, display.length)
-                                            val replaced = display.replaceRange(s, e, insert)
-                                            replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, replaced, hasPrevSpecial, hasNextSpecial, prevIsCallout))
-                                            val afterPos = s + insert.length
-                                            pendingSelection = idx to TextRange(afterPos, afterPos)
-                                            mentionState = null
+                            } else {
+                                val req = requesters.getOrPut(idx) { FocusRequester() }
+                                val lead = ProseBoundary.leadingStripLength(seg.raw, hasPrevSpecial)
+                                val activeSlash = slashState?.takeIf { it.first == idx }?.second
+                                val slashOptions = if (activeSlash != null) filterSlashOptions(activeSlash.query) else emptyList()
+                                Box {
+                                    ProsePiece(
+                                        text = display,
+                                        focusRequester = req,
+                                        pendingSelection = pendingSelection?.takeIf { it.first == idx }?.second,
+                                        onPendingSelectionConsumed = { pendingSelection = null },
+                                        onTextChange = { edited ->
+                                            if (edited.isNotEmpty() && expandedEmptyGap == idx) expandedEmptyGap = null
+                                            replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, edited, hasPrevSpecial, hasNextSpecial, prevIsCallout))
                                         },
-                                        onDismiss = { mentionState = null },
+                                        onSelectionChange = { s, e ->
+                                            cursor = cursor.copy(segmentIndex = idx, offsetInSegment = e, selectedSegment = false)
+                                            activeSelection = EditorSelection(s, e)
+                                        },
+                                        onBoundaryKey = { key, _ ->
+                                            val res = when (key) {
+                                                Key.DirectionUp -> EditorNavigation.moveUp(doc, cursor)
+                                                Key.DirectionDown -> EditorNavigation.moveDown(doc, cursor)
+                                                Key.DirectionLeft -> EditorNavigation.moveLeft(doc, cursor)
+                                                Key.DirectionRight -> EditorNavigation.moveRight(doc, cursor)
+                                                Key.Backspace -> EditorNavigation.backspaceAtStart(doc, cursor)
+                                                Key.Delete -> EditorNavigation.deleteAtEnd(doc, cursor)
+                                                else -> NavResult.Unhandled
+                                            }
+                                            when (res) {
+                                                NavResult.Unhandled -> false
+                                                is NavResult.Move -> {
+                                                    cursor = res.cursor
+                                                    requesters[res.cursor.segmentIndex]?.requestFocus()
+                                                    true
+                                                }
+                                                is NavResult.DeleteSegment -> {
+                                                    deleteSegment(res.index)
+                                                    true
+                                                }
+                                                is NavResult.MergeProse -> false
+                                            }
+                                        },
+                                        onMentionTrigger = { trig -> mentionState = trig?.let { idx to it } },
+                                        onSlashTrigger = { trig ->
+                                            val prev = slashState?.takeIf { it.first == idx }?.second
+                                            if (trig != prev) slashHighlight = 0
+                                            slashState = trig?.let { idx to it }
+                                        },
+                                        onSlashKey = { key ->
+                                            val trig = activeSlash ?: return@ProsePiece false
+                                            if (slashOptions.isEmpty()) return@ProsePiece false
+                                            when (key) {
+                                                Key.DirectionDown -> {
+                                                    slashHighlight = (slashHighlight + 1) % slashOptions.size
+                                                    true
+                                                }
+                                                Key.DirectionUp -> {
+                                                    slashHighlight = (slashHighlight - 1 + slashOptions.size) % slashOptions.size
+                                                    true
+                                                }
+                                                Key.Enter, Key.NumPadEnter, Key.Tab -> {
+                                                    applySlashOption(idx, trig, slashOptions[slashHighlight.coerceIn(0, slashOptions.lastIndex)])
+                                                    true
+                                                }
+                                                Key.Escape -> {
+                                                    slashState = null
+                                                    slashHighlight = 0
+                                                    true
+                                                }
+                                                else -> false
+                                            }
+                                        },
+                                        onFocused = { focusedIsProse = true },
+                                        onPasteImage = { pasteImageAt((seg.start + lead + activeSelection.end).coerceIn(0, doc.markdown.length)) },
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
+                                    if (activeSlash != null && slashOptions.isNotEmpty()) {
+                                        SlashMenuPopup(
+                                            options = slashOptions,
+                                            highlightedIndex = slashHighlight.coerceIn(0, slashOptions.lastIndex),
+                                            onPick = { opt -> applySlashOption(idx, activeSlash, opt) },
+                                            onDismiss = { slashState = null; slashHighlight = 0 },
+                                        )
+                                    }
+                                    val activeTrig = mentionState?.takeIf { it.first == idx }?.second
+                                    if (activeTrig != null) {
+                                        MentionSearchPopup(
+                                            campaign = campaign,
+                                            query = activeTrig.query,
+                                            onPick = { entry ->
+                                                val insert = "@[${entry.name}](${entry.id}) "
+                                                val s = activeTrig.start.coerceIn(0, display.length)
+                                                val e = activeTrig.end.coerceIn(s, display.length)
+                                                val replaced = display.replaceRange(s, e, insert)
+                                                replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, replaced, hasPrevSpecial, hasNextSpecial, prevIsCallout))
+                                                val afterPos = s + insert.length
+                                                pendingSelection = idx to TextRange(afterPos, afterPos)
+                                                mentionState = null
+                                            },
+                                            onDismiss = { mentionState = null },
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    is Segment.Table -> TablePiece(
-                        segment = seg,
-                        selected = isSelected,
-                        onChange = { h, a, r -> replaceSegment(idx, MarkdownCodec.serializeTable(h, a, r)) },
-                        onDelete = { deleteSegment(idx) },
-                    )
-                    is Segment.Callout -> key(seg.blockId ?: "co-$idx") {
-                        CalloutPiece(
+                        is Segment.Table -> TablePiece(
                             segment = seg,
                             selected = isSelected,
-                            onChange = { t, b -> replaceSegment(idx, MarkdownCodec.serializeCallout(seg.kind, seg.tag, t, b, seg.blockId, seg.fold)) },
-                            onRoll = onRoll,
+                            onChange = { h, a, r -> replaceSegment(idx, MarkdownCodec.serializeTable(h, a, r)) },
                             onDelete = { deleteSegment(idx) },
                         )
-                    }
-                    is Segment.Image -> ImagePiece(
-                        segment = seg,
-                        selected = isSelected,
-                        onResize = { w -> replaceSegment(idx, MarkdownCodec.serializeImage(seg.alt, seg.path, w)) },
-                        onDelete = { deleteSegment(idx) },
-                    )
-                    is Segment.CodeBlock -> key("code-$idx-${seg.start}") {
-                        CodeBlockPiece(
+                        is Segment.Callout -> key(seg.blockId ?: "co-$idx") {
+                            CalloutPiece(
+                                segment = seg,
+                                selected = isSelected,
+                                onChange = { t, b -> replaceSegment(idx, MarkdownCodec.serializeCallout(seg.kind, seg.tag, t, b, seg.blockId, seg.fold)) },
+                                onRoll = onRoll,
+                                onDelete = { deleteSegment(idx) },
+                            )
+                        }
+                        is Segment.Image -> ImagePiece(
                             segment = seg,
                             selected = isSelected,
-                            onChange = { lang, code -> replaceSegment(idx, MarkdownCodec.serializeCodeBlock(seg.fence, lang, code)) },
+                            onResize = { w -> replaceSegment(idx, MarkdownCodec.serializeImage(seg.alt, seg.path, w)) },
                             onDelete = { deleteSegment(idx) },
                         )
+                        is Segment.CodeBlock -> key("code-$idx-${seg.start}") {
+                            CodeBlockPiece(
+                                segment = seg,
+                                selected = isSelected,
+                                onChange = { lang, code -> replaceSegment(idx, MarkdownCodec.serializeCodeBlock(seg.fence, lang, code)) },
+                                onDelete = { deleteSegment(idx) },
+                            )
+                        }
                     }
                 }
+                if (showBlockHandles) {
+                    BlockHandleRow(
+                        blockKey = "${seg::class.simpleName}-$idx-${seg.start}",
+                        active = cursor.segmentIndex == idx,
+                        dragOffsetY = if (dragIdx == idx) dragDy else 0f,
+                        onHeight = { rowHeights[idx] = it },
+                        onDragStart = { dragIdx = idx; dragDy = 0f },
+                        onDragBy = { dy ->
+                            val curDrag = dragIdx ?: return@BlockHandleRow
+                            dragDy += dy
+                            val neighborIdx = if (dragDy > 0) curDrag + 1 else curDrag - 1
+                            val neighborH = (rowHeights[neighborIdx] ?: 0).toFloat()
+                            if (neighborIdx in renderSegments.indices && neighborH > 0f && kotlin.math.abs(dragDy) > neighborH / 2f) {
+                                val delta = if (dragDy > 0) 1 else -1
+                                moveBlockAtOffset(doc.markdown, renderSegments[curDrag].start, delta)?.let {
+                                    applyMarkdown(it, userEvent = "move.block")
+                                    dragIdx = neighborIdx
+                                    dragDy -= delta * neighborH
+                                }
+                            }
+                        },
+                        onDragEnd = { dragIdx = null; dragDy = 0f },
+                        onMoveUp = {
+                            moveBlockAtOffset(doc.markdown, seg.start, -1)?.let { applyMarkdown(it, userEvent = "move.block") }
+                        },
+                        onMoveDown = {
+                            moveBlockAtOffset(doc.markdown, seg.start, 1)?.let { applyMarkdown(it, userEvent = "move.block") }
+                        },
+                        onDelete = {
+                            deleteBlockAtOffset(doc.markdown, seg.start)?.let { applyMarkdown(it, userEvent = "delete.block") }
+                                ?: deleteSegment(idx)
+                        },
+                        content = pieceContent,
+                    )
+                } else {
+                    pieceContent()
+                }
             }
-            // Zona clickeable debajo del texto para enfocar el último bloque de prosa al final.
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -464,62 +533,5 @@ internal fun NativeFreeEditor(
                 color = colors.muted,
             )
         }
-    }
-}
-
-@Composable
-private fun CodeBlockPiece(
-    segment: Segment.CodeBlock,
-    selected: Boolean,
-    onChange: (lang: String, code: String) -> Unit,
-    onDelete: () -> Unit,
-) {
-    val colors = Yg.c
-    val clipboard = LocalClipboardManager.current
-    val langState = remember { TextFieldState(segment.lang) }
-    val codeState = remember { TextFieldState(segment.code) }
-    LaunchedEffect(segment.code) {
-        if (codeState.text.toString() != segment.code) codeState.edit { replace(0, length, segment.code) }
-    }
-    LaunchedEffect(langState.text.toString(), codeState.text.toString()) {
-        val l = langState.text.toString()
-        val c = codeState.text.toString()
-        if (l != segment.lang || c != segment.code) onChange(l, c)
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.surface, YShape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.line, YShape)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) {
-                if (langState.text.isEmpty()) YText("código", style = Yg.type.small, color = colors.muted)
-                BasicTextField(
-                    state = langState,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = Yg.type.small.copy(fontFamily = FontFamily.Monospace, color = colors.muted),
-                    cursorBrush = SolidColor(colors.accent),
-                )
-            }
-            Box(
-                Modifier.focusProperties { canFocus = false }.border(1.dp, colors.line, YShape)
-                    .clickable(role = Role.Button) { clipboard.setText(AnnotatedString(codeState.text.toString())) }
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-            ) { YText("Copiar", style = Yg.type.small, color = colors.muted) }
-            Box(
-                Modifier.focusProperties { canFocus = false }.border(1.dp, colors.line, YShape)
-                    .clickable(role = Role.Button, onClick = onDelete)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-            ) { YText("×", style = Yg.type.small, color = colors.danger) }
-        }
-        BasicTextField(
-            state = codeState,
-            modifier = Modifier.fillMaxWidth(),
-            textStyle = Yg.type.body.copy(fontFamily = FontFamily.Monospace, color = colors.text),
-            cursorBrush = SolidColor(colors.accent),
-        )
     }
 }
