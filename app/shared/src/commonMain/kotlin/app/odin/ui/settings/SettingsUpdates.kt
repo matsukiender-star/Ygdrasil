@@ -100,7 +100,7 @@ fun UpdateDialog(state: AppState) {
         YButton(if (manual) "Abrir la página" else if (ui.busy) "Descargando…" else "Actualizar", { ui.install(r) }, enabled = !ui.busy, kind = YButtonKind.FILLED)
     }) {
         YText("${Updater.formatVersion(r.tag)} · tienes la ${Updater.formatVersion(APP_VERSION)}.", style = Yg.type.heading, color = Yg.c.accent)
-        if (r.body.isBlank()) YText("Este release no trae notas.") else app.odin.ui.notebook.MdBody(r.body, state.campaign, {})
+        if (r.body.isBlank()) YText("Este release no trae notas.") else app.odin.ui.editor.ReadOnlyDocumentView(r.body, state.campaign, {})
         if (manual) YText("Este paquete se actualiza a mano: se abre la página del release.", style = Yg.type.small, color = Yg.c.muted)
         ui.status?.let { YText(it, color = Yg.c.danger) }
     }

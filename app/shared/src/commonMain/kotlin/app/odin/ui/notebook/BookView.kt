@@ -45,7 +45,9 @@ fun BookView(title: String, body: String, c: Campaign, ns: NotebookState, onRoll
             }
             fun one(list: List<Pair<Block, String>>): @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    list.forEach { (b, raw) -> BlockView(b, raw, c, ns::openMention, onRoll, book = true) }
+                    list.forEach { (_, raw) ->
+                        app.odin.ui.editor.ReadOnlyDocumentView(raw, c, ns::openMention, onRoll, book = true)
+                    }
                 }
             }
             if (!two) one(items)()

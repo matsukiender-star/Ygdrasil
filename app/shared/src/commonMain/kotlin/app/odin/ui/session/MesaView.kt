@@ -180,7 +180,7 @@ private fun Scenes(ui: SessionUi, scenes: List<MesaScene>, steps: List<MesaStep>
 private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep, index: Int, mark: BlockMark?, current: Boolean) {
     val colors = Yg.c
     val onMention = { id: String -> state.openEntryId = id }
-    if (!step.playable) return BlockView(step.block, step.raw, c, onMention, {}, book = true)
+    if (!step.playable) return app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, {}, book = true)
     val b = step.callout!!
     if (mark != null) {
         // Jugado: una línea con palomita.
@@ -201,7 +201,7 @@ private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep
         .padding(12.dp)
     Column(cardMod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (b.kind == CalloutKind.SECRET) Secret(state, c, step, onMention)
-        else BlockView(step.block, step.raw, c, onMention, {}, book = true, framed = false)
+        else app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, {}, book = true, framed = false)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when (b.kind) {
                 CalloutKind.READ -> YButton("Leído", { ui.runAt(index) }, kind = YButtonKind.FILLED)
@@ -222,7 +222,7 @@ private fun Secret(state: AppState, c: Campaign, step: MesaStep, onMention: (Str
     val colors = Yg.c
     var held by remember(step.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().pointerInput(step.id) { detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }) }) {
-        if (held) BlockView(step.block, step.raw, c, onMention, {}, book = true, framed = false)
+        if (held) app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, {}, book = true, framed = false)
         else Row(Modifier.fillMaxWidth().background(colors.line, YShape).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             YIcon(Icons.Outlined.Lock, null, size = 18.dp)
             YText("Secreto · Mantener para ver")

@@ -142,3 +142,9 @@ Revisión de `BlockEditor.kt`, `BlockViews.kt` y `TableEditing.kt` sobre `v040-e
 - Creado `ui/editor/ReadOnlyPieces.kt` con `ReadOnlyDocumentView`, `ReadOnlyProsePiece`, `ReadOnlyTablePiece`, `ReadOnlyCalloutPiece`, `ReadOnlyImagePiece` y `ReadOnlyCodeBlockPiece` (sin barra, sin menú contextual, sin botones `×`/`−`/`+`).
 - Incluye: menciones clicables con color de categoría, botón `Tirar` en `CD`, chips de criaturas + `Blocks.encounterNotes` en `Encuentro`, borde punteado y candado en `Secreto`, `Pregunta` oculta en modo libro, imágenes y PDF/recortes.
 - Creado `ReadOnlyPiecesTest.kt`.
+
+### Paso 2 — `BookView`, `MesaView` y `SettingsUpdates` usan `ReadOnlyDocumentView`
+- `BookView.kt`: conserva título grande, 2 columnas cuando `maxWidth > 760.dp` y reparto por longitud; dibuja cada bloque con `ReadOnlyDocumentView(..., book = true)`.
+- `MesaView.kt`: las 3 llamadas a `BlockView` cambiaron a `ReadOnlyDocumentView` conservando `playable`, `framed = false` y `held`.
+- `SettingsUpdates.kt`: notas de release con `ReadOnlyDocumentView` en lugar de `MdBody`.
+- Capturas a mano en tema negro y blanco: no se hizo (queda para revisión visual de Claude/Matsuki).
