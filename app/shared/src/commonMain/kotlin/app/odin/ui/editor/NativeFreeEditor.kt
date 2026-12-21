@@ -218,9 +218,14 @@ internal fun NativeFreeEditor(
             EditorMenuAction.BOLD -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, "**"))
             EditorMenuAction.ITALIC -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, "*"))
             EditorMenuAction.STRIKE -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, "~~"))
+            EditorMenuAction.CODE_INLINE -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, "`"))
             EditorMenuAction.H1 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "# "))
             EditorMenuAction.H2 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "## "))
             EditorMenuAction.H3 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "### "))
+            EditorMenuAction.H4 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "#### "))
+            EditorMenuAction.H5 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "##### "))
+            EditorMenuAction.H6 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "###### "))
+            EditorMenuAction.PARAGRAPH -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, ""))
             EditorMenuAction.BULLET -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "- "))
             EditorMenuAction.NUMBERED -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "1. "))
             EditorMenuAction.TASK -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "- [ ] "))
@@ -236,10 +241,20 @@ internal fun NativeFreeEditor(
                     }
                 }
             }
+            EditorMenuAction.INSERT_MENTION -> if (seg is Segment.Prose) {
+                val pos = activeSelection.end.coerceIn(0, display.length)
+                val replaced = display.replaceRange(pos, pos, "@")
+                updateProse(replaced to EditorSelection(pos + 1, pos + 1))
+            }
             EditorMenuAction.INSERT_READ -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!leer]\n> Texto.").first, userEvent = "input.insert")
             EditorMenuAction.INSERT_CHECK -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!cd] 15 Percepción\n> Qué encuentran si lo logran.").first, userEvent = "input.insert")
             EditorMenuAction.INSERT_SECRET -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!secreto]\n> Lo que solo sabe el DM.").first, userEvent = "input.insert")
+            EditorMenuAction.INSERT_ENCOUNTER -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!encuentro] Encuentro\n> 1 × criatura").first, userEvent = "input.insert")
+            EditorMenuAction.INSERT_QUESTION -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!pregunta]\n> ¿Qué quieres que pase aquí?").first, userEvent = "input.insert")
+            EditorMenuAction.INSERT_HR -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "---").first, userEvent = "input.insert")
             EditorMenuAction.INSERT_CODE -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "```\n\n```").first, userEvent = "input.insert")
+            EditorMenuAction.CUT, EditorMenuAction.COPY, EditorMenuAction.COPY_PLAIN, EditorMenuAction.PASTE,
+            EditorMenuAction.SELECT_ALL, EditorMenuAction.CUT_TO_ENTRY -> Unit
         }
     }
 
