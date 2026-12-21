@@ -135,3 +135,10 @@ Revisión de `BlockEditor.kt`, `BlockViews.kt` y `TableEditing.kt` sobre `v040-e
 - Salir de un bloque sin cambiar nada ya no reacomoda el Markdown de toda la página (antes `finish()` hacía `reflow`: quitaba saltos al inicio y al final, juntaba renglones vacíos y separaba texto pegado a cajas y tablas). Ahora solo se quita el bloque si quedó vacío y solo se guarda si el texto cambió.
 - Encuentro: un renglón `2 × @[Lobo]` sin ficha en la campaña vuelve a verse como nota (`Blocks.encounterNotes`); antes desaparecía.
 - `:app:shared:jvmTest` 465/465. Falta prueba a mano.
+
+## Plan un solo dibujo (21-12-2026)
+
+### Paso 1 — Piezas de Libre en modo solo lectura (`ReadOnlyPieces.kt`)
+- Creado `ui/editor/ReadOnlyPieces.kt` con `ReadOnlyDocumentView`, `ReadOnlyProsePiece`, `ReadOnlyTablePiece`, `ReadOnlyCalloutPiece`, `ReadOnlyImagePiece` y `ReadOnlyCodeBlockPiece` (sin barra, sin menú contextual, sin botones `×`/`−`/`+`).
+- Incluye: menciones clicables con color de categoría, botón `Tirar` en `CD`, chips de criaturas + `Blocks.encounterNotes` en `Encuentro`, borde punteado y candado en `Secreto`, `Pregunta` oculta en modo libro, imágenes y PDF/recortes.
+- Creado `ReadOnlyPiecesTest.kt`.
