@@ -175,7 +175,7 @@ object ProseEditing {
             else -> "\n\n"
         }
         val suffix = when {
-            after.isEmpty() -> "\n"
+            after.isEmpty() -> if (blockMarkdown.trimStart().startsWith(">")) "\n\n" else "\n"
             after.startsWith("\n\n") -> ""
             after.startsWith("\n") -> "\n"
             else -> "\n\n"

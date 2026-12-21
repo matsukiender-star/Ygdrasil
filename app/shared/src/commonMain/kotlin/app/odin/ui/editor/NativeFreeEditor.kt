@@ -199,13 +199,14 @@ internal fun NativeFreeEditor(
         val idx = cursor.segmentIndex.coerceIn(0, renderList.lastIndex)
         val seg = renderList[idx]
         val hasPrevSpecial = idx > 0 && renderList[idx - 1] !is Segment.Prose
+        val prevIsCallout = idx > 0 && renderList[idx - 1] is Segment.Callout
         val hasNextSpecial = idx < renderList.lastIndex && renderList[idx + 1] !is Segment.Prose
         val display = if (seg is Segment.Prose) ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial) else ""
 
         fun updateProse(pair: Pair<String, EditorSelection>) {
             if (seg is Segment.Prose) {
                 val (transformed, nextSel) = pair
-                replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, transformed, hasPrevSpecial, hasNextSpecial))
+                replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, transformed, hasPrevSpecial, hasNextSpecial, prevIsCallout))
                 pendingSelection = idx to TextRange(nextSel.start, nextSel.end)
             }
         }
@@ -305,6 +306,7 @@ internal fun NativeFreeEditor(
                 when (seg) {
                     is Segment.Prose -> {
                         val hasPrevSpecial = idx > 0 && renderSegments[idx - 1] !is Segment.Prose
+                        val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
                         val hasNextSpecial = idx < renderSegments.lastIndex && renderSegments[idx + 1] !is Segment.Prose
                         val display = ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial)
                         if (display.isEmpty() && hasPrevSpecial && hasNextSpecial && expandedEmptyGap != idx) {
@@ -325,7 +327,7 @@ internal fun NativeFreeEditor(
                                     onPendingSelectionConsumed = { pendingSelection = null },
                                     onTextChange = { edited ->
                                         if (edited.isNotEmpty() && expandedEmptyGap == idx) expandedEmptyGap = null
-                                        replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, edited, hasPrevSpecial, hasNextSpecial))
+                                        replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, edited, hasPrevSpecial, hasNextSpecial, prevIsCallout))
                                     },
                                     onSelectionChange = { s, e ->
                                         cursor = cursor.copy(segmentIndex = idx, offsetInSegment = e, selectedSegment = false)
@@ -370,7 +372,7 @@ internal fun NativeFreeEditor(
                                             val s = activeTrig.start.coerceIn(0, display.length)
                                             val e = activeTrig.end.coerceIn(s, display.length)
                                             val replaced = display.replaceRange(s, e, insert)
-                                            replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, replaced, hasPrevSpecial, hasNextSpecial))
+                                            replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, replaced, hasPrevSpecial, hasNextSpecial, prevIsCallout))
                                             val afterPos = s + insert.length
                                             pendingSelection = idx to TextRange(afterPos, afterPos)
                                             mentionState = null

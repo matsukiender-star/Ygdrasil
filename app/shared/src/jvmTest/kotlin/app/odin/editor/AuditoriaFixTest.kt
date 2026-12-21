@@ -156,4 +156,41 @@ class AuditoriaFixTest {
         assertEquals(0, s.start)
         assertEquals(0, s.end)
     }
+
+    @Test
+    fun fourthReview_typingBelowTrailingCalloutLeavesBlankLineAndSurvivesIdsAndSave() {
+        // Caso 1: página que ya termina en un callout con un solo salto (`\n`).
+        val initial = "> [!leer] Sala\n> Texto.\n"
+        val doc = MarkdownCodec.parse(initial)
+        val lastIdx = doc.segments.lastIndex
+        val lastSeg = doc.segments[lastIdx] as Segment.Prose
+        val restored = ProseBoundary.restorePreserving(
+            originalRaw = lastSeg.raw,
+            edited = "debajo de la caja",
+            hasPrevSpecial = true,
+            hasNextSpecial = false,
+            prevIsCallout = true,
+        )
+        val updated = initial.replaceRange(lastSeg.start, lastSeg.endExclusive, restored)
+        assertTrue(updated.contains("> Texto.\n\ndebajo de la caja"))
+
+        // Sobrevive a Blocks.ensureIds y a PageFile.write / PageFile.parse.
+        val withId = Blocks.ensureIds(updated) { "b-c4test" }
+        assertEquals("> [!leer] Sala\n> Texto. ^b-c4test\n\ndebajo de la caja", withId)
+
+        val page = app.odin.core.notebook.Page(
+            id = "p-c4",
+            path = "Prueba.md",
+            title = "Prueba",
+            mode = app.odin.core.notebook.PageMode.FREE,
+            body = withId,
+        )
+        val saved = app.odin.core.notebook.PageFile.write(page)
+        val reloaded = app.odin.core.notebook.PageFile.parse("Prueba.md", saved) { "p-c4" }
+        assertEquals("> [!leer] Sala\n> Texto. ^b-c4test\n\ndebajo de la caja", reloaded.body)
+
+        // Caso 2: insertar un callout al final deja `\n\n`.
+        val (inserted, _) = ProseEditing.insertBlockSplittingParagraph("Intro", 5, "> [!nota]\n> Cuerpo.")
+        assertTrue(inserted.endsWith("\n\n"))
+    }
 }

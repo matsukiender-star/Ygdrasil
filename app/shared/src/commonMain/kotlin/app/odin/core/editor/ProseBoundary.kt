@@ -42,17 +42,24 @@ object ProseBoundary {
         return prefix + edited + suffix
     }
 
-    /** Conserva la cantidad de saltos (`\n` vs `\n\n`) que tenía [originalRaw] en cada borde. */
+    /** Conserva la cantidad de saltos (`\n` vs `\n\n`) que tenía [originalRaw] en cada borde.
+     *  Si [prevIsCallout] es true y [edited] no está vacío, garantiza siempre `\n\n` para evitar
+     *  continuación perezosa de la cita en Obsidian/CommonMark. */
     fun restorePreserving(
         originalRaw: String,
         edited: String,
         hasPrevSpecial: Boolean,
         hasNextSpecial: Boolean,
+        prevIsCallout: Boolean = false,
     ): String {
         if (edited.isEmpty()) return originalRaw.ifEmpty { if (hasPrevSpecial || hasNextSpecial) "\n\n" else "" }
         val lead = leadingStripLength(originalRaw, hasPrevSpecial)
         val trail = trailingStripLength(originalRaw, hasNextSpecial)
-        val prefix = if (hasPrevSpecial) "\n".repeat(if (lead > 0) lead else 2) else ""
+        val prefix = when {
+            !hasPrevSpecial -> ""
+            prevIsCallout -> "\n\n"
+            else -> "\n".repeat(if (lead > 0) lead else 2)
+        }
         val suffix = if (hasNextSpecial) "\n".repeat(if (trail > 0) trail else 2) else ""
         return prefix + edited + suffix
     }
