@@ -103,3 +103,8 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 - `ProseBoundary.remapAfterExternalEdit`: remapea `cursor` y `activeSelection` convirtiendo local -> global -> `ChangeSet.diff` -> nuevo segmento -> local, evitando que los botones de párrafo actúen en otra línea tras un `Ctrl+Z` de la app o la inyección de `^b-`.
 - `NativeFreeEditor.focusEndOfDocument`: clic en el espacio vacío debajo del texto (o al final del `Column`) enfoca el último bloque de prosa con el cursor al final (o agrega un párrafo si la página termina en bloque especial).
 - Pruebas añadidas en `AuditoriaFixTest.kt` (`thirdReview_*`). Suite completa `:app:shared:jvmTest` en verde.
+
+### 20-12-2026 · Espacio en medio de una línea (Claude)
+- Error: al escribir un espacio en medio de una línea el cursor brincaba al final. El contenedor del editor tenía `.clickable(onClick = ::focusEndOfDocument)` y `clickable` también toma la tecla Espacio que sube del campo enfocado.
+- Arreglo: el contenedor y la zona de abajo usan `pointerInput { detectTapGestures { … } }`, que solo responde a toques del mouse.
+- Probado a mano en Amanda: espacio en medio (`mno x ypqr`), clic en medio del texto, clic en el espacio vacío (cursor al final) y mención en medio de una línea. `:app:shared:jvmTest` 451/451.

@@ -3,7 +3,8 @@ package app.odin.ui.editor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -292,11 +293,9 @@ internal fun NativeFreeEditor(
                 .weight(1f)
                 .fillMaxWidth()
                 .border(1.dp, colors.line, YShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = ::focusEndOfDocument,
-                )
+                // Solo toques del mouse: `clickable` también toma la tecla Espacio que sube del campo
+                // enfocado y mandaba el cursor al final de la página en cada espacio.
+                .pointerInput(doc) { detectTapGestures { focusEndOfDocument() } }
                 .verticalScroll(scroll)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -419,11 +418,7 @@ internal fun NativeFreeEditor(
                 Modifier
                     .fillMaxWidth()
                     .height(120.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = ::focusEndOfDocument,
-                    ),
+                    .pointerInput(doc) { detectTapGestures { focusEndOfDocument() } },
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
