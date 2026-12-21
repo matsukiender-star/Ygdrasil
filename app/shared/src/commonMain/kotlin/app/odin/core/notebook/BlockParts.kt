@@ -46,11 +46,20 @@ object BlockParts {
         return if (first is Block.Callout) draft.trimEnd() + " ^" + tailId else draft
     }
 
-    /** Quita bloques vacíos (salvo [keepId]) y deja `\n\n` limpio entre bloques. */
-    fun reflowParts(list: List<BlockPart>, keepId: Int?): List<BlockPart> {
+    /** Quita bloques vacíos (salvo [keepId]) y deja `\n\n` limpio entre bloques, preservando `\n` final. */
+    fun reflowParts(
+        list: List<BlockPart>,
+        keepId: Int?,
+        preserveTrailingNewline: Boolean = list.lastOrNull()?.text?.endsWith('\n') == true,
+    ): List<BlockPart> {
         val keep = list.filter { it.text.isNotBlank() || it.id == keepId }
         return keep.mapIndexed { i, p ->
-            p.copy(text = p.text.trim('\n') + if (i < keep.lastIndex) "\n\n" else "")
+            val suffix = when {
+                i < keep.lastIndex -> "\n\n"
+                preserveTrailingNewline -> "\n"
+                else -> ""
+            }
+            p.copy(text = p.text.trim('\n') + suffix)
         }
     }
 
@@ -58,13 +67,14 @@ object BlockParts {
         reflowParts(list.filterNot { it.id == id }, keepId = null)
 
     fun movePart(list: List<BlockPart>, id: Int, delta: Int): List<BlockPart>? {
-        val clean = reflowParts(list, keepId = id).toMutableList()
+        val hadTrailingNewline = list.lastOrNull()?.text?.endsWith('\n') == true
+        val clean = reflowParts(list, keepId = id, preserveTrailingNewline = hadTrailingNewline).toMutableList()
         val k = clean.indexOfFirst { it.id == id }
         val j = k + delta
         if (k < 0 || j !in clean.indices) return null
         val tmp = clean[k]
         clean[k] = clean[j]
         clean[j] = tmp
-        return reflowParts(clean, keepId = id)
+        return reflowParts(clean, keepId = id, preserveTrailingNewline = hadTrailingNewline)
     }
 }

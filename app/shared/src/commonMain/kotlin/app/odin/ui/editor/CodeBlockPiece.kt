@@ -16,7 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
@@ -38,6 +40,7 @@ internal fun CodeBlockPiece(
     segment: Segment.CodeBlock,
     readOnly: Boolean = false,
     selected: Boolean = false,
+    codeFocusRequester: FocusRequester? = null,
     onChange: (lang: String, code: String) -> Unit = { _, _ -> },
     onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -107,7 +110,7 @@ internal fun CodeBlockPiece(
         }
         BasicTextField(
             state = codeState,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().let { if (codeFocusRequester != null) it.focusRequester(codeFocusRequester) else it },
             textStyle = Yg.type.body.copy(fontFamily = FontFamily.Monospace, color = colors.text),
             cursorBrush = SolidColor(colors.accent),
         )

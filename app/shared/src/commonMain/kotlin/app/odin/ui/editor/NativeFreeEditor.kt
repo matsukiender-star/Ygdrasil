@@ -77,6 +77,8 @@ internal fun NativeFreeEditor(
     var activeSelection by remember(page.id) { mutableStateOf(EditorSelection(0, 0)) }
     var pendingSelection by remember(page.id) { mutableStateOf<Pair<Int, TextRange>?>(null) }
     var pendingFocusIndex by remember(page.id) { mutableStateOf<Int?>(null) }
+    var tableFocusTrigger by remember(page.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var tableFocusNonce by remember(page.id) { mutableIntStateOf(0) }
     var focusedIsProse by remember(page.id) { mutableStateOf(true) }
     var mentionState by remember(page.id) { mutableStateOf<Pair<Int, MentionTrigger>?>(null) }
     var slashState by remember(page.id) { mutableStateOf<Pair<Int, SlashTrigger>?>(null) }
@@ -93,7 +95,7 @@ internal fun NativeFreeEditor(
         base.ifEmpty { listOf(Segment.Prose(0, 0, "")) }
     }
 
-    LaunchedEffect(pendingFocusIndex) {
+    LaunchedEffect(pendingFocusIndex, renderSegments.size) {
         val target = pendingFocusIndex ?: return@LaunchedEffect
         requesters[target]?.requestFocus()
         pendingFocusIndex = null
@@ -250,18 +252,34 @@ internal fun NativeFreeEditor(
 
     fun applySlashOption(idx: Int, trig: SlashTrigger, opt: SlashOption) {
         val seg = renderSegments.getOrNull(idx) as? Segment.Prose ?: return
-        val hasPrevSpecial = idx > 0 && renderSegments[idx - 1] !is Segment.Prose
-        val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
-        val hasNextSpecial = idx < renderSegments.lastIndex && renderSegments[idx + 1] !is Segment.Prose
-        val display = ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial)
-        val s = trig.lineStart.coerceIn(0, display.length)
-        val e = trig.lineEnd.coerceIn(s, display.length)
-        val replaced = display.replaceRange(s, e, opt.template)
-        replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, replaced, hasPrevSpecial, hasNextSpecial, prevIsCallout))
-        val afterPos = s + opt.template.length
-        pendingSelection = idx to TextRange(afterPos, afterPos)
+        val hasPrevSpecial = idx > 0 && (showBlockHandles || renderSegments[idx - 1] !is Segment.Prose)
+        val lead = ProseBoundary.leadingStripLength(seg.raw, hasPrevSpecial)
+        val globalS = (seg.start + lead + trig.lineStart).coerceIn(0, doc.markdown.length)
+        val globalE = (seg.start + lead + trig.lineEnd).coerceIn(globalS, doc.markdown.length)
+        val res = applySlashTemplate(doc.markdown, globalS, globalE, opt.template)
+        applyMarkdown(res.markdown, userEvent = "input.insert")
         slashState = null
         slashHighlight = 0
+        if (res.insertedBlockOffset != null) {
+            val nextDoc = MarkdownCodec.parse(res.markdown)
+            val nextSegs = (if (showBlockHandles) splitSegmentsForBlocks(nextDoc) else nextDoc.segments)
+            val newIdx = nextSegs.indexOfFirst {
+                res.insertedBlockOffset in it.start until it.endExclusive.coerceAtLeast(it.start + 1)
+            }
+            if (newIdx >= 0) {
+                cursor = PieceCursor(newIdx, 0)
+                focusedIsProse = false
+                if (nextSegs[newIdx] is Segment.Table) {
+                    tableFocusNonce++
+                    tableFocusTrigger = newIdx to tableFocusNonce
+                } else {
+                    pendingFocusIndex = newIdx
+                }
+            }
+        } else {
+            val afterPos = trig.lineStart + opt.template.length
+            pendingSelection = idx to TextRange(afterPos, afterPos)
+        }
     }
 
     fun doUndo() {
@@ -333,11 +351,11 @@ internal fun NativeFreeEditor(
                 val pieceContent: @Composable () -> Unit = {
                     when (seg) {
                         is Segment.Prose -> {
-                            val hasPrevSpecial = idx > 0 && renderSegments[idx - 1] !is Segment.Prose
+                            val hasPrevSpecial = idx > 0 && (showBlockHandles || renderSegments[idx - 1] !is Segment.Prose)
                             val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
-                            val hasNextSpecial = idx < renderSegments.lastIndex && renderSegments[idx + 1] !is Segment.Prose
+                            val hasNextSpecial = idx < renderSegments.lastIndex && (showBlockHandles || renderSegments[idx + 1] !is Segment.Prose)
                             val display = ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial)
-                            if (display.isEmpty() && hasPrevSpecial && hasNextSpecial && expandedEmptyGap != idx) {
+                            if (display.isEmpty() && hasPrevSpecial && hasNextSpecial && !showBlockHandles && expandedEmptyGap != idx) {
                                 Box(
                                     Modifier.fillMaxWidth().height(10.dp).clickable {
                                         expandedEmptyGap = idx
@@ -357,7 +375,28 @@ internal fun NativeFreeEditor(
                                         onPendingSelectionConsumed = { pendingSelection = null },
                                         onTextChange = { edited ->
                                             if (edited.isNotEmpty() && expandedEmptyGap == idx) expandedEmptyGap = null
-                                            replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, edited, hasPrevSpecial, hasNextSpecial, prevIsCallout))
+                                            if (showBlockHandles) {
+                                                val res = applyBlocksProseEdit(doc, renderSegments, idx, edited)
+                                                applyMarkdown(res.markdown)
+                                                if (res.focusSegmentIndex != null && res.cursorInSegment != null) {
+                                                    cursor = PieceCursor(res.focusSegmentIndex, res.cursorInSegment)
+                                                    pendingSelection = res.focusSegmentIndex to TextRange(res.cursorInSegment, res.cursorInSegment)
+                                                    pendingFocusIndex = res.focusSegmentIndex
+                                                }
+                                            } else {
+                                                replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, edited, hasPrevSpecial, hasNextSpecial, prevIsCallout))
+                                            }
+                                        },
+                                        splitOnDoubleNewline = showBlockHandles,
+                                        onDoubleNewlineSplit = { before, after ->
+                                            val combined = ProseBoundary.restorePreserving(seg.raw, "$before\n\n$after", hasPrevSpecial, hasNextSpecial, prevIsCallout)
+                                            val nextMd = doc.markdown.replaceRange(seg.start, seg.endExclusive, combined)
+                                            applyMarkdown(nextMd)
+                                            val nextIdx = idx + 1
+                                            cursor = PieceCursor(nextIdx, after.length)
+                                            activeSelection = EditorSelection(after.length, after.length)
+                                            pendingSelection = nextIdx to TextRange(after.length, after.length)
+                                            pendingFocusIndex = nextIdx
                                         },
                                         onSelectionChange = { s, e ->
                                             cursor = cursor.copy(segmentIndex = idx, offsetInSegment = e, selectedSegment = false)
@@ -453,6 +492,8 @@ internal fun NativeFreeEditor(
                         is Segment.Table -> TablePiece(
                             segment = seg,
                             selected = isSelected,
+                            focusTrigger = tableFocusTrigger?.takeIf { it.first == idx }?.second,
+                            onFocusTriggerConsumed = { tableFocusTrigger = null },
                             onChange = { h, a, r -> replaceSegment(idx, MarkdownCodec.serializeTable(h, a, r)) },
                             onDelete = { deleteSegment(idx) },
                         )
@@ -460,6 +501,7 @@ internal fun NativeFreeEditor(
                             CalloutPiece(
                                 segment = seg,
                                 selected = isSelected,
+                                bodyFocusRequester = requesters.getOrPut(idx) { FocusRequester() },
                                 onChange = { t, b -> replaceSegment(idx, MarkdownCodec.serializeCallout(seg.kind, seg.tag, t, b, seg.blockId, seg.fold)) },
                                 onRoll = onRoll,
                                 onDelete = { deleteSegment(idx) },
@@ -475,6 +517,7 @@ internal fun NativeFreeEditor(
                             CodeBlockPiece(
                                 segment = seg,
                                 selected = isSelected,
+                                codeFocusRequester = requesters.getOrPut(idx) { FocusRequester() },
                                 onChange = { lang, code -> replaceSegment(idx, MarkdownCodec.serializeCodeBlock(seg.fence, lang, code)) },
                                 onDelete = { deleteSegment(idx) },
                             )

@@ -29,6 +29,40 @@ import app.odin.ui.kit.matchesQuery
 
 internal data class SlashOption(val label: String, val template: String)
 
+internal data class SlashApplyResult(
+    val markdown: String,
+    val insertedBlockOffset: Int?,
+    val proseCursorOffset: Int?,
+)
+
+internal fun isBlockSlashTemplate(template: String): Boolean =
+    template.startsWith("> [!") || template.startsWith("| ") || template.startsWith("```")
+
+/**
+ * Aplica una plantilla del menú `/` sobre `lineStart..lineEnd` del markdown global.
+ * Si es un bloque (`> [!...]`, tabla o código), garantiza `\n\n` antes y después
+ * para que no se pegue a los párrafos vecinos, y devuelve el offset del bloque insertado.
+ */
+internal fun applySlashTemplate(
+    markdown: String,
+    lineStart: Int,
+    lineEnd: Int,
+    template: String,
+): SlashApplyResult {
+    val s = lineStart.coerceIn(0, markdown.length)
+    val e = lineEnd.coerceIn(s, markdown.length)
+    if (!isBlockSlashTemplate(template)) {
+        val next = markdown.replaceRange(s, e, template)
+        return SlashApplyResult(next, insertedBlockOffset = null, proseCursorOffset = s + template.length)
+    }
+    val beforeClean = markdown.substring(0, s).trimEnd('\n')
+    val afterClean = markdown.substring(e).trimStart('\n')
+    val prefix = if (beforeClean.isEmpty()) "" else "$beforeClean\n\n"
+    val suffix = if (afterClean.isEmpty()) "" else "\n\n$afterClean"
+    val next = prefix + template + suffix
+    return SlashApplyResult(next, insertedBlockOffset = prefix.length, proseCursorOffset = null)
+}
+
 internal val editorSlashOptions = listOf(
     SlashOption("Párrafo", ""),
     SlashOption("Título", "## "),

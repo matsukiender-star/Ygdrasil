@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -26,6 +27,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -63,13 +65,123 @@ internal fun detectSlashTrigger(text: String, cursorOffset: Int): SlashTrigger? 
 }
 
 /**
+ * Construye el [AnnotatedString] de solo lectura usando las mismas reglas de ocultado y
+ * reemplazo de marcadores que el `OutputTransformation` de Libre (viñetas `• `, casillas
+ * `☐ ` / `☑ `, encabezados sin `#`, negritas/cursivas/tachado/código/enlaces/menciones).
+ */
+internal fun buildReadOnlyProseAnnotated(
+    text: String,
+    accentColor: Color,
+    mutedColor: Color,
+    entryColors: Map<String, Color> = emptyMap(),
+    onMention: (String) -> Unit = {},
+): AnnotatedString {
+    val spans = InlineMarkdown.parse(text)
+    data class Repl(val start: Int, val end: Int, val replacement: String)
+    val rawRepls = mutableListOf<Repl>()
+    for (span in spans) {
+        when (span.kind) {
+            InlineKind.BULLET -> {
+                val hr = span.hiddenRanges.firstOrNull() ?: continue
+                val s = hr.first.coerceIn(0, text.length)
+                val e = (hr.last + 1).coerceIn(s, text.length)
+                val indent = text.substring(s, e).takeWhile { it == ' ' || it == '\t' }
+                rawRepls += Repl(s, e, "$indent• ")
+            }
+            InlineKind.NUMBERED -> Unit
+            InlineKind.TASK_OPEN, InlineKind.TASK_DONE -> {
+                val hr = span.hiddenRanges.firstOrNull() ?: continue
+                val s = hr.first.coerceIn(0, text.length)
+                val e = (hr.last + 1).coerceIn(s, text.length)
+                val indent = text.substring(s, e).takeWhile { it == ' ' || it == '\t' }
+                val glyph = if (span.kind == InlineKind.TASK_DONE) "☑ " else "☐ "
+                rawRepls += Repl(s, e, "$indent$glyph")
+            }
+            InlineKind.HEADING -> {
+                val hr = span.hiddenRanges.firstOrNull() ?: continue
+                val s = hr.first.coerceIn(0, text.length)
+                val e = (hr.last + 1).coerceIn(s, text.length)
+                rawRepls += Repl(s, e, "")
+            }
+            else -> {
+                for (hr in span.hiddenRanges) {
+                    val s = hr.first.coerceIn(0, text.length)
+                    val e = (hr.last + 1).coerceIn(s, text.length)
+                    if (e > s) rawRepls += Repl(s, e, "")
+                }
+            }
+        }
+    }
+    val repls = mutableListOf<Repl>()
+    var prevEnd = 0
+    for (r in rawRepls.sortedWith(compareBy({ it.start }, { it.end }))) {
+        if (r.start >= prevEnd && r.end >= r.start) {
+            repls += r
+            prevEnd = r.end
+        }
+    }
+    val out = StringBuilder()
+    val map = IntArray(text.length + 1)
+    var srcPos = 0
+    for (r in repls) {
+        while (srcPos < r.start) {
+            map[srcPos] = out.length
+            out.append(text[srcPos])
+            srcPos++
+        }
+        val replStart = out.length
+        out.append(r.replacement)
+        for (i in r.start..r.end) {
+            map[i] = if (i == r.end) out.length else replStart
+        }
+        srcPos = r.end
+    }
+    while (srcPos < text.length) {
+        map[srcPos] = out.length
+        out.append(text[srcPos])
+        srcPos++
+    }
+    map[text.length] = out.length
+
+    val rendered = out.toString()
+    return buildAnnotatedString {
+        append(rendered)
+        for (span in spans) {
+            val os = span.contentRange.first.coerceIn(0, text.length)
+            val oe = (span.contentRange.last + 1).coerceIn(os, text.length)
+            val cs = map[os].coerceIn(0, rendered.length)
+            val ce = map[oe].coerceIn(cs, rendered.length)
+            if (ce <= cs) continue
+            when (span.kind) {
+                InlineKind.BOLD -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), cs, ce)
+                InlineKind.ITALIC -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), cs, ce)
+                InlineKind.STRIKE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), cs, ce)
+                InlineKind.CODE -> addStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = accentColor), cs, ce)
+                InlineKind.LINK -> addStyle(SpanStyle(color = accentColor), cs, ce)
+                InlineKind.MENTION -> {
+                    val targetId = span.target
+                    val chipColor = targetId?.let { entryColors[it] } ?: accentColor
+                    addStyle(SpanStyle(color = chipColor, fontWeight = FontWeight.SemiBold), cs, ce)
+                    if (targetId != null) {
+                        addLink(LinkAnnotation.Clickable("mention:$targetId") { onMention(targetId) }, cs, ce)
+                    }
+                }
+                InlineKind.HEADING -> {
+                    val level = span.target?.toIntOrNull() ?: 1
+                    val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
+                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cs, ce)
+                }
+                InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = mutedColor), cs, ce)
+                InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = mutedColor), cs, ce)
+                else -> Unit
+            }
+        }
+    }
+}
+
+/**
  * Campo de prosa único basado en `BasicTextField(TextFieldState)` en modo editable
  * y `BasicText` con el mismo dibujo de estilos/reemplazos cuando `readOnly = true`.
- * - Usa `lastEmitted` para evitar eco entre `LaunchedEffect` y no perder teclas a alta velocidad.
- * - Mantiene visibles los números en listas numeradas.
- * - Reemplaza viñetas (`• `) y casillas (`☐ ` / `☑ `) sin emojis azules.
- * - Preserva el cursor al hacer clic en una casilla.
- * - Aplica [pendingSelection] tras botones de párrafo, menú `/` o inserción de menciones.
  */
 @Composable
 internal fun ProsePiece(
@@ -87,6 +199,8 @@ internal fun ProsePiece(
     onMentionTrigger: (MentionTrigger?) -> Unit = {},
     onSlashTrigger: (SlashTrigger?) -> Unit = {},
     onSlashKey: (Key) -> Boolean = { false },
+    splitOnDoubleNewline: Boolean = false,
+    onDoubleNewlineSplit: ((before: String, after: String) -> Unit)? = null,
     onFocused: () -> Unit = {},
     onPasteImage: () -> Boolean = { false },
     modifier: Modifier = Modifier,
@@ -99,51 +213,10 @@ internal fun ProsePiece(
 
     if (readOnly) {
         val entryColors = campaign?.entries?.associate { it.id to Yg.cat(it.category) }.orEmpty()
-        val annotated = remember(text, colors, entryColors) {
-            buildAnnotatedString {
-                val lines = text.split('\n')
-                lines.forEachIndexed { lineIdx, line ->
-                    if (lineIdx > 0) append('\n')
-                    val spans = InlineMarkdown.parse(line)
-                    val lineStart = length
-                    append(line)
-                    for (span in spans) {
-                        val cStart = (lineStart + span.contentRange.first).coerceIn(lineStart, length)
-                        val cEnd = (lineStart + span.contentRange.last + 1).coerceIn(cStart, length)
-                        if (cEnd > cStart) {
-                            when (span.kind) {
-                                InlineKind.BOLD -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), cStart, cEnd)
-                                InlineKind.ITALIC -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), cStart, cEnd)
-                                InlineKind.STRIKE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), cStart, cEnd)
-                                InlineKind.CODE -> addStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = colors.accent), cStart, cEnd)
-                                InlineKind.LINK -> addStyle(SpanStyle(color = colors.accent), cStart, cEnd)
-                                InlineKind.MENTION -> {
-                                    val targetId = span.target
-                                    val chipColor = targetId?.let { entryColors[it] } ?: colors.accent
-                                    addStyle(SpanStyle(color = chipColor, fontWeight = FontWeight.SemiBold), cStart, cEnd)
-                                    if (targetId != null) {
-                                        addLink(LinkAnnotation.Clickable("mention:$targetId") { onMention(targetId) }, cStart, cEnd)
-                                    }
-                                }
-                                InlineKind.HEADING -> {
-                                    val level = span.target?.toIntOrNull() ?: 1
-                                    val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
-                                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cStart, cEnd)
-                                }
-                                InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.muted), cStart, cEnd)
-                                InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.muted), cStart, cEnd)
-                                else -> Unit
-                            }
-                        }
-                    }
-                }
-            }
+        val annotated = remember(text, colors.accent, colors.muted, entryColors) {
+            buildReadOnlyProseAnnotated(text, colors.accent, colors.muted, entryColors, onMention)
         }
-        BasicText(
-            text = annotated,
-            style = baseStyle,
-            modifier = modifier.fillMaxWidth(),
-        )
+        BasicText(text = annotated, style = baseStyle, modifier = modifier.fillMaxWidth())
         return
     }
 
@@ -151,7 +224,6 @@ internal fun ProsePiece(
     var lastEmitted by remember { mutableStateOf(text) }
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-    // Solo sincroniza desde el padre si el texto NO fue lo último que emitió este mismo campo.
     LaunchedEffect(text) {
         if (text != lastEmitted && text != state.text.toString()) {
             val sel = state.selection
@@ -231,18 +303,16 @@ internal fun ProsePiece(
                         val s = hr.first.coerceIn(0, length)
                         val e = (hr.last + 1).coerceIn(s, length)
                         if (curStart > e || curEnd < s) {
-                            val raw = src.substring(s, e)
-                            val indent = raw.takeWhile { it == ' ' || it == '\t' }
+                            val indent = src.substring(s, e).takeWhile { it == ' ' || it == '\t' }
                             repls += Repl(s until e, "$indent• ")
                         }
                     }
-                    InlineKind.NUMBERED -> Unit // Los números de lista siempre se mantienen visibles.
+                    InlineKind.NUMBERED -> Unit
                     InlineKind.TASK_OPEN, InlineKind.TASK_DONE -> {
                         val hr = span.hiddenRanges.firstOrNull() ?: continue
                         val s = hr.first.coerceIn(0, length)
                         val e = (hr.last + 1).coerceIn(s, length)
-                        val raw = src.substring(s, e)
-                        val indent = raw.takeWhile { it == ' ' || it == '\t' }
+                        val indent = src.substring(s, e).takeWhile { it == ' ' || it == '\t' }
                         val glyph = if (span.kind == InlineKind.TASK_DONE) "☑ " else "☐ "
                         repls += Repl(s until e, "$indent$glyph")
                     }
@@ -250,9 +320,7 @@ internal fun ProsePiece(
                         val hr = span.hiddenRanges.firstOrNull() ?: continue
                         val s = hr.first.coerceIn(0, length)
                         val e = (hr.last + 1).coerceIn(s, length)
-                        if (curStart > e || curEnd < s) {
-                            repls += Repl(s until e, "")
-                        }
+                        if (curStart > e || curEnd < s) repls += Repl(s until e, "")
                     }
                     else -> {
                         if (!span.containsCursor(curStart, curEnd)) {
@@ -316,6 +384,17 @@ internal fun ProsePiece(
                 val sel = state.selection
                 when (ev.key) {
                     Key.Enter, Key.NumPadEnter -> if (!ev.isShiftPressed && sel.collapsed) {
+                        if (splitOnDoubleNewline && onDoubleNewlineSplit != null && cur.substring(0, sel.end).endsWith('\n')) {
+                            val before = cur.substring(0, sel.end - 1)
+                            val after = cur.substring(sel.end)
+                            lastEmitted = before
+                            state.edit {
+                                replace(0, length, before)
+                                selection = TextRange(before.length)
+                            }
+                            onDoubleNewlineSplit(before, after)
+                            return@onPreviewKeyEvent true
+                        }
                         val res = ProseEditing.handleEnter(cur, sel.end)
                         if (res != null) {
                             val (next, nextSel) = res
