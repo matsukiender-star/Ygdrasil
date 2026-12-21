@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
@@ -122,7 +125,7 @@ internal fun TablePiece(
                 .fillMaxWidth()
                 .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.line, YShape),
         ) {
-            Row(Modifier.fillMaxWidth().background(colors.surface)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(colors.surface)) {
                 segment.headers.forEachIndexed { col, header ->
                     val req = requesters.getOrPut(0 to col) { FocusRequester() }
                     TableCellField(
@@ -141,13 +144,13 @@ internal fun TablePiece(
                             val nextHeaders = segment.headers.toMutableList().also { it[col] = next }
                             onChange(nextHeaders, segment.alignments, segment.rows)
                         },
-                        modifier = Modifier.weight(1f).border(0.5.dp, colors.line).padding(8.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, colors.line).padding(8.dp),
                     )
                 }
             }
             segment.rows.forEachIndexed { rIdx, row ->
                 val uiRow = rIdx + 1
-                Row(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                     segment.headers.indices.forEach { col ->
                         val cellVal = row.getOrElse(col) { "" }
                         val req = requesters.getOrPut(uiRow to col) { FocusRequester() }
@@ -173,7 +176,7 @@ internal fun TablePiece(
                                 }
                                 onChange(segment.headers, segment.alignments, nextRows)
                             },
-                            modifier = Modifier.weight(1f).border(0.5.dp, colors.line).padding(8.dp),
+                            modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, colors.line).padding(8.dp),
                         )
                     }
                 }

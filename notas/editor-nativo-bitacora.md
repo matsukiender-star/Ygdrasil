@@ -108,3 +108,8 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 - Error: al escribir un espacio en medio de una línea el cursor brincaba al final. El contenedor del editor tenía `.clickable(onClick = ::focusEndOfDocument)` y `clickable` también toma la tecla Espacio que sube del campo enfocado.
 - Arreglo: el contenedor y la zona de abajo usan `pointerInput { detectTapGestures { … } }`, que solo responde a toques del mouse.
 - Probado a mano en Amanda: espacio en medio (`mno x ypqr`), clic en medio del texto, clic en el espacio vacío (cursor al final) y mención en medio de una línea. `:app:shared:jvmTest` 451/451.
+
+### 20-12-2026 · Tablas y tamaño de imagen (Claude)
+- Tablas: cada fila toma la altura de su celda más alta (`height(IntrinsicSize.Min)`) y cada celda la llena (`fillMaxHeight`), para que los bordes queden parejos cuando una celda trae más texto que otra.
+- Imágenes: al achicarlas con `−` quedan centradas en su tarjeta (`align(Alignment.CenterHorizontally)`), como los PDF.
+- Probado a mano en Amanda con la página «prueba 2» de Matsuki (en una copia de sus datos). `:app:shared:jvmTest` 460/460.

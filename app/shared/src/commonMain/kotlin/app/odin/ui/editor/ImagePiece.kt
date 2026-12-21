@@ -87,7 +87,8 @@ internal fun ImagePiece(
                 bitmap = bitmap,
                 contentDescription = segment.alt,
                 contentScale = ContentScale.Fit,
-                modifier = if (segment.widthPx != null) Modifier.width(segment.widthPx.dp) else Modifier.fillMaxWidth(),
+                modifier = (if (segment.widthPx != null) Modifier.width(segment.widthPx.dp) else Modifier.fillMaxWidth())
+                    .align(Alignment.CenterHorizontally),
             )
         } else {
             YText("Imagen no encontrada: ${segment.path}", style = Yg.type.small, color = colors.muted)
