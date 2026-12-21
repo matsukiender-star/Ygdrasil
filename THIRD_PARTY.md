@@ -35,6 +35,7 @@ Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0,
 - **Listas del generador de NPC:** escritas para este proyecto (`core/NpcGenerator.kt`).
 - **Tipografías (desde la v0.1.0):** **Montserrat** (SemiBold y Bold, títulos) de JulietaUla/Montserrat y **Open Sans** (Regular y SemiBold, texto) de googlefonts/opensans. Las dos con licencia **SIL Open Font License 1.1** (permite empaquetarlas en la app); textos en `licencias/OFL-Montserrat.txt` y `licencias/OFL-OpenSans.txt`. Archivos en `app/shared/src/commonMain/composeResources/font/`.
 - **Sumizuri (Akari):** partes de `app/desktop/src/main/kotlin/app/odin/desktop/KcefEditorHost.kt` (arranque de KCEF e integración de Chromium en Compose) se basan en `DesktopBrowserRuntime` y `WebBrowserView` de [Sumizuri](https://github.com/not-akari/sumizuri) (Copyright not-akari, licencia **GPL-3.0**).
+- **CodeMirror 6 (`@codemirror/state`, MIT):** el modelo de transacciones `ChangeSet` (`TextChange`, `mapPos`, `invert`, `diff`) del editor nativo (`app/shared/src/commonMain/kotlin/app/odin/core/editor/EditorTransaction.kt`) está inspirado en el diseño de `@codemirror/state` (MIT).
 - **Fichas importadas:** la app solo lee un archivo `.json` que el usuario guarda de su propia ficha; no se conecta a ningún sitio. La interfaz no nombra a ninguna plataforma de terceros (TwinCoders/Nivel 20 dijo que no a una integración el 08-12-2026).
 
 ## Contenido de reglas: SRD 5.1

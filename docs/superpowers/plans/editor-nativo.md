@@ -59,26 +59,26 @@ Fuente del encargo: `Ygdrasil - Plan del editor nativo (20-12-2026).md`.
 - **Foco perdido al pulsar barra/menús:** aplicar `focusProperties { canFocus = false }` en menús y barras.
 - **Tamaños de archivo:** mantener cada `.kt` por debajo de 700 líneas.
 
-## Checklist de paridad con el editor web (`web/editor`)
+## Checklist de paridad real con el editor web (`web/editor`)
 
 - [x] Formato inline: negrita (`**` / `__`), cursiva (`*` / `_`), tachado (`~~`), código en línea (`` ` ``).
 - [x] Atajos centrales: `Ctrl+B` (negrita), `Ctrl+I` (cursiva), `Ctrl+Shift+X` (tachado), `Ctrl+Z` / `Ctrl+Shift+Z` (deshacer/rehacer).
 - [x] Párrafos y encabezados: H1–H6, cuerpo, cita (`>`).
-- [x] Listas: viñetas (`-`), numeradas (`1.`), tareas (`- [ ]` / `- [x]`) con clic (incluso indentadas).
-- [x] Continuación con `Enter` y fin en elemento vacío; `Tab` / `Shift+Tab` para niveles.
-- [x] Cajas de rol (`leer`, `cd`, `secreto`, `encuentro`, `pregunta`, `nota`, `recorte`).
-- [x] Formato estricto `> [!cd] 15 Percepción` y preservación oculta de `^b-xxxx`.
+- [x] Listas: viñetas (`• `), numeradas (mantienen números visibles), tareas (`☐ ` / `☑ `) con clic preservando cursor.
+- [x] Continuación con `Enter` y fin en elemento vacío; `Tab` / `Shift+Tab` solo en listas/citas/tablas.
+- [x] Cajas de rol (`leer`, `cd`, `secreto`, `encuentro`, `pregunta`, `nota`, `recorte`), incluyendo plegables `[!nota]-`.
+- [x] Formato estricto `> [!cd] 15 Percepción`, preservación oculta de `^b-xxxx` y renglón vacío `\n\n` tras caja al final.
 - [x] Botón «Tirar» en cajas `cd`.
-- [x] Tablas editables: celdas editables en una línea, agregar/quitar filas y columnas normalizando alineaciones.
-- [x] Menciones `@[Nombre](id)`: autocompletado con `@` filtrando fichas archivadas. (Vista previa al pasar el mouse pendiente de pulido visual.)
-- [x] Imágenes: tarjeta con ruta y ajuste de tamaño (`−`, `+`, `Auto`). (Carga visual inline de bytes y pegado `Ctrl+V` pendientes de pulido.)
-- [x] Bloques de código cercados (`` ``` `` / `~~~`).
-- [x] Barra compacta de formato, párrafo e inserción sin Material 3 ni robo de foco. (Submenú de clic derecho posicionado pendiente de pulido.)
-- [x] Composición IME y teclas muertas respetadas (sin mutar offsets durante composición).
+- [x] Tablas editables: celdas multilínea con word-wrap, conservación de celdas extra y escapes `\*`, `Tab`/`Shift+Tab` entre celdas, menú contextual por celda (`TableOps`).
+- [x] Menciones `@[Nombre](id)`: `MentionSearchPopup` junto al cursor con `↑`/`↓`/`Enter`/`Esc`, filtro `@categoría nombre`, lista sin límite, `MentionChipWithPreview` con hover preview. (Falta prueba manual en Amanda de `@` dentro de cajas y celdas.)
+- [x] Imágenes: `ImagePiece` con `LocalImageLoader`, `−`/`+`/`Auto`, pegado `Ctrl+V` en escritorio (`readClipboardImagePng`). (En Android `readClipboardImagePng` devuelve `null`.)
+- [x] Bloques de código cercados con cabecera editable de lenguaje, botón `Copiar` y botón `×`.
+- [x] Menú de clic derecho estilo Obsidian (`ObsidianContextMenu` y `TableContextMenu`) sin Material 3 ni robo de foco.
+- [x] Selección multi-pieza segura (`PageSelectionOps`: `expandToSafeBlocks`, `safeCut`, `safeDelete`, `safeWrapSelection`, `toPlainText`). (Falta capa visual de arrastre con ratón entre piezas.)
+- [x] Composición IME y teclas muertas en escritorio (probado a mano en Amanda). (Android sin probar en dispositivo.)
 - [x] Contador de palabras y caracteres.
-- [x] Sincronización sin mover cursor ni scroll cuando llegan cambios externos (`^b-`).
-- [x] Fondo transparente sobre textura del tema (sin Chromium, recuperando desenfoque de Hyprland).
-- [x] Interruptor en Ajustes: `Editor de la Libreta: Nativo (Compose) / Web (respaldo)`.
+- [x] Sincronización sin mover cursor al recibir `^b-` (`ProseBoundary.remapAfterExternalEdit` + `history.clear()`).
+- [x] Interruptor en Ajustes: `Editor de la Libreta` (**Web por defecto** hasta aprobar prueba manual).
 
 ## Etapas
 1. **Etapa 0:** Estudio, plan propio, `pruebas/documento-maestro.md`, bitácora.
