@@ -79,6 +79,7 @@ internal fun NativeFreeEditor(
     onBody: (String) -> Unit,
     onRoll: () -> Unit,
     modifier: Modifier = Modifier,
+    showBlockHandles: Boolean = false,
 ) {
     val colors = Yg.c
     val history = remember(page.id) { EditorHistory() }
@@ -287,7 +288,27 @@ internal fun NativeFreeEditor(
                 else -> false
             }
         }
-        onDispose { ns.formatHandler = null }
+        ns.moveBlockHandler = { delta ->
+            var nextId = 0
+            val bp = app.odin.core.notebook.BlockParts.splitIntoBlocks(doc.markdown) { nextId++ }
+            val activeSeg = doc.segments.getOrNull(cursor.segmentIndex)
+            val activeOffset = activeSeg?.start ?: 0
+            var acc = 0
+            val targetPart = bp.firstOrNull { p ->
+                val hit = activeOffset in acc until (acc + p.text.length)
+                acc += p.text.length
+                hit
+            } ?: bp.lastOrNull()
+            val moved = targetPart?.let { app.odin.core.notebook.BlockParts.movePart(bp, it.id, delta) }
+            if (moved != null) {
+                applyMarkdown(moved.joinToString("") { it.text }, userEvent = "move.block")
+                true
+            } else false
+        }
+        onDispose {
+            ns.formatHandler = null
+            ns.moveBlockHandler = null
+        }
     }
 
     // Lectura explícita de historyVersion para que canUndo/canRedo recompongan la barra.

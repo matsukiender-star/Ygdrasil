@@ -148,3 +148,8 @@ Revisión de `BlockEditor.kt`, `BlockViews.kt` y `TableEditing.kt` sobre `v040-e
 - `MesaView.kt`: las 3 llamadas a `BlockView` cambiaron a `ReadOnlyDocumentView` conservando `playable`, `framed = false` y `held`.
 - `SettingsUpdates.kt`: notas de release con `ReadOnlyDocumentView` en lugar de `MdBody`.
 - Capturas a mano en tema negro y blanco: no se hizo (queda para revisión visual de Claude/Matsuki).
+
+### Paso 3 — Menú `/` y `moveBlockHandler` en `NativeFreeEditor`
+- Creado `ui/editor/SlashMenu.kt` con todas las opciones de `slashOptions` (incluyendo `Lista numerada`, `Tarea`, `Cita`, `CD (tirada)` como `> [!cd] 15 Percepción\n> ` y `Bloque de código`).
+- Agregado `showBlockHandles: Boolean = false` y conectado `ns.moveBlockHandler` en `NativeFreeEditor.kt` usando `BlockParts.movePart`.
+- Creado `UnifiedBlocksModeTest.kt` (menú `/`, mover/borrar y deshacer byte por byte).
