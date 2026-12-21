@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -24,9 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import app.odin.core.Campaign
 import app.odin.core.Category
@@ -74,16 +82,38 @@ internal fun filterMentionCandidates(
         )
 }
 
+/** Posiciona el popup justo debajo del cursor (o arriba si no cabe), sin tapar la línea que se escribe. */
+private class BelowCursorProvider(private val cursorOffsetPx: IntOffset) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val desiredX = anchorBounds.left + cursorOffsetPx.x
+        val x = desiredX.coerceIn(4, (windowSize.width - popupContentSize.width - 4).coerceAtLeast(4))
+        val belowY = anchorBounds.top + cursorOffsetPx.y + 24
+        val y = if (belowY + popupContentSize.height <= windowSize.height - 4) {
+            belowY
+        } else {
+            (anchorBounds.top + cursorOffsetPx.y - popupContentSize.height - 8).coerceAtLeast(4)
+        }
+        return IntOffset(x, y)
+    }
+}
+
 /**
- * Buscador flotante `@` anclado al bloque activo (no arriba del editor):
+ * Buscador flotante `@` posicionado junto al cursor:
+ * - Navegable con `↑`/`↓` (`highlightedIndex`), `Enter`/`Tab` y `Esc`.
  * - Chips de filtro por categoría (`Todas` + categorías presentes).
- * - Scroll con todos los resultados y contador (`N fichas`).
  * - No roba el foco del teclado (`PopupProperties(focusable = false)`).
  */
 @Composable
 internal fun MentionSearchPopup(
     campaign: Campaign,
     query: String,
+    highlightedIndex: Int = 0,
+    anchorOffsetPx: IntOffset = IntOffset.Zero,
     onPick: (Entry) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -95,15 +125,16 @@ internal fun MentionSearchPopup(
     val items = remember(campaign.entries, query, selectedCategory) {
         filterMentionCandidates(campaign, query, selectedCategory)
     }
+    val safeHighlight = if (items.isEmpty()) -1 else highlightedIndex.coerceIn(0, items.lastIndex)
 
     Popup(
-        alignment = Alignment.TopStart,
+        popupPositionProvider = BelowCursorProvider(anchorOffsetPx),
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = false),
     ) {
         Column(
             Modifier
-                .fillMaxWidth(0.75f)
+                .widthIn(min = 280.dp, max = 460.dp)
                 .background(colors.surface, YShape)
                 .border(1.dp, colors.accent, YShape)
                 .focusProperties { canFocus = false }
@@ -123,7 +154,7 @@ internal fun MentionSearchPopup(
                 }
             }
             YText(
-                "${items.size} ficha${if (items.size == 1) "" else "s"} · escribe @categoría nombre (ej. @criatura dragón)",
+                "${items.size} ficha${if (items.size == 1) "" else "s"} · ↑/↓ elegir · Enter insertar · Esc cerrar",
                 style = Yg.type.small,
                 color = colors.muted,
             )
@@ -133,15 +164,18 @@ internal fun MentionSearchPopup(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 260.dp)
+                        .heightIn(max = 240.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    items.forEach { e ->
+                    items.forEachIndexed { idx, e ->
+                        val active = idx == safeHighlight
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .focusProperties { canFocus = false }
+                                .background(if (active) colors.accent.copy(alpha = 0.18f) else colors.surface, YShape)
+                                .border(if (active) 1.dp else 0.dp, if (active) colors.accent else colors.surface, YShape)
                                 .clickable(role = Role.Button) { onPick(e) }
                                 .padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -162,6 +196,58 @@ internal fun MentionSearchPopup(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Cápsula de mención con color de categoría y vista previa al pasar el mouse. */
+@Composable
+internal fun MentionChipWithPreview(
+    entry: Entry,
+    onOpen: () -> Unit,
+) {
+    val colors = Yg.c
+    val catColor = Yg.cat(entry.category)
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+
+    Box {
+        Box(
+            Modifier
+                .focusProperties { canFocus = false }
+                .hoverable(interaction)
+                .background(catColor.copy(alpha = 0.14f), YShape)
+                .border(1.dp, catColor, YShape)
+                .clickable(role = Role.Button, onClick = onOpen)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        ) {
+            YText("@${entry.name}", style = Yg.type.small, color = colors.text, maxLines = 1)
+        }
+        if (hovered) {
+            Popup(
+                alignment = Alignment.TopStart,
+                offset = IntOffset(0, -84),
+                properties = PopupProperties(focusable = false),
+            ) {
+                Column(
+                    Modifier
+                        .widthIn(min = 200.dp, max = 320.dp)
+                        .background(colors.surface, YShape)
+                        .border(1.dp, catColor, YShape)
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    YText(entry.name, style = Yg.type.label, color = colors.text)
+                    YText(entry.category.singular, style = Yg.type.small, color = catColor)
+                    YText(
+                        entry.summary.ifBlank { "Sin descripción todavía." },
+                        style = Yg.type.small,
+                        color = colors.muted,
+                        maxLines = 3,
+                    )
+                    YText("Clic para abrir la ficha", style = Yg.type.small, color = colors.accent)
                 }
             }
         }
