@@ -153,3 +153,7 @@ Revisión de `BlockEditor.kt`, `BlockViews.kt` y `TableEditing.kt` sobre `v040-e
 - Creado `ui/editor/SlashMenu.kt` con todas las opciones de `slashOptions` (incluyendo `Lista numerada`, `Tarea`, `Cita`, `CD (tirada)` como `> [!cd] 15 Percepción\n> ` y `Bloque de código`).
 - Agregado `showBlockHandles: Boolean = false` y conectado `ns.moveBlockHandler` en `NativeFreeEditor.kt` usando `BlockParts.movePart`.
 - Creado `UnifiedBlocksModeTest.kt` (menú `/`, mover/borrar y deshacer byte por byte).
+
+### Paso 4 — `PageMode.BLOCKS` conectado a `NativeFreeEditor(showBlockHandles = true)`
+- `PageEditor.kt`: `PageMode.BLOCKS` abre `NativeFreeEditor` con `showBlockHandles = true`, sin tocar el Markdown al cambiar entre Bloques y Libre.
+- Borrado de `BlockEditor.kt`, `TableEditing.kt`, `BlockViews.kt` y `MdView.kt`: **no se hizo** porque el encargo indicó conservarlos hasta que Matsuki apruebe la prueba a mano de los pasos 1 a 3.
