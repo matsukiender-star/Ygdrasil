@@ -85,15 +85,21 @@ internal fun NativeFreeEditor(
     var slashHighlight by remember(page.id) { mutableIntStateOf(0) }
     var expandedEmptyGap by remember(page.id) { mutableStateOf<Int?>(null) }
     var dragIdx by remember(page.id) { mutableStateOf<Int?>(null) }
+    var pendingEmptyAt by remember(page.id) { mutableStateOf<Int?>(null) }
     var dragDy by remember(page.id) { mutableFloatStateOf(0f) }
     val rowHeights = remember(page.id) { mutableStateMapOf<Int, Int>() }
     val scroll = rememberScrollState()
     val requesters = remember(page.id) { mutableMapOf<Int, FocusRequester>() }
 
-    val renderSegments = remember(doc, showBlockHandles) {
-        val base = if (showBlockHandles) splitSegmentsForBlocks(doc) else doc.segments
+    val renderSegments = remember(doc, showBlockHandles, pendingEmptyAt) {
+        val base = if (showBlockHandles) splitSegmentsForBlocks(doc, pendingEmptyAt) else doc.segments
         base.ifEmpty { listOf(Segment.Prose(0, 0, "")) }
     }
+    // En Bloques los párrafos no llevan separadores dentro: nunca se quitan ni se agregan `\n\n` al editarlos.
+    fun prevSpecial(i: Int) = !showBlockHandles && i > 0 && renderSegments[i - 1] !is Segment.Prose
+    fun nextSpecial(i: Int) = !showBlockHandles && i < renderSegments.lastIndex && renderSegments[i + 1] !is Segment.Prose
+    fun prevCallout(i: Int) = !showBlockHandles && i > 0 && renderSegments[i - 1] is Segment.Callout
+    val navDoc = if (showBlockHandles) doc.copy(segments = renderSegments) else doc
 
     LaunchedEffect(pendingFocusIndex, renderSegments.size) {
         val target = pendingFocusIndex ?: return@LaunchedEffect
@@ -103,6 +109,7 @@ internal fun NativeFreeEditor(
 
     fun applyMarkdown(next: String, recordHistory: Boolean = true, userEvent: String = "input.type") {
         if (next == doc.markdown) return
+        pendingEmptyAt = null
         val prev = doc.markdown
         val nextDoc = MarkdownCodec.parse(next)
         if (recordHistory) {
@@ -131,7 +138,7 @@ internal fun NativeFreeEditor(
         } else if (renderSegments.last() is Segment.Prose) {
             val lastIdx = renderSegments.lastIndex
             val lastSeg = renderSegments[lastIdx]
-            val hasPrev = lastIdx > 0 && renderSegments[lastIdx - 1] !is Segment.Prose
+            val hasPrev = prevSpecial(lastIdx)
             val endPos = ProseBoundary.strip(lastSeg.raw, hasPrev, false).length
             cursor = PieceCursor(lastIdx, endPos)
             activeSelection = EditorSelection(endPos, endPos)
@@ -195,9 +202,9 @@ internal fun NativeFreeEditor(
     fun applyMenuAction(action: EditorMenuAction) {
         val idx = cursor.segmentIndex.coerceIn(0, renderSegments.lastIndex)
         val seg = renderSegments[idx]
-        val hasPrevSpecial = idx > 0 && renderSegments[idx - 1] !is Segment.Prose
-        val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
-        val hasNextSpecial = idx < renderSegments.lastIndex && renderSegments[idx + 1] !is Segment.Prose
+        val hasPrevSpecial = prevSpecial(idx)
+        val prevIsCallout = prevCallout(idx)
+        val hasNextSpecial = nextSpecial(idx)
         val display = if (seg is Segment.Prose) ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial) else ""
 
         fun updateProse(pair: Pair<String, EditorSelection>) {
@@ -252,7 +259,7 @@ internal fun NativeFreeEditor(
 
     fun applySlashOption(idx: Int, trig: SlashTrigger, opt: SlashOption) {
         val seg = renderSegments.getOrNull(idx) as? Segment.Prose ?: return
-        val hasPrevSpecial = idx > 0 && (showBlockHandles || renderSegments[idx - 1] !is Segment.Prose)
+        val hasPrevSpecial = prevSpecial(idx)
         val lead = ProseBoundary.leadingStripLength(seg.raw, hasPrevSpecial)
         val globalS = (seg.start + lead + trig.lineStart).coerceIn(0, doc.markdown.length)
         val globalE = (seg.start + lead + trig.lineEnd).coerceIn(globalS, doc.markdown.length)
@@ -262,7 +269,7 @@ internal fun NativeFreeEditor(
         slashHighlight = 0
         if (res.insertedBlockOffset != null) {
             val nextDoc = MarkdownCodec.parse(res.markdown)
-            val nextSegs = (if (showBlockHandles) splitSegmentsForBlocks(nextDoc) else nextDoc.segments)
+            val nextSegs = if (showBlockHandles) splitSegmentsForBlocks(nextDoc) else nextDoc.segments
             val newIdx = nextSegs.indexOfFirst {
                 res.insertedBlockOffset in it.start until it.endExclusive.coerceAtLeast(it.start + 1)
             }
@@ -351,9 +358,10 @@ internal fun NativeFreeEditor(
                 val pieceContent: @Composable () -> Unit = {
                     when (seg) {
                         is Segment.Prose -> {
-                            val hasPrevSpecial = idx > 0 && (showBlockHandles || renderSegments[idx - 1] !is Segment.Prose)
-                            val prevIsCallout = idx > 0 && renderSegments[idx - 1] is Segment.Callout
-                            val hasNextSpecial = idx < renderSegments.lastIndex && (showBlockHandles || renderSegments[idx + 1] !is Segment.Prose)
+                            val hasPrevSpecial = prevSpecial(idx)
+                            val prevIsCallout = prevCallout(idx)
+                            val hasNextSpecial = nextSpecial(idx)
+                            val isPendingEmpty = showBlockHandles && seg.raw.isEmpty() && seg.start == pendingEmptyAt
                             val display = ProseBoundary.strip(seg.raw, hasPrevSpecial, hasNextSpecial)
                             if (display.isEmpty() && hasPrevSpecial && hasNextSpecial && !showBlockHandles && expandedEmptyGap != idx) {
                                 Box(
@@ -375,41 +383,49 @@ internal fun NativeFreeEditor(
                                         onPendingSelectionConsumed = { pendingSelection = null },
                                         onTextChange = { edited ->
                                             if (edited.isNotEmpty() && expandedEmptyGap == idx) expandedEmptyGap = null
-                                            if (showBlockHandles) {
-                                                val res = applyBlocksProseEdit(doc, renderSegments, idx, edited)
-                                                applyMarkdown(res.markdown)
-                                                if (res.focusSegmentIndex != null && res.cursorInSegment != null) {
-                                                    cursor = PieceCursor(res.focusSegmentIndex, res.cursorInSegment)
-                                                    pendingSelection = res.focusSegmentIndex to TextRange(res.cursorInSegment, res.cursorInSegment)
-                                                    pendingFocusIndex = res.focusSegmentIndex
-                                                }
+                                            if (isPendingEmpty) {
+                                                if (edited.isNotEmpty()) applyMarkdown(insertNewParagraph(doc.markdown, seg.start, edited))
                                             } else {
                                                 replaceSegment(idx, ProseBoundary.restorePreserving(seg.raw, edited, hasPrevSpecial, hasNextSpecial, prevIsCallout))
                                             }
                                         },
                                         splitOnDoubleNewline = showBlockHandles,
                                         onDoubleNewlineSplit = { before, after ->
-                                            val combined = ProseBoundary.restorePreserving(seg.raw, "$before\n\n$after", hasPrevSpecial, hasNextSpecial, prevIsCallout)
-                                            val nextMd = doc.markdown.replaceRange(seg.start, seg.endExclusive, combined)
-                                            applyMarkdown(nextMd)
-                                            val nextIdx = idx + 1
-                                            cursor = PieceCursor(nextIdx, after.length)
-                                            activeSelection = EditorSelection(after.length, after.length)
-                                            pendingSelection = nextIdx to TextRange(after.length, after.length)
-                                            pendingFocusIndex = nextIdx
+                                            // Enter Enter en Bloques: lo de después del cursor pasa a un bloque nuevo.
+                                            // Si no hay nada, el bloque nuevo queda vacío y pendiente hasta que se escribe.
+                                            if (isPendingEmpty) return@ProsePiece
+                                            val end = seg.start + before.length
+                                            // El primer Enter al final del párrafo quedó como un `\n` suelto entre bloques: se quita.
+                                            val run = doc.markdown.drop(seg.endExclusive).takeWhile { it == '\n' }.length
+                                            val upTo = seg.endExclusive + if (run % 2 == 1 && seg.endExclusive + run < doc.markdown.length) 1 else 0
+                                            applyMarkdown(doc.markdown.replaceRange(seg.start, upTo, if (after.isEmpty()) before else "$before\n\n$after"))
+                                            if (after.isEmpty()) pendingEmptyAt = end
+                                            cursor = PieceCursor(idx + 1, 0)
+                                            activeSelection = EditorSelection(0, 0)
+                                            pendingSelection = idx + 1 to TextRange(0, 0)
+                                            pendingFocusIndex = idx + 1
                                         },
                                         onSelectionChange = { s, e ->
                                             cursor = cursor.copy(segmentIndex = idx, offsetInSegment = e, selectedSegment = false)
                                             activeSelection = EditorSelection(s, e)
                                         },
                                         onBoundaryKey = { key, _ ->
+                                            if (isPendingEmpty && key == Key.Backspace) {
+                                                pendingEmptyAt = null
+                                                val prevIdx = (idx - 1).coerceAtLeast(0)
+                                                val prevLen = renderSegments[prevIdx].raw.length
+                                                cursor = PieceCursor(prevIdx, prevLen)
+                                                pendingSelection = prevIdx to TextRange(prevLen, prevLen)
+                                                pendingFocusIndex = prevIdx
+                                                return@ProsePiece true
+                                            }
                                             val res = when (key) {
-                                                Key.DirectionUp -> EditorNavigation.moveUp(doc, cursor)
-                                                Key.DirectionDown -> EditorNavigation.moveDown(doc, cursor)
-                                                Key.DirectionLeft -> EditorNavigation.moveLeft(doc, cursor)
-                                                Key.DirectionRight -> EditorNavigation.moveRight(doc, cursor)
-                                                Key.Backspace -> EditorNavigation.backspaceAtStart(doc, cursor)
-                                                Key.Delete -> EditorNavigation.deleteAtEnd(doc, cursor)
+                                                Key.DirectionUp -> EditorNavigation.moveUp(navDoc, cursor)
+                                                Key.DirectionDown -> EditorNavigation.moveDown(navDoc, cursor)
+                                                Key.DirectionLeft -> EditorNavigation.moveLeft(navDoc, cursor)
+                                                Key.DirectionRight -> EditorNavigation.moveRight(navDoc, cursor)
+                                                Key.Backspace -> EditorNavigation.backspaceAtStart(navDoc, cursor)
+                                                Key.Delete -> EditorNavigation.deleteAtEnd(navDoc, cursor)
                                                 else -> NavResult.Unhandled
                                             }
                                             when (res) {

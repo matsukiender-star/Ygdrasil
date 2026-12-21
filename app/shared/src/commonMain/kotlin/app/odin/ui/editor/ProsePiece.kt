@@ -405,6 +405,16 @@ internal fun ProsePiece(
                             }
                             onTextChange(next)
                             true
+                        } else if (splitOnDoubleNewline && onDoubleNewlineSplit != null) {
+                            // Bloques: fuera de una lista, Enter parte el bloque (Shift+Enter hace salto de línea).
+                            val before = cur.substring(0, sel.end)
+                            lastEmitted = before
+                            state.edit {
+                                replace(0, length, before)
+                                selection = TextRange(before.length)
+                            }
+                            onDoubleNewlineSplit(before, cur.substring(sel.end))
+                            true
                         } else false
                     } else false
                     Key.Tab -> {

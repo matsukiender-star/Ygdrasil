@@ -91,69 +91,33 @@ internal fun deleteBlockAtOffset(markdown: String, globalOffset: Int): String? {
     return BlockParts.deletePart(parts, target.id).joinToString("") { it.text }
 }
 
-/** Resultado de aplicar una edición de prosa en modo Bloques. */
-internal data class BlocksProseEdit(
-    val markdown: String,
-    val focusSegmentIndex: Int?,
-    val cursorInSegment: Int?,
-)
-
 /**
- * Divide cualquier `Segment.Prose` con varios párrafos (`\n\n`) en sub-segmentos contiguos
- * para que el modo Bloques muestre manita y botones por bloque individual.
- * Si un tramo termina en `\n\n`, incluye un bloque vacío final para recibir foco de inmediato.
+ * Modo Bloques: cada párrafo de prosa es un bloque. El segmento cubre solo el texto del párrafo,
+ * sin los `\n\n` que lo separan, así una edición reemplaza ese texto y los separadores no se tocan.
+ * Los tramos en blanco no son bloques. [pendingEmptyAt] agrega un párrafo nuevo vacío (recién creado
+ * con Enter Enter) en esa posición: no existe en el Markdown hasta que se escribe en él.
  */
-internal fun splitSegmentsForBlocks(doc: EditorDocument): List<Segment> {
-    if (doc.segments.isEmpty()) return emptyList()
+internal fun splitSegmentsForBlocks(doc: EditorDocument, pendingEmptyAt: Int? = null): List<Segment> {
     val out = mutableListOf<Segment>()
     for (seg in doc.segments) {
         if (seg !is Segment.Prose) {
             out += seg
             continue
         }
-        val raw = seg.raw
-        var pos = 0
-        while (pos < raw.length) {
-            val sep = raw.indexOf("\n\n", pos)
-            val end = if (sep < 0) raw.length else sep + 2
-            val slice = raw.substring(pos, end)
-            if (slice.isNotBlank() || out.isEmpty()) {
-                out += Segment.Prose(seg.start + pos, seg.start + end, slice)
-            }
-            pos = end
+        Regex("[^\n](?:[\\s\\S]*?[^\n])??(?=\n\n|\n*$)").findAll(seg.raw).forEach { m ->
+            if (m.value.isNotBlank()) out += Segment.Prose(seg.start + m.range.first, seg.start + m.range.last + 1, m.value)
         }
-        if (raw.endsWith("\n\n")) {
-            out += Segment.Prose(seg.endExclusive, seg.endExclusive, "")
-        }
+    }
+    if (pendingEmptyAt != null) {
+        val at = out.indexOfFirst { it.start >= pendingEmptyAt && it.endExclusive > pendingEmptyAt }.let { if (it < 0) out.size else it }
+        out.add(at, Segment.Prose(pendingEmptyAt, pendingEmptyAt, ""))
     }
     return out
 }
 
-/**
- * Aplica una edición sobre el bloque [idx] en modo Bloques.
- * Si el texto editado contiene `\n\n`, calcula el nuevo bloque donde quedó el sufijo
- * para transferir el foco y evitar que el bloque anterior siga duplicando texto.
- */
-internal fun applyBlocksProseEdit(
-    doc: EditorDocument,
-    segments: List<Segment>,
-    idx: Int,
-    edited: String,
-): BlocksProseEdit {
-    val seg = segments.getOrNull(idx) ?: return BlocksProseEdit(edited, null, null)
-    val hasPrevSpecial = idx > 0 && segments[idx - 1] !is Segment.Prose
-    val prevIsCallout = idx > 0 && segments[idx - 1] is Segment.Callout
-    val hasNext = idx < segments.lastIndex
-    val restored = ProseBoundary.restorePreserving(seg.raw, edited, hasPrevSpecial, hasNext, prevIsCallout)
-    val nextMd = doc.markdown.replaceRange(seg.start, seg.endExclusive, restored)
-    if (!edited.contains("\n\n")) {
-        return BlocksProseEdit(nextMd, null, null)
-    }
-    val tail = edited.substringAfterLast("\n\n")
-    val nextSegments = splitSegmentsForBlocks(MarkdownCodec.parse(nextMd))
-    val targetIdx = (idx + 1).coerceIn(0, (nextSegments.size - 1).coerceAtLeast(0))
-    return BlocksProseEdit(nextMd, targetIdx, tail.length)
-}
+/** Texto que queda al escribir [typed] en el párrafo vacío pendiente que vive en [at]. */
+internal fun insertNewParagraph(markdown: String, at: Int, typed: String): String =
+    markdown.substring(0, at) + "\n\n" + typed + markdown.substring(at)
 
 /**
  * Fila con manita para arrastrar y botones Subir / Bajar / Borrar (sin robar foco)

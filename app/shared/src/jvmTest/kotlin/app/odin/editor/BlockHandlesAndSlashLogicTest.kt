@@ -43,7 +43,7 @@ class BlockHandlesAndSlashLogicTest {
         assertTrue(parts[0].raw.startsWith("Uno"))
         assertTrue(parts[1].raw.startsWith("Dos"))
         assertTrue(parts[2].raw.startsWith("Tres"))
-        assertEquals(md, parts.joinToString("") { it.raw })
+        assertEquals(listOf("Uno", "Dos", "Tres"), parts.map { it.raw })
     }
 
     @Test

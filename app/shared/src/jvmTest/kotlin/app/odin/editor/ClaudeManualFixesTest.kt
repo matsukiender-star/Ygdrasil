@@ -6,7 +6,7 @@ import app.odin.core.editor.MarkdownCodec
 import app.odin.core.editor.Segment
 import app.odin.core.notebook.BlockParts
 import app.odin.core.notebook.CalloutKind
-import app.odin.ui.editor.applyBlocksProseEdit
+import app.odin.ui.editor.insertNewParagraph
 import app.odin.ui.editor.applySlashTemplate
 import app.odin.ui.editor.buildReadOnlyProseAnnotated
 import app.odin.ui.editor.calloutLabel
@@ -22,29 +22,20 @@ import kotlin.test.assertTrue
 class ClaudeManualFixesTest {
 
     @Test
-    fun blocksModeTypingSlashAbcDoesNotDuplicateParagraph() {
-        var md = "Primer párrafo"
-        // Simula Enter, Enter en modo Bloques -> split de bloque 0 con un bloque 1 vacío.
-        var doc = MarkdownCodec.parse(md)
-        var segs = splitSegmentsForBlocks(doc)
-        val split = applyBlocksProseEdit(doc, segs, 0, "Primer párrafo\n\n")
-        md = split.markdown
-        assertEquals("Primer párrafo\n\n", md)
-        assertEquals(1, split.focusSegmentIndex)
-
-        var activeIdx = split.focusSegmentIndex!!
-        for (typed in listOf("/", "/a", "/ab", "/abc")) {
-            doc = MarkdownCodec.parse(md)
-            segs = splitSegmentsForBlocks(doc)
-            val step = applyBlocksProseEdit(doc, segs, activeIdx, typed)
-            md = step.markdown
-            if (step.focusSegmentIndex != null) activeIdx = step.focusSegmentIndex!!
+    fun blocksModeNewParagraphTypedLetterByLetterStaysOwnBlock() {
+        var md = "Segundo\n\n- uno\n- dos"
+        // Enter Enter al final de "Segundo": el Markdown no cambia y aparece un bloque vacío pendiente.
+        val pending = "Segundo".length
+        var segs = splitSegmentsForBlocks(MarkdownCodec.parse(md), pending)
+        assertEquals(listOf("Segundo", "", "- uno\n- dos"), segs.map { it.raw })
+        md = insertNewParagraph(md, pending, "/")
+        for (typed in listOf("/a", "/ab", "/abc")) {
+            segs = splitSegmentsForBlocks(MarkdownCodec.parse(md))
+            val s1 = segs[1]
+            assertEquals(typed.dropLast(1), s1.raw)
+            md = md.replaceRange(s1.start, s1.endExclusive, typed)
         }
-        assertEquals("Primer párrafo\n\n/abc", md)
-        assertEquals(1, md.split("Primer párrafo").size - 1)
-        assertFalse(md.contains("/ab\n"))
-        assertFalse(md.contains("/a\n"))
-        assertFalse(md.contains("/\n"))
+        assertEquals("Segundo\n\n/abc\n\n- uno\n- dos", md)
     }
 
     @Test
@@ -65,14 +56,15 @@ class ClaudeManualFixesTest {
     }
 
     @Test
-    fun blocksModeSlashMenuTriggersInNewEmptyBlock() {
-        val doc = MarkdownCodec.parse("Primero\n\n")
-        val segs = splitSegmentsForBlocks(doc)
-        assertEquals(2, segs.size)
-        val trig = detectSlashTrigger("/", 1)
-        assertNotNull(trig)
-        assertEquals("", trig.query)
-        assertTrue(filterSlashOptions(trig.query).any { it.label == "Leer en voz alta" })
+    fun blocksModeHasNoGhostBlocksAndSlicesAreJustText() {
+        val md = "# T\n\nUno\n\n> [!leer]\n> a ^b-1\n\n> [!cd] 15 Percepción\n> b\n\nDos\n"
+        val segs = splitSegmentsForBlocks(MarkdownCodec.parse(md))
+        assertTrue(segs.none { it.raw.isBlank() })
+        segs.filterIsInstance<Segment.Prose>().forEach {
+            assertEquals(it.raw, md.substring(it.start, it.endExclusive))
+            assertFalse(it.raw.startsWith("\n") || it.raw.endsWith("\n"))
+        }
+        assertEquals(listOf("# T", "Uno", "Dos"), segs.filterIsInstance<Segment.Prose>().map { it.raw })
     }
 
     @Test
