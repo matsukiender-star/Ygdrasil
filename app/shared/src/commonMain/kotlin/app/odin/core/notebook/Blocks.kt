@@ -114,9 +114,14 @@ object Blocks {
     /** "3 × @[Lobo](id)" -> (3, id). Sin id se busca la ficha por nombre; si no existe, se omite. */
     fun encounterCreatures(b: Block, c: Campaign): List<Pair<Int, String>> {
         if (b !is Block.Callout || b.kind != CalloutKind.ENCOUNTER) return emptyList()
-        return creature.findAll(b.content).mapNotNull { m ->
-            val id = m.groupValues[3].ifEmpty { c.entries.firstOrNull { it.name.equals(m.groupValues[2], true) }?.id }
-            id?.let { m.groupValues[1].toInt() to it }
-        }.toList()
+        return creature.findAll(b.content).mapNotNull { m -> creatureId(m, c)?.let { m.groupValues[1].toInt() to it } }.toList()
     }
+
+    /** Lo que no sale como criatura: notas y renglones cuya ficha no existe (así no se pierden de vista). */
+    fun encounterNotes(b: Block.Callout, c: Campaign): String = b.content.lines()
+        .filterNot { line -> creature.findAll(line).toList().let { ms -> ms.isNotEmpty() && ms.all { creatureId(it, c) != null } } }
+        .joinToString("\n").trim()
+
+    private fun creatureId(m: MatchResult, c: Campaign): String? =
+        m.groupValues[3].ifEmpty { c.entries.firstOrNull { it.name.equals(m.groupValues[2], true) }?.id }
 }

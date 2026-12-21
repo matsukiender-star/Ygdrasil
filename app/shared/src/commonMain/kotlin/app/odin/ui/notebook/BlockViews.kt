@@ -104,9 +104,7 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
                     }
                 }
             }
-            val notes = block.content.lines()
-                .filterNot { Regex("^\\s*\\d+\\s*[×xX*]\\s*@\\[").containsMatchIn(it) }
-                .joinToString("\n").trim()
+            val notes = Blocks.encounterNotes(block, c)
             if (notes.isNotEmpty()) MdBody(notes, c, onMention, book = book)
         }
         CalloutKind.QUESTION -> if (!book) {

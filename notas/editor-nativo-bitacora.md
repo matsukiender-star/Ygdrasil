@@ -129,3 +129,9 @@ Revisión de `BlockEditor.kt`, `BlockViews.kt` y `TableEditing.kt` sobre `v040-e
 - **B8 (`TableEditing.kt`):** `parseTable` lanzaba `NoSuchElementException` si la tabla no tenía filas válidas, y `writeTable` borraba las alineaciones (`:---`, `:---:`, `---:`).
 - **B9 (`BlockEditor.kt` / `TableEditing.kt`):** los botones de `TableEditing` no tenían `focusProperties { canFocus = false }` y `detectDragGestures` podía usar una referencia vieja de `parts`.
 - **B10 (`BlockViews.kt`):** en `CalloutKind.ENCOUNTER`, cuando había criaturas detectadas se ocultaba cualquier texto adicional (notas tácticas) del cuerpo de la caja.
+
+### 20-12-2026 · Revisión del modo Bloques (Claude)
+- B4 no estaba en pantalla: cada bloque ahora tiene botones Subir, Bajar y Borrar (aparecen al pasar el mouse o al editarlo; no toman el foco, así no cierran la edición).
+- Salir de un bloque sin cambiar nada ya no reacomoda el Markdown de toda la página (antes `finish()` hacía `reflow`: quitaba saltos al inicio y al final, juntaba renglones vacíos y separaba texto pegado a cajas y tablas). Ahora solo se quita el bloque si quedó vacío y solo se guarda si el texto cambió.
+- Encuentro: un renglón `2 × @[Lobo]` sin ficha en la campaña vuelve a verse como nota (`Blocks.encounterNotes`); antes desaparecía.
+- `:app:shared:jvmTest` 465/465. Falta prueba a mano.

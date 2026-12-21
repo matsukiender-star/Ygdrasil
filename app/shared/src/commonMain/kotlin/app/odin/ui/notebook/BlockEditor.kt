@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,7 +35,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,6 +61,7 @@ import app.odin.ui.kit.EscapeEffect
 import app.odin.ui.kit.MentionFieldHandle
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YIcon
+import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YMentionField
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
@@ -100,6 +106,7 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
     fun split(text: String) = BlockParts.splitIntoBlocks(text) { ids[0]++ }
     var parts by remember { mutableStateOf(split(body)) }
     val latestParts by rememberUpdatedState(parts)
+    val latestBody by rememberUpdatedState(body)
     var editing by remember { mutableStateOf<Int?>(null) }
     var draft by remember { mutableStateOf("") }
     var lead by remember { mutableStateOf("") }
@@ -116,11 +123,19 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
         parts = parts.map { if (it.id == id) it.copy(text = lead + rebuilt() + trail) else it }
         onBody(join(parts))
     }
+    /** Cierra la edición sin reacomodar el resto: solo quita el bloque si quedó vacío. */
     fun finish() {
-        if (editing == null) return
+        val id = editing ?: return
         editing = null
-        parts = reflow(split(join(parts)), keepId = null)
-        onBody(join(parts))
+        var l = parts
+        if (draft.isBlank()) {
+            val wasLast = l.lastOrNull()?.id == id
+            l = l.filterNot { it.id == id }
+            if (wasLast && l.isNotEmpty()) l = l.dropLast(1) + l.last().let { it.copy(text = it.text.trimEnd('\n')) }
+        }
+        val text = join(l)
+        parts = split(text)
+        if (text != latestBody) onBody(text)
     }
     fun start(p: Part) {
         val raw = p.text
@@ -154,6 +169,15 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
         draft = draft.trim('\n')
         apply()
         return true
+    }
+    fun moveBy(id: Int, delta: Int) {
+        if (editing == id) { moveEditing(delta); return }
+        BlockParts.movePart(parts, id, delta)?.let { parts = it; onBody(join(parts)) }
+    }
+    fun deleteBlock(id: Int) {
+        if (editing == id) editing = null
+        parts = BlockParts.deletePart(parts, id)
+        onBody(join(parts))
     }
     DisposableEffect(Unit) {
         ns.moveBlockHandler = ::moveEditing
@@ -193,8 +217,10 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
             val active = p.id == editing
             if (!active && p.text.isBlank()) return@forEach
             key(p.id) {
+                val rowSrc = remember { MutableInteractionSource() }
+                val rowHovered by rowSrc.collectIsHoveredAsState()
                 Row(
-                    Modifier.fillMaxWidth().onSizeChanged { heights[p.id] = it.height + 10 }
+                    Modifier.fillMaxWidth().hoverable(rowSrc).onSizeChanged { heights[p.id] = it.height + 10 }
                         .graphicsLayer { translationY = if (dragId == p.id) dragDy else 0f },
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -222,6 +248,13 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
                         }) {
                             if (block != null) BlockView(block, p.text, c, ns::openMention, onRoll)
                         }
+                    }
+                    // Sin foco: así no cierran la edición del bloque al hacerles clic.
+                    val noFocus = Modifier.focusProperties { canFocus = false }
+                    Row(noFocus.alpha(if (active || (rowHovered && editing == null)) 1f else 0f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        YIconButton(Icons.Outlined.KeyboardArrowUp, "Subir bloque", { moveBy(p.id, -1) }, noFocus)
+                        YIconButton(Icons.Outlined.KeyboardArrowDown, "Bajar bloque", { moveBy(p.id, 1) }, noFocus)
+                        YIconButton(Icons.Outlined.Close, "Borrar bloque", { deleteBlock(p.id) }, noFocus)
                     }
                 }
             }

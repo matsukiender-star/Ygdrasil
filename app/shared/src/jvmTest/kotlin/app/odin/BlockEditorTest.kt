@@ -1,6 +1,11 @@
 package app.odin
 
+import app.odin.core.Campaign
+import app.odin.core.Category
+import app.odin.core.Entry
+import app.odin.core.notebook.Block
 import app.odin.core.notebook.BlockParts
+import app.odin.core.notebook.Blocks
 import app.odin.ui.notebook.parseTable
 import app.odin.ui.notebook.parseTableAlignments
 import app.odin.ui.notebook.writeTable
@@ -64,5 +69,13 @@ class BlockEditorTest {
         val rows = parseTable(md)
         val rewritten = writeTable(rows, aligns)
         assertTrue(rewritten.contains("| :--- | :---: | ---: |"))
+    }
+
+    @Test
+    fun encounterKeepsLinesWhoseCreatureHasNoEntry() {
+        val c = Campaign(id = "c", name = "C", entries = listOf(Entry(id = "lobo1", category = Category.CREATURE, name = "Lobo")))
+        val b = Blocks.parse("> [!encuentro]\n> 2 × @[Lobo]\n> 1 × @[Dragón]\n> Emboscada en el puente.").first() as Block.Callout
+        assertEquals(listOf(2 to "lobo1"), Blocks.encounterCreatures(b, c))
+        assertEquals("1 × @[Dragón]\nEmboscada en el puente.", Blocks.encounterNotes(b, c))
     }
 }
