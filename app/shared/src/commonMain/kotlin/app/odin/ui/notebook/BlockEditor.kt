@@ -49,6 +49,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import app.odin.core.Campaign
 import app.odin.core.Mentions
+import app.odin.core.notebook.BlockPart
+import app.odin.core.notebook.BlockParts
 import app.odin.core.notebook.Blocks
 import app.odin.ui.kit.EscapeEffect
 import app.odin.ui.kit.MentionFieldHandle
@@ -62,7 +64,7 @@ import app.odin.ui.kit.matchesQuery
 import app.odin.ui.suggestMentions
 
 /** Un trozo del cuerpo con su id fijo (para que el arrastre y el foco sigan al bloque). Los textos juntos son el cuerpo exacto. */
-private data class Part(val id: Int, val text: String)
+private typealias Part = BlockPart
 
 private class SlashOption(val label: String, val template: String)
 
@@ -70,12 +72,16 @@ private val slashOptions = listOf(
     SlashOption("Párrafo", ""),
     SlashOption("Título", "## "),
     SlashOption("Lista", "- "),
+    SlashOption("Lista numerada", "1. "),
+    SlashOption("Tarea", "- [ ] "),
+    SlashOption("Cita", "> "),
     SlashOption("Tabla", "| Columna | Columna |\n| --- | --- |\n|  |  |"),
     SlashOption("Leer en voz alta", "> [!leer]\n> "),
-    SlashOption("CD (tirada)", "> [!cd 15 Percepción]\n> "),
+    SlashOption("CD (tirada)", "> [!cd] 15 Percepción\n> "),
     SlashOption("Secreto", "> [!secreto]\n> "),
     SlashOption("Encuentro", "> [!encuentro]\n> 2 × "),
     SlashOption("Pregunta", "> [!pregunta]\n> "),
+    SlashOption("Bloque de código", "```\n\n```"),
 )
 
 private val idTail = Regex("[ \t]\\^b-[A-Za-z0-9]+[ \t]*$")
@@ -84,18 +90,16 @@ private val slashLine = Regex("^/[\\p{L}]*$")
 private fun join(parts: List<Part>) = parts.joinToString("") { it.text }
 
 /** Quita bloques vacíos y deja un renglón en blanco entre bloques; así se pueden cambiar de lugar sin pegarse. */
-private fun reflow(list: List<Part>, keepId: Int?): List<Part> {
-    val keep = list.filter { it.text.isNotBlank() || it.id == keepId }
-    return keep.mapIndexed { i, p -> p.copy(text = p.text.trim('\n') + if (i < keep.lastIndex) "\n\n" else "") }
-}
+private fun reflow(list: List<Part>, keepId: Int?): List<Part> = BlockParts.reflowParts(list, keepId)
 
 /** Editor por bloques: se ve formateado; un clic edita ese bloque (su Markdown), `/` abre el menú de tipos. */
 @Composable
 fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: NotebookState, onRoll: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Yg.c
     val ids = remember { intArrayOf(0) }
-    fun split(text: String) = Blocks.parse(text).map { Part(ids[0]++, text.substring(it.start, it.end)) }
+    fun split(text: String) = BlockParts.splitIntoBlocks(text) { ids[0]++ }
     var parts by remember { mutableStateOf(split(body)) }
+    val latestParts by rememberUpdatedState(parts)
     var editing by remember { mutableStateOf<Int?>(null) }
     var draft by remember { mutableStateOf("") }
     var lead by remember { mutableStateOf("") }
@@ -106,7 +110,7 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
     val heights = remember { mutableStateMapOf<Int, Int>() }
     val candidates = remember(c.entries) { c.entries.filter { !it.archived } }
 
-    fun rebuilt() = if (tailId != null && draft.isNotBlank()) draft.trimEnd() + " ^" + tailId else draft
+    fun rebuilt() = BlockParts.rebuildEditedBlock(draft, tailId)
     fun apply() {
         val id = editing ?: return
         parts = parts.map { if (it.id == id) it.copy(text = lead + rebuilt() + trail) else it }
@@ -115,7 +119,8 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
     fun finish() {
         if (editing == null) return
         editing = null
-        parts = split(join(parts))
+        parts = reflow(split(join(parts)), keepId = null)
+        onBody(join(parts))
     }
     fun start(p: Part) {
         val raw = p.text
@@ -155,6 +160,11 @@ fun BlockEditor(body: String, onBody: (String) -> Unit, c: Campaign, ns: Noteboo
         onDispose { ns.moveBlockHandler = null }
     }
     EscapeEffect(editing != null) { finish() }
+    LaunchedEffect(body) {
+        if (editing == null && body != join(latestParts)) {
+            parts = split(body)
+        }
+    }
 
     fun dragStep() {
         val k = parts.indexOfFirst { it.id == dragId }
