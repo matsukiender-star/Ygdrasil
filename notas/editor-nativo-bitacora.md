@@ -113,3 +113,19 @@ Base: sincronizada desde `Ygdrasil-v035` (Kotlin 2.4.20, Compose Multiplatform 1
 - Tablas: cada fila toma la altura de su celda más alta (`height(IntrinsicSize.Min)`) y cada celda la llena (`fillMaxHeight`), para que los bordes queden parejos cuando una celda trae más texto que otra.
 - Imágenes: al achicarlas con `−` quedan centradas en su tarjeta (`align(Alignment.CenterHorizontally)`), como los PDF.
 - Probado a mano en Amanda con la página «prueba 2» de Matsuki (en una copia de sus datos). `:app:shared:jvmTest` 460/460.
+
+## Auditoría y arreglo del modo Bloques (20-12-2026)
+
+Revisión de `BlockEditor.kt`, `BlockViews.kt` y `TableEditing.kt` sobre `v040-editor-nativo` (incluye `61630bd`). No se tocó nada de las casillas del editor nativo.
+
+### Lista de errores encontrados
+- **B1 (`BlockEditor.kt`):** `Blocks.parse` solo parte por callouts; párrafos, listas, tablas, imágenes y bloques de código quedaban juntos en un solo bloque gigante, impidiendo editar tablas como cuadrícula o mover párrafos.
+- **B2 (`BlockEditor.kt`):** la plantilla de menú `/` para `CD (tirada)` generaba `> [!cd 15 Percepción]` en lugar de `> [!cd] 15 Percepción`.
+- **B3 (`BlockEditor.kt`):** faltaban opciones en el menú `/` (`Lista numerada`, `Tarea`, `Cita`, `Bloque de código`).
+- **B4 (`BlockEditor.kt`):** no había botones accesibles para subir (`↑`), bajar (`↓`) o borrar (`×`) un bloque; solo arrastrar.
+- **B5 (`BlockEditor.kt`):** `rebuilt()` re-adjuntaba `^b-xxxx` aunque el usuario hubiera convertido el callout en párrafo normal.
+- **B6 (`BlockEditor.kt`):** `addBlock()` dejaba `\n\n` sobrantes al final si el usuario cancelaba sin escribir.
+- **B7 (`BlockEditor.kt`):** no sincronizaba `parts` cuando `body` cambiaba externamente (sin estar editando).
+- **B8 (`TableEditing.kt`):** `parseTable` lanzaba `NoSuchElementException` si la tabla no tenía filas válidas, y `writeTable` borraba las alineaciones (`:---`, `:---:`, `---:`).
+- **B9 (`BlockEditor.kt` / `TableEditing.kt`):** los botones de `TableEditing` no tenían `focusProperties { canFocus = false }` y `detectDragGestures` podía usar una referencia vieja de `parts`.
+- **B10 (`BlockViews.kt`):** en `CalloutKind.ENCOUNTER`, cuando había criaturas detectadas se ocultaba cualquier texto adicional (notas tácticas) del cuerpo de la caja.

@@ -96,7 +96,7 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
         CalloutKind.ENCOUNTER -> Column(cardMod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             YText(block.title.ifBlank { "Encuentro" }, style = Yg.type.heading)
             val crew = Blocks.encounterCreatures(block, c)
-            if (crew.isEmpty()) body() else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (crew.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 crew.forEach { (n, id) ->
                     val e = c.entries.firstOrNull { it.id == id } ?: return@forEach
                     Box(Modifier.border(1.dp, Yg.cat(e.category), YShape).clickable(role = Role.Button) { onMention(id) }.padding(horizontal = 8.dp, vertical = 4.dp)) {
@@ -104,6 +104,10 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
                     }
                 }
             }
+            val notes = block.content.lines()
+                .filterNot { Regex("^\\s*\\d+\\s*[×xX*]\\s*@\\[").containsMatchIn(it) }
+                .joinToString("\n").trim()
+            if (notes.isNotEmpty()) MdBody(notes, c, onMention, book = book)
         }
         CalloutKind.QUESTION -> if (!book) {
             Column(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
