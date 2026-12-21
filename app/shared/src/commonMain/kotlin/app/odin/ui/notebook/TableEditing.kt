@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -42,17 +43,37 @@ internal fun isTableDraft(text: String) = text.isNotBlank() && text.trim().lines
 private fun tableCells(line: String) =
     line.trim().removePrefix("|").removeSuffix("|").split('|').map { it.removePrefix(" ").removeSuffix(" ") }
 
+internal fun parseTableAlignments(text: String): List<String> {
+    val sep = text.trim().lines().firstOrNull { tableSep.matches(it.trim()) } ?: return emptyList()
+    return tableCells(sep).map { cell ->
+        val t = cell.trim()
+        when {
+            t.startsWith(":") && t.endsWith(":") -> ":---:"
+            t.startsWith(":") -> ":---"
+            t.endsWith(":") -> "---:"
+            else -> "---"
+        }
+    }
+}
+
 internal fun parseTable(text: String): MutableList<MutableList<String>> {
-    val rows = text.trim().lines().filterNot { tableSep.matches(it.trim()) }.map { tableCells(it).toMutableList() }.toMutableList()
-    val cols = rows.maxOf { it.size }
+    val rows = text.trim().lines()
+        .filterNot { it.isBlank() || tableSep.matches(it.trim()) }
+        .map { tableCells(it).toMutableList() }
+        .toMutableList()
+    if (rows.isEmpty()) return mutableListOf(mutableListOf(""))
+    val cols = maxOf(1, rows.maxOf { it.size })
     rows.forEach { r -> while (r.size < cols) r += "" }
     return rows
 }
 
-/** La primera fila es el encabezado. Un `|` escrito en una celda se cambia por `/` para no partirla. */
-internal fun writeTable(rows: List<List<String>>): String {
+/** La primera fila es el encabezado. Preserva alineaciones `:---`, `:---:`, `---:`. */
+internal fun writeTable(rows: List<List<String>>, alignments: List<String> = emptyList()): String {
+    if (rows.isEmpty()) return "|  |\n| --- |"
+    val cols = maxOf(1, rows.first().size)
+    val sep = List(cols) { alignments.getOrElse(it) { "---" } }
     fun line(r: List<String>) = r.joinToString(" | ", "| ", " |") { it.replace('|', '/').replace('\n', ' ') }
-    return (listOf(line(rows.first()), line(List(rows.first().size) { "---" })) + rows.drop(1).map(::line)).joinToString("\n")
+    return (listOf(line(rows.first()), line(sep)) + rows.drop(1).map(::line)).joinToString("\n")
 }
 
 /** Edición de un bloque de tabla como cuadrícula, igual que en Libre; se guarda como tabla Markdown. */
@@ -60,10 +81,15 @@ internal fun writeTable(rows: List<List<String>>): String {
 internal fun TableEditing(draft: String, onDraft: (String) -> Unit, modifier: Modifier, onDone: () -> Unit) {
     val colors = Yg.c
     val rows = parseTable(draft)
+    val aligns = remember(draft) { parseTableAlignments(draft) }
     var had by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    fun edit(f: (MutableList<MutableList<String>>) -> Unit) = onDraft(writeTable(parseTable(draft).also(f)))
+    fun edit(f: (MutableList<MutableList<String>>) -> Unit) {
+        val nextRows = parseTable(draft).also(f)
+        val nextAligns = List(nextRows.first().size) { aligns.getOrElse(it) { "---" } }
+        onDraft(writeTable(nextRows, nextAligns))
+    }
     Column(
         modifier.border(1.dp, colors.accent, YShape).background(colors.bg, YShape)
             .onFocusChanged { if (it.hasFocus) had = true else if (had) onDone() }.padding(8.dp),
@@ -86,11 +112,11 @@ internal fun TableEditing(draft: String, onDraft: (String) -> Unit, modifier: Mo
                 if (r < rows.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            YButton("Fila", { edit { it += MutableList(it.first().size) { "" } } }, icon = Icons.Outlined.Add)
-            YButton("Columna", { edit { r -> r.forEach { it += "" } } }, icon = Icons.Outlined.Add)
-            if (rows.size > 2) YButton("Quitar fila", { edit { it.removeAt(it.lastIndex) } })
-            if (rows.first().size > 1) YButton("Quitar columna", { edit { r -> r.forEach { it.removeAt(it.lastIndex) } } })
+        Row(Modifier.focusProperties { canFocus = false }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            YButton("Fila", { edit { it += MutableList(it.first().size) { "" } } }, Modifier.focusProperties { canFocus = false }, icon = Icons.Outlined.Add)
+            YButton("Columna", { edit { r -> r.forEach { it += "" } } }, Modifier.focusProperties { canFocus = false }, icon = Icons.Outlined.Add)
+            if (rows.size > 2) YButton("Quitar fila", { edit { it.removeAt(it.lastIndex) } }, Modifier.focusProperties { canFocus = false })
+            if (rows.first().size > 1) YButton("Quitar columna", { edit { r -> r.forEach { it.removeAt(it.lastIndex) } } }, Modifier.focusProperties { canFocus = false })
         }
     }
 }
