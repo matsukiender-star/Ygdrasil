@@ -23,10 +23,19 @@ data class EditorDocument(
     }
 
     /** Texto plano aproximado (sin sintaxis de bloques vacía) para contar palabras. */
-    fun wordCount(): Int = WORD_REGEX.findAll(markdown).count()
+    /** Palabras que se leen: sin ids `^b-…`, rutas de imágenes y enlaces, ni el tipo de las cajas (`[!leer]`). */
+    fun wordCount(): Int = WORD_REGEX.findAll(readableText(markdown)).count()
 
     companion object {
         private val WORD_REGEX = Regex("[\\p{L}\\p{N}]+")
+        private val NOISE = listOf(
+            Regex("\\s\\^b-[A-Za-z0-9-]+") to "",          // id de bloque
+            Regex("!\\[([^\\]]*)]\\([^)]*\\)") to "",      // imagen: ni alt ni ruta
+            Regex("@?\\[([^\\]]*)]\\([^)]*\\)") to "$1",   // mención o enlace: solo el texto
+            Regex("\\[![A-Za-z-]+][+-]?") to "",          // tipo de caja
+        )
+
+        internal fun readableText(md: String): String = NOISE.fold(md) { acc, (re, rep) -> re.replace(acc, rep) }
     }
 }
 
