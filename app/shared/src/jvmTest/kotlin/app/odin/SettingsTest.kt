@@ -19,7 +19,7 @@ class SettingsTest {
     fun settingsRoundTrip() {
         val f = tempFile()
         SettingsStore(f).save(AppSettings(BaseTheme.LIGHT, UiScale.LARGE))
-        assertEquals(AppSettings(BaseTheme.LIGHT, UiScale.LARGE), SettingsStore(f).load())
+        assertEquals(AppSettings(BaseTheme.LIGHT, UiScale.LARGE).migrated(), SettingsStore(f).load())
     }
 
     @Test
@@ -34,8 +34,8 @@ class SettingsTest {
     @Test
     fun missingOrBrokenSettingsGiveDefaults() {
         val f = tempFile()
-        assertEquals(AppSettings(), SettingsStore(f).load())
+        assertEquals(AppSettings().migrated(), SettingsStore(f).load())
         f.writeText("{ esto no es json")
-        assertEquals(AppSettings(), SettingsStore(f).load())
+        assertEquals(AppSettings().migrated(), SettingsStore(f).load())
     }
 }

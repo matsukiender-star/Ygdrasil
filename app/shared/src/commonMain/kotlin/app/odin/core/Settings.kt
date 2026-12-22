@@ -53,11 +53,19 @@ data class AppSettings(
     val updatePre: Boolean = false,
     /** Última revisión de actualizaciones, en milisegundos. */
     val updateLastCheck: Long = 0,
-    /** Editor de la Libreta: true = nativo en Compose, false = web (CodeMirror de respaldo, por defecto hasta aprobar prueba manual). */
-    val useNativeEditor: Boolean = false,
+    /** Editor de la Libreta: true = nativo en Compose (de fábrica desde la 0.4.0, Matsuki 21-12), false = web (CodeMirror, de respaldo). */
+    val useNativeEditor: Boolean = true,
     /** Conexión con IA (MCP): servidor local en 127.0.0.1, apagado de fábrica. */
     val mcp: McpSettings = McpSettings(),
-)
+    /** Versión de los ajustes. Los archivos viejos no la traen y valen 0: ver [migrated]. */
+    val settingsVersion: Int = 0,
+) {
+    /**
+     * Cambios de una sola vez al actualizar. v1 (0.4.0): el editor nativo pasa a ser el de fábrica también para quien ya
+     * tenía la app (sus ajustes guardaban el web porque era el de fábrica). Si después elige el web, se respeta.
+     */
+    fun migrated(): AppSettings = if (settingsVersion >= 1) this else copy(useNativeEditor = true, settingsVersion = 1)
+}
 
 /** Ajustes del servidor MCP. El token vive aquí, nunca en la campaña ni en un export. */
 @Serializable

@@ -16,6 +16,7 @@ class SettingsStore(private val file: File) {
 
     fun load(): AppSettings = runCatching { json.decodeFromString(AppSettings.serializer(), file.readText()) }
         .getOrDefault(AppSettings())
+        .migrated()
 
     fun save(s: AppSettings) {
         file.parentFile?.mkdirs()
