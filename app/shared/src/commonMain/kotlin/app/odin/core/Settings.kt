@@ -55,6 +55,20 @@ data class AppSettings(
     val updateLastCheck: Long = 0,
     /** Editor de la Libreta: true = nativo en Compose, false = web (CodeMirror de respaldo, por defecto hasta aprobar prueba manual). */
     val useNativeEditor: Boolean = false,
+    /** Conexión con IA (MCP): servidor local en 127.0.0.1, apagado de fábrica. */
+    val mcp: McpSettings = McpSettings(),
+)
+
+/** Ajustes del servidor MCP. El token vive aquí, nunca en la campaña ni en un export. */
+@Serializable
+data class McpSettings(
+    val enabled: Boolean = false,
+    /** false = «Solo leer»: las herramientas de escritura no se ofrecen. */
+    val canWrite: Boolean = false,
+    /** true = la IA ve la campaña como la mesa, sin secretos. */
+    val mesaView: Boolean = false,
+    val port: Int = 47213,
+    val token: String = "",
 )
 
 @Serializable

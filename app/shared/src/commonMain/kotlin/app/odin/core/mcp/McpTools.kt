@@ -28,6 +28,8 @@ sealed interface McpOut {
     data class Fail(val message: String) : McpOut
     /** La app aplica [op] con su historial de deshacer y anota la fuente MCP. [summary] sale en el aviso. */
     data class Write(val summary: String, val op: (Campaign, Long) -> ApiResult) : McpOut
+    /** Imagen PNG en base64 (la captura de la ventana). */
+    data class Image(val pngBase64: String) : McpOut
 }
 
 /** Un argumento de la herramienta: nombre, tipo JSON Schema ("string", "integer", "object"…) y descripción. */

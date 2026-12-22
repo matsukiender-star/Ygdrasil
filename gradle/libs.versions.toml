@@ -10,6 +10,8 @@ material3 = "1.12.0-alpha03"
 material-icons = "1.7.3"
 serialization = "1.11.0"
 pdfbox = "3.0.5"
+mcp = "0.16.0"
+ktor = "3.5.2"
 
 [libraries]
 kcef = { module = "dev.datlag:kcef", version.ref = "kcef" }
@@ -24,6 +26,8 @@ kotlinx-coroutinesSwing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-s
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 androidx-activityCompose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp" }
+ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 
 [plugins]

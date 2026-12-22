@@ -26,14 +26,19 @@ fun main() = application {
         val settings = SettingsStore(File(FolderCampaignStore.defaultRoot().parentFile, "ajustes.json"))
         AppState(store, platform, scope, settings.load(), settings::save)
     }
+    val mcpWindow = remember { arrayOfNulls<java.awt.Window>(1) }
+    val mcp = remember {
+        DesktopMcpServer(state) { mcpWindow[0] }.also { state.mcp.host = it; it.apply(state.settings.mcp) }
+    }
     Window(
-        onCloseRequest = { state.requestExit { platform.editorHost.dispose(); exitApplication() } },
+        onCloseRequest = { state.requestExit { mcp.stop(); platform.editorHost.dispose(); exitApplication() } },
         title = "Ygdrasil: organizador de campañas",
         state = rememberWindowState(width = 1500.dp, height = 920.dp),
         onPreviewKeyEvent = { ev ->
             ev.type == KeyEventType.KeyDown && state.onKey(ev.key, ev.isCtrlPressed, ev.isShiftPressed, ev.isAltPressed)
         },
     ) {
+        mcpWindow[0] = window
         App(state)
     }
 }

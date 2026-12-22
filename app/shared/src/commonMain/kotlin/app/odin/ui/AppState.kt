@@ -86,6 +86,9 @@ class AppState(
     /** Buscar y bajar actualizaciones. */
     val updates = app.odin.ui.settings.UpdateUi(this)
 
+    /** Conexión con IA (MCP): el servidor lo pone el escritorio; ver McpBridge.kt. */
+    val mcp = McpUi()
+
     /** Avisos de "la página cambió fuera de la app" del último guardado de la Libreta. */
     var conflicts by mutableStateOf<List<String>>(emptyList())
         private set

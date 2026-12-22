@@ -20,6 +20,9 @@ Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0,
 | KCEF (`dev.datlag:kcef`) | 2025.03.23 | Apache 2.0 | Arranque e integración de Chromium en escritorio |
 | JCEF / CEF (`dev.datlag:jcef`) | 2025.03.23 | BSD 3-Clause | Chromium Embedded Framework para escritorio |
 | Skia / Skiko (dentro de Compose Desktop) | la de Compose | BSD 3 / Apache 2.0 | Dibujo |
+| MCP Kotlin SDK (`io.modelcontextprotocol:kotlin-sdk-server`) | 0.16.0 | MIT | Servidor MCP local para conectar una IA (solo escritorio) |
+| Ktor server (core, CIO, SSE, websockets, content-negotiation) | 3.5.2 | Apache 2.0 | Servidor HTTP del MCP en 127.0.0.1 |
+| kotlin-logging | 8.0.4 | Apache 2.0 | Registro del SDK de MCP |
 
 ## Herramientas (no van dentro de la app)
 

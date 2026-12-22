@@ -19,6 +19,8 @@ dependencies {
     implementation(libs.kotlinx.coroutinesSwing)
     implementation(libs.pdfbox)
     implementation(libs.kcef)
+    implementation(libs.mcp.server) // servidor MCP local (MIT)
+    implementation(libs.ktor.server.cio) // Apache-2.0
     implementation(libs.compose.materialIcons) // solo para la galería del kit en las capturas
     testImplementation(kotlin("test"))
 }
