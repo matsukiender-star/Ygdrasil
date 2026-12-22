@@ -430,6 +430,8 @@ internal fun NativeFreeEditor(
                                 Box {
                                     ProsePiece(
                                         text = display,
+                                        hint = "Escribe. / para insertar un bloque, @ para mencionar una ficha.",
+                                        hintAlways = renderSegments.size == 1,
                                         focusRequester = req,
                                         pendingSelection = pendingSelection?.takeIf { it.first == idx }?.second,
                                         onPendingSelectionConsumed = { pendingSelection = null },

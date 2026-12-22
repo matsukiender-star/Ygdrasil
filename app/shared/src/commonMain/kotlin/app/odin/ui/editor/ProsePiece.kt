@@ -13,6 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -116,6 +119,12 @@ internal fun buildReadOnlyProseAnnotated(
             }
         }
     }
+    var ls = 0
+    while (ls <= text.length) {
+        val le = text.indexOf('\n', ls).let { if (it < 0) text.length else it }
+        if (HR_LINE.matches(text.substring(ls, le))) rawRepls += Repl(ls, le, HR_MARK)
+        ls = le + 1
+    }
     val repls = mutableListOf<Repl>()
     var prevEnd = 0
     for (r in rawRepls.sortedWith(compareBy({ it.start }, { it.end }))) {
@@ -209,6 +218,9 @@ internal fun ProsePiece(
     onPasteImage: () -> Boolean = { false },
     /** Clic derecho: posición dentro del campo. Si no es null, sustituye al menú del sistema. */
     onContextMenu: ((IntOffset) -> Unit)? = null,
+    /** Ayuda en gris si el párrafo está vacío: con el cursor encima, o siempre si [hintAlways]. */
+    hint: String? = null,
+    hintAlways: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
@@ -222,7 +234,11 @@ internal fun ProsePiece(
         val annotated = remember(text, colors.accent, colors.muted, entryColors) {
             buildReadOnlyProseAnnotated(text, colors.accent, colors.muted, entryColors, onMention)
         }
-        BasicText(text = annotated, style = baseStyle, modifier = modifier.fillMaxWidth())
+        var roLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+        BasicText(
+            text = annotated, style = baseStyle, onTextLayout = { roLayout = it },
+            modifier = modifier.fillMaxWidth().drawBehind { roLayout?.let { drawRules(it, colors.line) } },
+        )
         return
     }
 
@@ -273,11 +289,13 @@ internal fun ProsePiece(
         onSlashTrigger(detectSlashTrigger(cur, cursor))
     }
 
-    val outputTransform = remember(colors.accent, colors.muted, colors.text) {
+    // Sin foco no hay cursor: el de TextFieldState queda al final del texto y destapaba la mención del final del renglón.
+    var focused by remember { mutableStateOf(false) }
+    val outputTransform = remember(colors.accent, colors.muted, colors.text, focused) {
         OutputTransformation {
             val src = toString()
-            val curStart = selection.start
-            val curEnd = selection.end
+            val curStart = if (focused) selection.start else -1
+            val curEnd = if (focused) selection.end else -1
             val spans = InlineMarkdown.parse(src)
             for (span in spans) {
                 val cStart = span.contentRange.first.coerceIn(0, length)
@@ -339,6 +357,13 @@ internal fun ProsePiece(
                     }
                 }
             }
+            // Regla horizontal: el renglón `---` se cambia por un espacio de ancho cero y se dibuja una línea encima.
+            var ls = 0
+            while (ls <= src.length) {
+                val le = src.indexOf('\n', ls).let { if (it < 0) src.length else it }
+                if (HR_LINE.matches(src.substring(ls, le)) && (curEnd < ls || curStart > le)) repls += Repl(ls until le, HR_MARK)
+                ls = le + 1
+            }
             val sorted = repls.sortedByDescending { it.range.first }
             var lastStart = Int.MAX_VALUE
             for (r in sorted) {
@@ -355,10 +380,11 @@ internal fun ProsePiece(
     BasicTextField(
         state = state,
         modifier = modifier
+            .drawBehind { textLayout?.let { drawRules(it, colors.line) } }
             .focusRequester(focusRequester)
             // Al enfocarse avisa también su selección: si no, el editor seguía creyendo que el cursor estaba en el
             // último párrafo que se dibujó (todos avisan al abrir la página) y las flechas o la barra iban a otro bloque.
-            .onFocusChanged { if (it.isFocused) { onSelectionChange(state.selection.start, state.selection.end); onFocused() } }
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) { onSelectionChange(state.selection.start, state.selection.end); onFocused() } }
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     val layout = textLayout ?: return@detectTapGestures
@@ -461,7 +487,30 @@ internal fun ProsePiece(
         cursorBrush = SolidColor(colors.accent),
         outputTransformation = outputTransform,
         onTextLayout = { getLayout -> textLayout = getLayout() },
+        decorator = { inner ->
+            androidx.compose.foundation.layout.Box {
+                if (hint != null && state.text.isEmpty() && (focused || hintAlways)) {
+                    BasicText(hint, style = baseStyle.copy(color = colors.muted, fontWeight = FontWeight.Normal))
+                }
+                inner()
+            }
+        },
     )
+}
+
+private val HR_LINE = Regex("[ ]{0,3}(-{3,}|\\*{3,}|_{3,})[ \t]*")
+private const val HR_MARK = "\u200B"
+
+/** Dibuja una línea de lado a lado en cada renglón que quedó como [HR_MARK]. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRules(layout: TextLayoutResult, color: Color) {
+    val shown = layout.layoutInput.text.text
+    var at = shown.indexOf(HR_MARK)
+    while (at >= 0) {
+        val line = layout.getLineForOffset(at)
+        val y = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2
+        drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+        at = shown.indexOf(HR_MARK, at + 1)
+    }
 }
 
 private val slashNavKeys = setOf(

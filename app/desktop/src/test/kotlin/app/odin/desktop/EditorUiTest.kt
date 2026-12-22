@@ -314,4 +314,31 @@ class EditorUiTest {
         onNode(isFocused()).performTextInput("!")
         assertTrue(s.bodyAfterSave(this).startsWith("Antes!") || s.bodyAfterSave(this).startsWith("!Antes"), s.bodyAfterSave(this))
     }
+
+    /** Una mención al final de un párrafo sin foco se ve como `@Nombre`, no como `@[Nombre](id)` (plantillas). */
+    @Test fun mentionAtEndOfUnfocusedParagraphIsHidden() = runComposeUiTest {
+        val s = state("Arriba\n\nLugar: @[Ciudad hundida](e_x)", PageMode.BLOCKS)
+        setContent { App(s) }
+        waitForIdle()
+        val shown = onAllNodes(hasSetTextAction() and hasText("Lugar", substring = true)).fetchSemanticsNodes()
+            .flatMap { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.EditableText) { null }?.text?.let { listOf(it) } ?: emptyList<String>() }
+        assertTrue(shown.isNotEmpty() && shown.none { "](e_x)" in it }, "Se ve en crudo: $shown")
+    }
+
+    /** `---` se dibuja como línea (el renglón queda como espacio de ancho cero) y el Markdown no cambia. */
+    @Test fun horizontalRuleIsDrawnNotShown() = runComposeUiTest {
+        val s = state("Arriba\n\n---\n\nAbajo", PageMode.BLOCKS)
+        setContent { App(s) }
+        waitForIdle()
+        val shown = onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+            .mapNotNull { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.EditableText) { null }?.text }
+        assertTrue(shown.none { it.trim() == "---" } && shown.any { it == "\u200B" }, "Se ve: $shown")
+        assertEquals("Arriba\n\n---\n\nAbajo", s.bodyAfterSave(this))
+    }
+
+    @Test fun emptyPageShowsSlashAndMentionHint() = runComposeUiTest {
+        val s = state("", PageMode.BLOCKS)
+        setContent { App(s) }
+        onNodeWithText("/ para insertar", substring = true).assertExists()
+    }
 }
