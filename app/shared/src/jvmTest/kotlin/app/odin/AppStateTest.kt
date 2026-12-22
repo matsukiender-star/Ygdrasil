@@ -81,7 +81,7 @@ fun stateWithSample(saved: MutableList<AppSettings>? = null): AppState {
 class AppStateTest {
     @Test
     fun shortcutLookup() {
-        assertEquals(ShortcutAction.REDO, Shortcuts.find(Shortcuts.defaults, Key.Z, ctrl = true, shift = true))
+        assertEquals(ShortcutAction.REDO, Shortcuts.find(Shortcuts.defaults, Key.Y, ctrl = true, shift = false))
         assertEquals(ShortcutAction.UNDO, Shortcuts.find(Shortcuts.defaults, Key.Z, ctrl = true, shift = false))
         assertEquals(ShortcutAction.CLOSE, Shortcuts.find(Shortcuts.defaults, Key.Escape, ctrl = false, shift = false))
         assertNull(Shortcuts.find(Shortcuts.defaults, Key.Z, ctrl = false, shift = false))

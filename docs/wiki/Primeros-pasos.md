@@ -32,4 +32,4 @@ En el menú (☰, arriba a la izquierda):
 
 ## Deshacer
 
-Casi todo se deshace con **Ctrl+Z** (y se rehace con **Ctrl+Shift+Z**), incluidos borrar fichas, pasar objetos y gastar dinero.
+Casi todo se deshace con **Ctrl+Z** (y se rehace con **Ctrl+Y**), incluidos borrar fichas, pasar objetos y gastar dinero.

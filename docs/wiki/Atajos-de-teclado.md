@@ -8,7 +8,7 @@ Estos son los de fábrica. Se cambian en **menú → Configuración → Atajos d
 | --- | --- |
 | `Ctrl+K` | Buscar cualquier ficha |
 | `Ctrl+Z` | Deshacer |
-| `Ctrl+Shift+Z` | Rehacer |
+| `Ctrl+Y` | Rehacer |
 | `Ctrl+S` | Guardar ya (también guarda solo) |
 | `Ctrl+D` | Tirar dados |
 | `Ctrl+M` | Entrar o salir de la vista para la mesa |

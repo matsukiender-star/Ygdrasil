@@ -33,7 +33,7 @@ object Shortcuts {
         ShortcutAction.CLOSE to KeyCombo(Key.Escape),
         ShortcutAction.SEARCH to KeyCombo(Key.K, ctrl = true),
         ShortcutAction.UNDO to KeyCombo(Key.Z, ctrl = true),
-        ShortcutAction.REDO to KeyCombo(Key.Z, ctrl = true, shift = true),
+        ShortcutAction.REDO to KeyCombo(Key.Y, ctrl = true),
         ShortcutAction.SAVE to KeyCombo(Key.S, ctrl = true),
         ShortcutAction.ROLL to KeyCombo(Key.D, ctrl = true),
         ShortcutAction.TABLE to KeyCombo(Key.M, ctrl = true),
