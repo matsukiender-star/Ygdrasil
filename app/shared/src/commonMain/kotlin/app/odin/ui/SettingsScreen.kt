@@ -70,7 +70,7 @@ private enum class SettingsCategory(val title: String, val icon: ImageVector, va
 /** Configuración de la app a pantalla completa, compartida por la repisa y la campaña. */
 @Composable
 fun SettingsScreen(state: AppState) {
-    var category by remember { mutableStateOf(SettingsCategory.APPEARANCE) }
+    var category by remember { mutableStateOf(SettingsCategory.entries.firstOrNull { it.name == state.settingsStart } ?: SettingsCategory.APPEARANCE) }
     var query by remember { mutableStateOf("") }
     var showCategory by remember { mutableStateOf(false) }
     val colors = Yg.c

@@ -415,6 +415,8 @@ class AppState(
     var tableView by mutableStateOf(false)
 
     var settingsOpen by mutableStateOf(false)
+    /** Sección con la que se abren los Ajustes (nombre de la categoría); null = Apariencia. */
+    var settingsStart by mutableStateOf<String?>(null)
     var shortcutsOpen by mutableStateOf(false)
 
     fun changeAppSettings(s: AppSettings) = changeSettings(s)

@@ -168,6 +168,7 @@ fun main(args: Array<String>) {
         state.rolls = emptyList()
         state.diceRollerOpen = false
         state.settingsOpen = false
+        state.settingsStart = null
         state.updates.release = null
         state.notebook.historyOpen = false
         state.pendingChanges = null
@@ -237,6 +238,11 @@ fun main(args: Array<String>) {
         "20-dados" to { opened(); state.openEntryId = varnId; state.roll("Bola de fuego" to "8d6", "Ataque" to "1d20+5", "Mezcla" to "1d4+1d8+1d10+1d12") },
         "21-generadores" to { opened(); state.tab = Tab.GENERATORS },
         "22-configuracion" to { opened(); state.settingsOpen = true },
+        "22b-conexion-ia" to {
+            opened(); state.settingsStart = "MCP"; state.settingsOpen = true
+            state.changeAppSettings(state.settings.copy(mcp = app.odin.core.McpSettings(enabled = true, token = "token-de-ejemplo")))
+            state.mcp.status = "Escuchando en 127.0.0.1:47213"
+        },
         "23-mesa" to {
             opened()
             state.update { camp -> camp.copy(entries = camp.entries.map { if (it.name == "Nyra") it.copy(isPrivate = true) else it }) }
@@ -287,7 +293,7 @@ fun main(args: Array<String>) {
                 state.setBase(base)
                 state.setScale(scale)
                 val suffix = "${if (base == BaseTheme.DARK) "negro" else "blanco"}-${if (scale == UiScale.NORMAL) "normal" else "muygrande"}"
-                for ((name, setup) in scenes) {
+                for ((name, setup) in scenes.filter { (n, _) -> System.getenv("SNAP_ONLY")?.let { it in n } ?: true }) {
                     setup()
                     // Cartas necesita varios fotogramas para que la física se acomode y se centre.
                     val frames = if ("corcho" in name) 400 else if ("dados" in name) 140 else 30

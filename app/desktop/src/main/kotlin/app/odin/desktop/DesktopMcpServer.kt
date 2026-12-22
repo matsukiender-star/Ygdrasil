@@ -41,13 +41,12 @@ import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import java.awt.Rectangle
-import java.awt.Robot
-import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
-import javax.imageio.ImageIO
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skiko.SkiaLayer
 
 /**
  * Servidor MCP dentro de la app, en 127.0.0.1 (Streamable HTTP en `/mcp`). Pide el token en `Authorization: Bearer`;
@@ -179,14 +178,20 @@ class DesktopMcpServer(private val state: AppState, private val window: () -> ja
         )
     }
 
-    // ponytail: Robot captura la pantalla donde está la ventana; si otra ventana la tapa, sale encima. Cambiar a un render propio si estorba.
+    /**
+     * Lo que la app ya dibujó, sacado de la capa de Skia de la ventana. No usa java.awt.Robot: en Wayland Robot abre
+     * el selector «compartir pantalla» y deja la app esperando un permiso.
+     */
     private fun capture(): McpOut {
         val w = window() ?: return McpOut.Fail("No hay ventana de Ygdrasil.")
-        val img = runCatching { Robot().createScreenCapture(Rectangle(w.locationOnScreen, w.size)) }
-            .getOrElse { return McpOut.Fail("No se pudo capturar la ventana: ${it.message}") }
-        val png = ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
+        val layer = findSkiaLayer(w) ?: return McpOut.Fail("No se encontró la capa de dibujo de la ventana.")
+        val bmp = runCatching { layer.screenshot() }.getOrNull() ?: return McpOut.Fail("No se pudo capturar la ventana.")
+        val png = Image.makeFromBitmap(bmp).encodeToData(EncodedImageFormat.PNG)?.bytes ?: return McpOut.Fail("No se pudo codificar la captura.")
         return McpOut.Image(Base64.getEncoder().encodeToString(png))
     }
+
+    private fun findSkiaLayer(c: java.awt.Component): SkiaLayer? =
+        c as? SkiaLayer ?: (c as? java.awt.Container)?.components?.firstNotNullOfOrNull { findSkiaLayer(it) }
 
     private companion object {
         val EMPTY = app.odin.core.Campaign(id = "", name = "")
