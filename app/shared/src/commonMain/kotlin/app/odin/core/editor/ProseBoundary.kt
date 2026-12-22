@@ -52,7 +52,9 @@ object ProseBoundary {
         hasNextSpecial: Boolean,
         prevIsCallout: Boolean = false,
     ): String {
-        if (edited.isEmpty()) return originalRaw.ifEmpty { if (hasPrevSpecial || hasNextSpecial) "\n\n" else "" }
+        // Párrafo vaciado (borrar o cortar todo): queda solo la separación con sus vecinos. Antes regresaba el
+        // texto original, así que borrar un párrafo completo no hacía nada.
+        if (edited.isEmpty()) return if (hasPrevSpecial || hasNextSpecial) "\n\n" else ""
         val lead = leadingStripLength(originalRaw, hasPrevSpecial)
         val trail = trailingStripLength(originalRaw, hasNextSpecial)
         val prefix = when {

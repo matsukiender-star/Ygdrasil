@@ -6,6 +6,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -215,4 +217,61 @@ class EditorUiTest {
 
     /** Las cajas reciben su id `^b-…` al guardarse (para enlazarlas); aquí no cuenta. */
     private fun String.noIds() = replace(Regex(" \\^b-[a-z0-9]+"), "")
+
+    private fun androidx.compose.ui.test.ComposeUiTest.rightClickMenu(onText: String, focusFirst: Boolean = true) {
+        val f = editorField(onText)
+        if (focusFirst) f.performClick()
+        f.performMouseInput { rightClick(center) }
+        waitForIdle()
+    }
+
+    @Test fun rightClickMakesList() = runComposeUiTest {
+        val s = state("Uno", PageMode.BLOCKS)
+        setContent { App(s) }
+        rightClickMenu("Uno")
+        onNodeWithText("Párrafo").performClick(); waitForIdle()
+        onNodeWithText("Lista con viñetas").performClick()
+        assertEquals("- Uno", s.bodyAfterSave(this))
+    }
+
+    @Test fun rightClickInsertsReadAloud() = runComposeUiTest {
+        val s = state("Uno", PageMode.FREE)
+        setContent { App(s) }
+        rightClickMenu("Uno")
+        onNodeWithText("Insertar").performClick(); waitForIdle()
+        onNodeWithText("Leer en voz alta").performClick()
+        assertTrue("> [!leer]" in s.bodyAfterSave(this), s.bodyAfterSave(this))
+    }
+
+    @Test fun rightClickSelectAllThenCut() = runComposeUiTest {
+        val s = state("Uno dos\n\nTres", PageMode.BLOCKS)
+        setContent { App(s) }
+        rightClickMenu("Uno dos")
+        onNodeWithText("Seleccionar todo").performClick(); waitForIdle()
+        rightClickMenu("Uno dos", focusFirst = false) // el clic derecho no quita la selección
+        onNodeWithText("Cortar").performClick()
+        assertEquals("Tres", s.bodyAfterSave(this).trim())
+    }
+
+    @Test fun rightClickCutsKeyboardSelection() = runComposeUiTest {
+        val s = state("Uno dos\n\nTres", PageMode.BLOCKS)
+        setContent { App(s) }
+        val f = editorField("Uno dos")
+        f.performClick()
+        f.performKeyInput { pressKey(Key.MoveEnd); withKeyDown(Key.ShiftLeft) { pressKey(Key.MoveHome) } }
+        waitForIdle()
+        rightClickMenu("Uno dos", focusFirst = false)
+        onNodeWithText("Cortar").performClick()
+        waitForIdle()
+        assertEquals("Tres", s.bodyAfterSave(this).trim())
+    }
+
+    @Test fun deletingWholeParagraphSticks() = runComposeUiTest {
+        val s = state("Uno dos\n\nTres", PageMode.BLOCKS)
+        setContent { App(s) }
+        val f = editorField("Uno dos")
+        f.performClick()
+        f.performKeyInput { pressKey(Key.MoveEnd); withKeyDown(Key.ShiftLeft) { pressKey(Key.MoveHome) }; pressKey(Key.Delete) }
+        assertEquals("Tres", s.bodyAfterSave(this).trim())
+    }
 }

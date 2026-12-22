@@ -23,6 +23,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -203,6 +207,8 @@ internal fun ProsePiece(
     onDoubleNewlineSplit: ((before: String, after: String) -> Unit)? = null,
     onFocused: () -> Unit = {},
     onPasteImage: () -> Boolean = { false },
+    /** Clic derecho: posición dentro del campo. Si no es null, sustituye al menú del sistema. */
+    onContextMenu: ((IntOffset) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
@@ -370,6 +376,19 @@ internal fun ProsePiece(
                                 selection = TextRange(prevSel.start.coerceIn(0, toggled.length), prevSel.end.coerceIn(0, toggled.length))
                             }
                             onTextChange(toggled)
+                        }
+                    }
+                }
+            }
+            .pointerInput(onContextMenu) {
+                if (onContextMenu == null) return@pointerInput
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                            val p = e.changes.first().position
+                            e.changes.forEach { it.consume() }
+                            onContextMenu(IntOffset(p.x.toInt(), p.y.toInt()))
                         }
                     }
                 }

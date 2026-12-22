@@ -80,6 +80,9 @@ internal fun NativeFreeEditor(
     var tableFocusTrigger by remember(page.id) { mutableStateOf<Pair<Int, Int>?>(null) }
     var tableFocusNonce by remember(page.id) { mutableIntStateOf(0) }
     var focusedIsProse by remember(page.id) { mutableStateOf(true) }
+    /** Menú de clic derecho abierto: índice del bloque y posición dentro de él. */
+    var contextMenu by remember(page.id) { mutableStateOf<Pair<Int, androidx.compose.ui.unit.IntOffset>?>(null) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var mentionState by remember(page.id) { mutableStateOf<Pair<Int, MentionTrigger>?>(null) }
     var slashState by remember(page.id) { mutableStateOf<Pair<Int, SlashTrigger>?>(null) }
     var slashHighlight by remember(page.id) { mutableIntStateOf(0) }
@@ -252,8 +255,28 @@ internal fun NativeFreeEditor(
             EditorMenuAction.INSERT_QUESTION -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!pregunta]\n> ¿Qué quieres que pase aquí?").first, userEvent = "input.insert")
             EditorMenuAction.INSERT_HR -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "---").first, userEvent = "input.insert")
             EditorMenuAction.INSERT_CODE -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "```\n\n```").first, userEvent = "input.insert")
-            EditorMenuAction.CUT, EditorMenuAction.COPY, EditorMenuAction.COPY_PLAIN, EditorMenuAction.PASTE,
-            EditorMenuAction.SELECT_ALL, EditorMenuAction.CUT_TO_ENTRY -> Unit
+            EditorMenuAction.CUT, EditorMenuAction.COPY, EditorMenuAction.COPY_PLAIN -> if (seg is Segment.Prose) {
+                val a = activeSelection.start.coerceIn(0, display.length); val b = activeSelection.end.coerceIn(a, display.length)
+                val picked = display.substring(a, b)
+                if (picked.isNotEmpty()) {
+                    val text = if (action == EditorMenuAction.COPY_PLAIN) plainText(picked) else picked
+                    // Si el portapapeles falla, no se corta: así nunca se pierde el texto.
+                    val copied = runCatching { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) }
+                        .onFailure { state.notify("No se pudo usar el portapapeles: ${it.message ?: it::class.simpleName}") }.isSuccess
+                    if (copied && action == EditorMenuAction.CUT) updateProse(display.removeRange(a, b) to EditorSelection(a, a))
+                }
+            }
+            EditorMenuAction.PASTE -> if (seg is Segment.Prose) {
+                val text = runCatching { clipboard.getText()?.text }.getOrNull().orEmpty()
+                val a = activeSelection.start.coerceIn(0, display.length); val b = activeSelection.end.coerceIn(a, display.length)
+                if (text.isNotEmpty()) updateProse(display.replaceRange(a, b, text) to EditorSelection(a + text.length, a + text.length))
+            }
+            EditorMenuAction.SELECT_ALL -> if (seg is Segment.Prose) {
+                pendingSelection = idx to TextRange(0, display.length)
+                activeSelection = EditorSelection(0, display.length)
+                ns.selection = app.odin.ui.notebook.TextSel(seg.start + lead, seg.start + lead + display.length, display)
+            }
+            EditorMenuAction.CUT_TO_ENTRY -> if (ns.selection != null) ns.cutRequested = true
         }
     }
 
@@ -408,6 +431,10 @@ internal fun NativeFreeEditor(
                                         onSelectionChange = { s, e ->
                                             cursor = cursor.copy(segmentIndex = idx, offsetInSegment = e, selectedSegment = false)
                                             activeSelection = EditorSelection(s, e)
+                                            // La selección en la página, para «Pasar a ficha nueva» (igual que el editor web).
+                                            val a = minOf(s, e).coerceIn(0, display.length); val b = maxOf(s, e).coerceIn(a, display.length)
+                                            ns.selection = if (a == b || isPendingEmpty) null
+                                                else app.odin.ui.notebook.TextSel(seg.start + lead + a, seg.start + lead + b, display.substring(a, b))
                                         },
                                         onBoundaryKey = { key, _ ->
                                             if (isPendingEmpty && key == Key.Backspace) {
@@ -474,8 +501,12 @@ internal fun NativeFreeEditor(
                                         },
                                         onFocused = { focusedIsProse = true },
                                         onPasteImage = { pasteImageAt((seg.start + lead + activeSelection.end).coerceIn(0, doc.markdown.length)) },
+                                        onContextMenu = { at -> cursor = cursor.copy(segmentIndex = idx); contextMenu = idx to at },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
+                                    contextMenu?.takeIf { it.first == idx }?.let { (_, at) ->
+                                        ObsidianContextMenu(at, onAction = { a -> contextMenu = null; applyMenuAction(a) }, onDismiss = { contextMenu = null })
+                                    }
                                     if (activeSlash != null && slashOptions.isNotEmpty()) {
                                         SlashMenuPopup(
                                             options = slashOptions,
@@ -594,3 +625,8 @@ internal fun NativeFreeEditor(
         }
     }
 }
+
+/** Texto sin las marcas de Markdown en línea (negritas, cursivas, tachado, código y menciones). */
+internal fun plainText(md: String): String = md
+    .replace(Regex("@\\[([^\\]]*)]\\([^)]*\\)"), "$1")
+    .replace(Regex("\\*\\*|~~|`|(?<![\\w*])\\*(?!\\s)|(?<!\\s)\\*(?![\\w*])"), "")
