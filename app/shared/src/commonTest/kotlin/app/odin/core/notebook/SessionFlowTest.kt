@@ -48,12 +48,33 @@ class SessionFlowTest {
         assertEquals(listOf("b-aaa", "b-ccc"), SessionFlow.pending(r.campaign, n.id).map { it.blockId })
     }
 
-    @Test fun quickNoteWithoutSessionUsesBandeja() {
+    @Test fun quickNoteWithoutSessionGoesToNotePadAndClosesAsNote() {
         val a = ok(SessionFlow.addQuickNote(c, null, "uno", 3_600_000L * 5 + 60_000 * 7)).campaign
         val b = ok(SessionFlow.addQuickNote(a, null, "dos", 0)).campaign
-        val band = b.pages.single { it.title == "Bandeja" }
-        assertTrue(band.body.contains("- [05:07] uno") && band.body.contains("dos"))
-        assertEquals(2, b.pages.count { true })
+        assertEquals(listOf("uno", "dos"), b.notePad.map { it.text })
+        assertEquals(c.pages, b.pages) // ya no se crea la página Bandeja
+        val closed = ok(SessionFlow.closeNotePad(b, null, 0)).campaign
+        val note = closed.entries.single { it.category == Category.NOTE }
+        assertTrue(note.isPrivate && note.body.contains("- [05:07] uno") && note.body.contains("dos"))
+        assertTrue(closed.notePad.isEmpty())
+        assertIs<ApiResult.Fail>(SessionFlow.closeNotePad(closed, null, 0))
+    }
+
+    @Test fun endingMesaSavesSessionNotesAsLinkedNote() {
+        val a = ok(SessionFlow.addQuickNote(c, "s1", "Ilse miente", 1)).campaign
+        val once = ok(SessionFlow.closeNotePad(a, "s1", 2)).campaign
+        val again = ok(SessionFlow.closeNotePad(once, "s1", 3)).campaign
+        assertEquals(1, again.entries.count { it.category == Category.NOTE }) // la Nota de la sesión es siempre la misma
+        val closed = ok(SessionFlow.close(a, "s1", 4)).campaign
+        val note = closed.entries.single { it.category == Category.NOTE }
+        assertEquals("Notas de la sesión 1", note.name)
+        assertTrue(note.id in closed.sessions.first { it.id == "s1" }.entryIds)
+        assertEquals(1, closed.sessions.first().quickNotes.size) // siguen ahí para el resumen
+    }
+
+    @Test fun notePadIsHiddenFromTheTable() {
+        val a = ok(SessionFlow.addQuickNote(c, null, "secreto del DM", 1)).campaign
+        assertTrue(app.odin.core.api.AudienceFilter.mesa(a).notePad.isEmpty())
     }
 
     @Test fun noteFlow() {

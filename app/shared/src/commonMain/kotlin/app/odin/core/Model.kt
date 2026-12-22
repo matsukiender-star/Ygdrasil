@@ -40,6 +40,8 @@ data class Campaign(
     val privateNotes: String = "",
     /** Formato de guardado: 1 = un JSON (v0.0.2), 2 = una carpeta por campaña, 3 = relaciones de dos lados, 4 = carátula, estado y descripciones, 5 = sistema por id, 6 = Libreta y menciones con id. */
     val pages: List<app.odin.core.notebook.Page> = emptyList(),
+    /** Bloc de notas del DM sin sesión en juego (columna Nota). Al cerrarlo se vuelve una ficha Nota. Solo para el DM. */
+    val notePad: List<app.odin.core.notebook.QuickNote> = emptyList(),
     val version: Int = 6,
 )
 

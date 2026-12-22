@@ -105,10 +105,27 @@ object SessionFlow {
             val s = c.sessions.firstOrNull { it.id == sessionId } ?: return noSession
             return ok(withSession(c, s.copy(quickNotes = s.quickNotes + QuickNote(newId("qn"), now, text.trim())), now), sessionChange(sessionId))
         }
-        val line = "- [${hhmm(now)}] ${text.trim()}"
-        val tray = c.pages.firstOrNull { it.title == "Bandeja" }
-            ?: return CampaignApi.createPage(c, "Bandeja", "", PageMode.FREE, line, now)
-        return CampaignApi.updatePage(c, tray.copy(body = tray.body.trimEnd() + "\n" + line), now)
+        return ApiResult.Ok(c.copy(notePad = c.notePad + QuickNote(newId("qn"), now, text.trim()), updatedAt = now), emptyList())
+    }
+
+    /**
+     * Cierra el bloc de notas: lo guarda como una ficha Nota privada (una línea `- [hh:mm] texto` por nota).
+     * Con [sessionId], la Nota es la de esa sesión (siempre la misma ficha, se actualiza) y queda ligada a ella;
+     * sin sesión, se crea una Nota nueva con el bloc suelto y el bloc se vacía. Sin notas no hace nada.
+     */
+    fun closeNotePad(c: Campaign, sessionId: String?, now: Long): ApiResult {
+        val s = sessionId?.let { id -> c.sessions.firstOrNull { it.id == id } }
+        val notes = s?.quickNotes ?: c.notePad
+        if (notes.isEmpty()) return ApiResult.Fail("No hay notas que guardar.")
+        val body = notes.joinToString("\n") { "- [${hhmm(it.at)}] ${it.text}" }
+        val id = if (s != null) "e_notas_${s.id}" else newId("e")
+        val name = if (s != null) "Notas de la sesión ${s.number}" else "Notas del ${Templates.isoDate(now)} ${hhmm(now)}"
+        val old = c.entries.firstOrNull { it.id == id }
+        val e = (old ?: Entry(id, Category.NOTE, name, isPrivate = true)).copy(body = body)
+        val r = CampaignApi.upsertEntry(c, e, now) as? ApiResult.Ok ?: return CampaignApi.upsertEntry(c, e, now)
+        if (s == null) return ApiResult.Ok(r.campaign.copy(notePad = emptyList()), r.changes)
+        val linked = if (id in s.entryIds) s else s.copy(entryIds = s.entryIds + id)
+        return ApiResult.Ok(withSession(r.campaign, linked, now), r.changes + sessionChange(s.id))
     }
 
     fun processNote(c: Campaign, sessionId: String, noteId: String, action: NoteAction, now: Long): ApiResult {
@@ -140,6 +157,9 @@ object SessionFlow {
         val s = c.sessions.firstOrNull { it.id == sessionId } ?: return noSession
         val live = c.pages.filter { it.sessionId == sessionId || it.id in s.pageIds }.flatMap { p -> callouts(p).mapNotNull { it.id } }.toSet()
         val ns = s.copy(status = SessionStatus.PLAYED, blockState = s.blockState.filterKeys { it in live })
-        return ok(withSession(c, ns, now), sessionChange(sessionId))
+        val closed = withSession(c, ns, now)
+        // Al terminar la Mesa, las notas de la sesión quedan también como su ficha Nota.
+        val withNotes = closeNotePad(closed, sessionId, now) as? ApiResult.Ok ?: return ok(closed, sessionChange(sessionId))
+        return ApiResult.Ok(withNotes.campaign, withNotes.changes + sessionChange(sessionId))
     }
 }

@@ -203,7 +203,7 @@ class SessionUi(private val app: AppState) {
 
     // ---------- Nota rápida ----------
 
-    /** La sesión en Mesa o la abierta que aún no se juega; si no hay, null (va a la Bandeja). */
+    /** La sesión en Mesa o la abierta que aún no se juega; si no hay, null (va al bloc de notas de la campaña). */
     /** Plantillas de sesión (de fábrica y de la campaña). */
     fun sessionTemplates() = app.notebook.templates().filter { it.forSession }
 
@@ -215,7 +215,14 @@ class SessionUi(private val app: AppState) {
         val sid = activeSessionId()
         app.api { c, now -> SessionFlow.addQuickNote(c, sid, text, now) }
         quickText = ""; quickNoteOpen = false
-        app.notify(if (sid != null) "Nota guardada en la sesión" else "Nota guardada en la Bandeja")
+        app.notify(if (sid != null) "Nota guardada en la sesión" else "Nota guardada en el bloc de notas")
+    }
+
+    /** Guarda el bloc (o las notas de la sesión en juego) como ficha Nota. */
+    fun closeNotePad() {
+        val sid = activeSessionId()
+        app.api { c, now -> SessionFlow.closeNotePad(c, sid, now) }
+        app.notify("Notas guardadas como ficha Nota")
     }
 
     // ---------- Sesiones ----------

@@ -55,15 +55,17 @@ class MesaTest {
     }
 
     @Test
-    fun quickNoteWithoutSessionCreatesTray() {
+    fun quickNoteWithoutSessionGoesToNotePad() {
         val st = stateWithSample()
         assertTrue(st.onKey(Key.N, true, true))
         assertTrue(st.sessionUi.quickNoteOpen)
         st.sessionUi.addQuickNote("el barquero miente")
-        val tray = st.campaign!!.pages.firstOrNull { it.title == "Bandeja" }
-        assertNotNull(tray)
-        assertTrue(tray.body.contains("el barquero miente"))
+        assertTrue(st.campaign!!.notePad.any { it.text == "el barquero miente" })
+        assertTrue(st.campaign!!.pages.none { it.title == "Bandeja" })
         assertFalse(st.sessionUi.quickNoteOpen)
+        st.sessionUi.closeNotePad()
+        assertTrue(st.campaign!!.entries.any { it.category == app.odin.core.Category.NOTE && "el barquero miente" in it.body })
+        assertTrue(st.campaign!!.notePad.isEmpty())
     }
 
     @Test

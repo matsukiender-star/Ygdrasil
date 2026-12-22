@@ -52,7 +52,7 @@ fun QuickNoteOverlay(state: AppState) {
                 .clickable(remember { MutableInteractionSource() }, null) {}.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val target = ui.activeSessionId()?.let { id -> state.campaign?.sessions?.firstOrNull { it.id == id }?.let { "a la sesión ${it.number}" } } ?: "a la Bandeja"
+            val target = ui.activeSessionId()?.let { id -> state.campaign?.sessions?.firstOrNull { it.id == id }?.let { "a la sesión ${it.number}" } } ?: "al bloc de notas"
             YText("NOTA RÁPIDA · $target", style = Yg.type.label, color = colors.muted)
             YTextField(
                 ui.quickText, { ui.quickText = it },

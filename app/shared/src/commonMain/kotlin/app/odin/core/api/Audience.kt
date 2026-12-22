@@ -20,6 +20,7 @@ internal object AudienceFilter {
             pages = c.pages.filter { !it.private }.map { it.copy(body = stripSecrets(it.body)) },
             calendarEvents = c.calendarEvents.filter { !it.secret },
             sessions = c.sessions.map { it.copy(quickNotes = emptyList()) },
+            notePad = emptyList(),
         )
     }
 

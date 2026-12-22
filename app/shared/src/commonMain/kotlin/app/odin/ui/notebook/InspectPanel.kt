@@ -73,7 +73,11 @@ fun InspectPanel(state: AppState, ns: NotebookState, c: Campaign) {
     }
 }
 
-/** Notas rápidas: las de la sesión en juego (o la abierta sin jugar); sin sesión, van a la página Bandeja. */
+/**
+ * Notas rápidas: las de la sesión en juego (o la abierta sin jugar); sin sesión, las del bloc de la campaña.
+ * «Cerrar bloque de notas» las guarda como ficha Nota (ligada a la sesión si hay); terminar la Mesa o cerrar la
+ * campaña hace lo mismo.
+ */
 @Composable
 private fun QuickNotesTab(state: AppState, ns: NotebookState, c: Campaign) {
     val colors = Yg.c
@@ -81,7 +85,12 @@ private fun QuickNotesTab(state: AppState, ns: NotebookState, c: Campaign) {
     val session = ui.activeSessionId()?.let { id -> c.sessions.firstOrNull { it.id == id } }
     var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     val save = { ui.addQuickNote(text); text = "" }
-    YText(if (session != null) "Se guardan en la sesión ${session.number}." else "No hay sesión en juego: se guardan en la página Bandeja.", style = Yg.type.small, color = colors.muted)
+    val notes = session?.quickNotes ?: c.notePad
+    YText(
+        if (session != null) "Se guardan en la sesión ${session.number}. Al cerrar el bloque o terminar la Mesa quedan como su ficha Nota."
+        else "Se guardan aquí. Al cerrar el bloque (o la campaña) se vuelven una ficha Nota.",
+        style = Yg.type.small, color = colors.muted,
+    )
     app.odin.ui.kit.YTextField(
         text, { text = it },
         Modifier.fillMaxWidth().onPreviewKeyEvent { ev ->
@@ -89,16 +98,15 @@ private fun QuickNotesTab(state: AppState, ns: NotebookState, c: Campaign) {
         },
         placeholder = "Escribe una nota y pulsa Enter",
     )
-    YButton("Añadir nota", { save() })
-    if (session != null) {
-        if (session.quickNotes.isEmpty()) YText("Todavía no hay notas en esta sesión.", color = colors.muted)
-        session.quickNotes.asReversed().forEach { n ->
-            Column(Modifier.fillMaxWidth().background(colors.bg, app.odin.ui.kit.YShape).padding(10.dp)) {
-                YText(n.text, color = if (n.processed) colors.muted else colors.text)
-                if (n.processed) YText("Ya pasada al resumen", style = Yg.type.small, color = colors.muted)
-            }
+    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        YButton("Añadir nota", { save() })
+        if (notes.isNotEmpty()) YButton("Cerrar bloque de notas", { ui.closeNotePad() })
+    }
+    if (notes.isEmpty()) YText("Todavía no hay notas.", color = colors.muted)
+    notes.asReversed().forEach { n ->
+        Column(Modifier.fillMaxWidth().background(colors.bg, app.odin.ui.kit.YShape).padding(10.dp)) {
+            YText(n.text, color = if (n.processed) colors.muted else colors.text)
+            if (n.processed) YText("Ya pasada al resumen", style = Yg.type.small, color = colors.muted)
         }
-    } else c.pages.firstOrNull { it.title == "Bandeja" }?.let { tray ->
-        YButton("Abrir la Bandeja", { ns.open(tray.id) })
     }
 }

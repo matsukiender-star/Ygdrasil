@@ -37,7 +37,7 @@ object Templates {
         }
 
     /** aaaa-mm-dd (UTC) desde milisegundos de época; algoritmo civil_from_days. */
-    private fun isoDate(ms: Long): String {
+    internal fun isoDate(ms: Long): String {
         val z = ms.floorDiv(86_400_000L) + 719_468
         val era = z.floorDiv(146_097L)
         val doe = z - era * 146_097

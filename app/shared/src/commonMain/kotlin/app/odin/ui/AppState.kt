@@ -218,6 +218,8 @@ class AppState(
 
     /** Cierra la campaña. Si no se pudo guardar, no la cierra: pregunta antes de perder cambios ([unsavedPrompt]). */
     fun closeCampaign() {
+        // El bloc de notas suelto se guarda como ficha Nota antes de cerrar.
+        if (campaign?.notePad?.isNotEmpty() == true) api { c, now -> app.odin.core.notebook.SessionFlow.closeNotePad(c, null, now) }
         if (!flush()) {
             unsavedPrompt = { forceClose() }
             return
