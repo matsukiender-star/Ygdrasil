@@ -34,6 +34,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
@@ -109,6 +113,8 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
         var dragId by remember { mutableStateOf<String?>(null) }
         var startY by remember { mutableStateOf(0f) }
         var pointerY by remember { mutableStateOf(0f) }
+        var grabDy by remember { mutableStateOf(0f) }
+        var listTop by remember { mutableStateOf(0f) }
         val bounds = remember { mutableMapOf<String, Rect>() }
         fun key(r: TreeRow) = when (r) { is TreeRow.Folder -> "f:" + r.path; is TreeRow.PageRow -> "p:" + r.page.id }
         fun findTarget() = dragId?.let { rows.firstOrNull { r -> key(r) != "p:$it" && bounds[key(r)]?.let { b -> pointerY >= b.top && pointerY < b.bottom } == true } }
@@ -131,13 +137,17 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
                 null -> if (pointerY > (bounds.values.maxOfOrNull { it.bottom } ?: Float.MAX_VALUE)) ns.dropPage(id, "", null)
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+        // La fila arrastrada se queda quieta (atenuada) y una copia flotante sigue al ratón por encima de las demás.
+        // Antes la fila misma se movía: la agarradera medía el arrastre desde algo que se movía con ella, la
+        // posición se perdía y al soltar sobre una carpeta la página no entraba.
+        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { listTop = it.boundsInRoot().top }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
             rows.forEach { r ->
                 val k = key(r)
                 val isTarget = target != null && key(target) == k
                 val dragging = r is TreeRow.PageRow && r.page.id == dragId
                 val rowMod = Modifier.onGloballyPositioned { bounds[k] = it.boundsInRoot() }
-                    .graphicsLayer { if (dragging) { translationY = pointerY - startY; alpha = 0.8f } }
+                    .graphicsLayer { if (dragging) alpha = 0.35f }
                     .drawBehind {
                         if (!isTarget) return@drawBehind
                         if (r is TreeRow.Folder) drawRect(colors.accent.copy(alpha = 0.25f))
@@ -155,13 +165,21 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
                     }
                     is TreeRow.PageRow -> PageRowView(
                         ns, r, ns.openPageId == r.page.id, rowMod, searching,
-                        onDragStart = { y -> dragId = r.page.id; startY = (bounds[k]?.top ?: 0f) + y; pointerY = startY },
+                        onDragStart = { y -> dragId = r.page.id; startY = (bounds[k]?.top ?: 0f) + y; pointerY = startY; grabDy = y },
                         onDrag = { dy -> pointerY += dy }, onDragEnd = ::drop, onDragCancel = { dragId = null },
                         onRename = { renaming = r.page }, onDelete = { deleting = r.page },
                     )
                 }
             }
             if (rows.isEmpty()) YText(if (searching) "Sin resultados" else "Aún no hay páginas", Modifier.padding(12.dp), color = colors.muted)
+        }
+        pages.firstOrNull { it.id == dragId }?.let { p ->
+            Row(
+                Modifier.offset { IntOffset(0, (pointerY - grabDy - listTop).roundToInt()) }.fillMaxWidth()
+                    .background(colors.surface).border(1.dp, colors.accent).heightIn(min = 32.dp).padding(start = 34.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { YText(p.title, maxLines = 1) }
+        }
         }
         YDivider()
         Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
