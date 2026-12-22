@@ -24,8 +24,8 @@ internal fun addEntryUnder(state: AppState, parent: Entry?, cat: Category): Stri
 }
 
 /**
- * Suelta [id] en [pos] (mundo) en el Copo: sobre otra ficha la cuelga de ella; sobre la campaña, del núcleo. Si la
- * jerarquía no lo permite (o haría un círculo), avisa y no cambia nada.
+ * Suelta [id] en [pos] (mundo) en el Copo: sobre otra ficha la cuelga de ella; sobre la campaña, del núcleo. Si haría
+ * un círculo, avisa y no cambia nada.
  */
 /** Devuelve true si la ficha cambió de rama. */
 internal fun dropUnder(state: AppState, c: Campaign, id: String, pos: Offset, nodes: List<DrawNode>, ui: Float): Boolean {
@@ -33,10 +33,7 @@ internal fun dropUnder(state: AppState, c: Campaign, id: String, pos: Offset, no
     val target = nodes.firstOrNull { it.entry.id != id && (it.pos - pos).getDistance() <= it.radius * 1.3f }?.entry
     if (target == null && pos.getDistance() > 56f * ui) return false // soltada en el vacío: se queda donde estaba
     if (target != null && target !in Hierarchy.possibleParents(c, e)) {
-        state.notify(
-            if (!Hierarchy.canHold(target.category, e.category)) "${e.category.singular} no puede ir dentro de ${target.category.singular}"
-            else "${target.name} ya cuelga de ${e.name}: sería un círculo",
-        )
+        state.notify("${target.name} ya cuelga de ${e.name}: sería un círculo")
         return false
     }
     state.upsert(Hierarchy.attach(e, target))

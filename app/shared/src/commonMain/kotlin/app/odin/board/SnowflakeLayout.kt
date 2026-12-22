@@ -52,8 +52,7 @@ object SnowflakeLayout {
             rank[entry.id] = index
         }
 
-        // Padre de cada ficha según la jerarquía del Copo (campaña → facciones/tramas → lugares → familias/misiones/
-        // tiendas → personajes), ver [Hierarchy].
+        // Padre de cada ficha en el Copo: el puesto a mano o el que sugieren los niveles, ver [Hierarchy].
         val parentOf = HashMap<String, String?>(sorted.size)
         for (e in sorted) parentOf[e.id] = Hierarchy.parentOf(e, byId)
 
@@ -206,7 +205,6 @@ object SnowflakeLayout {
             extra += SnowNode(PLUS_PREFIX, null, 1, ringGap * 0.85f, 0f, plus = true)
             for (n in result) {
                 val id = n.entryId ?: continue
-                if (Hierarchy.childOptions(byId.getValue(id).category).isEmpty()) continue
                 // Hacia afuera y girado al lado de abajo: el nombre de la ficha va arriba y así no lo tapa.
                 val base = kotlin.math.atan2(n.y, n.x)
                 val a = if (sin(base + 0.6f) >= sin(base - 0.6f)) base + 0.6f else base - 0.6f

@@ -1,11 +1,10 @@
 package app.odin.core
 
 /**
- * La jerarquía del Copo (pedido de Matsuki, 27-11). La campaña es el núcleo y los niveles van en este orden fijo:
- * 1) facciones y tramas, 2) lugares, 3) familias, misiones y tiendas, 4) PJ, NPC, criaturas y objetos.
- * Se puede saltar niveles, pero solo hacia abajo (un NPC puede ir directo en un lugar, nunca un lugar en un NPC).
- * Un lugar puede tener lugares adentro, y familias, tiendas y misiones pueden colgar unas de otras (una familia que
- * maneja una tienda, o la tienda con su familia). La nota es el comodín: cuelga de cualquiera y no tiene hijos.
+ * La jerarquía del Copo. La campaña es el núcleo y los niveles sugeridos son:
+ * 1) facciones y tramas, 2) lugares, 3) familias, misiones y tiendas, 4) PJ, NPC, criaturas y objetos, 5) notas.
+ * Desde el 22-12 (pedido de Matsuki: los niveles limitaban) cualquier ficha puede colgar de cualquier otra a mano; los
+ * niveles ([canHold]) solo deciden de dónde cuelga una ficha sin padre puesto, por su lugar, facción o familia.
  */
 object Hierarchy {
     fun tier(c: Category): Int = when (c) {
@@ -16,7 +15,7 @@ object Hierarchy {
         Category.NOTE -> 5
     }
 
-    /** ¿Puede [child] colgar de [parent]? `parent` null es la campaña. */
+    /** ¿Cuelga [child] de [parent] por sí sola (sin que nadie la ponga ahí)? `parent` null es la campaña. */
     fun canHold(parent: Category?, child: Category): Boolean = when {
         parent == null -> true
         parent == Category.NOTE -> false
@@ -26,16 +25,17 @@ object Hierarchy {
         else -> tier(child) > tier(parent)
     }
 
-    /** Lo que ofrece el (+) de un nodo, del nivel más alto al más bajo. */
-    fun childOptions(parent: Category?): List<Category> = Category.entries.filter { canHold(parent, it) }.sortedBy { tier(it) }
+    /** Lo que ofrece el (+) de un nodo: todo, del nivel más alto al más bajo. */
+    fun childOptions(): List<Category> = Category.entries.sortedBy { tier(it) }
 
     /**
-     * De quién cuelga [e] en el Copo: su padre directo y, si no, su familia, su lugar o su facción (en ese orden, el
-     * más cercano primero), siempre que la jerarquía lo permita. null = de la campaña.
+     * De quién cuelga [e] en el Copo: su padre puesto a mano, sea cual sea, y si no, su familia, su lugar o su facción
+     * (en ese orden, el más cercano primero) cuando los niveles lo sugieren. null = de la campaña.
      */
     fun parentOf(e: Entry, byId: Map<String, Entry>): String? =
-        listOfNotNull(e.parentId, e.familyId, e.placeId, e.factionId)
-            .firstOrNull { id -> id != e.id && byId[id]?.let { canHold(it.category, e.category) } == true }
+        e.parentId?.takeIf { it != e.id && it in byId }
+            ?: listOfNotNull(e.familyId, e.placeId, e.factionId)
+                .firstOrNull { id -> id != e.id && byId[id]?.let { canHold(it.category, e.category) } == true }
 
     /** Cuelga [child] de [parent] (null = campaña): pone el padre y el dato que le da sentido (lugar, facción o familia). */
     fun attach(child: Entry, parent: Entry?): Entry = when (parent?.category) {
@@ -59,7 +59,7 @@ object Hierarchy {
             }
             return false
         }
-        return c.entries.filter { !it.archived && it.id != e.id && canHold(it.category, e.category) && !descendsFromE(it) }
+        return c.entries.filter { !it.archived && it.id != e.id && !descendsFromE(it) }
             .sortedWith(compareBy({ tier(it.category) }, { it.name.lowercase() }))
     }
 }

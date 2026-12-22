@@ -549,7 +549,7 @@ fun BoardScreen(state: AppState, c: Campaign) {
                         color = colors.muted,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
-                    Hierarchy.childOptions(parent?.category).forEach { cat ->
+                    Hierarchy.childOptions().forEach { cat ->
                         YMenuItem(cat.singular, { plusMenu = null; focusOn = addEntryUnder(state, parent, cat) }, categoryIcons.getValue(cat))
                     }
                 }
