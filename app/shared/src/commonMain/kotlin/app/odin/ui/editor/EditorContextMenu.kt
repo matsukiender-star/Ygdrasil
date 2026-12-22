@@ -112,80 +112,65 @@ internal fun ObsidianContextMenu(
     var openGroup by remember { mutableStateOf<String?>(null) }
     val colors = Yg.c
 
+    // El submenú es otra ventanita pegada a su renglón: si fuera parte de la misma, al abrirlo cerca de una orilla
+    // el menú entero se recorría, quedaba otro renglón bajo el ratón y los submenús se cambiaban solos.
+    @Composable fun submenu(items: List<EditorMenuAction>) {
+        Column(
+            Modifier
+                .width(210.dp)
+                .background(colors.surface, YShape)
+                .border(1.dp, colors.line, YShape)
+                .focusProperties { canFocus = false }
+                .padding(vertical = 4.dp),
+        ) {
+            items.forEach { action -> MenuActionRow(action) { onAction(action); onDismiss() } }
+        }
+    }
     Popup(
         popupPositionProvider = AtOffsetProvider(offsetPx),
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = false),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Column(
-                Modifier
-                    .width(210.dp)
-                    .background(colors.surface, YShape)
-                    .border(1.dp, colors.line, YShape)
-                    .focusProperties { canFocus = false }
-                    .padding(vertical = 4.dp),
-            ) {
-                MenuGroupRow("Formato", openGroup == "formato") { openGroup = "formato" }
-                MenuGroupRow("Párrafo", openGroup == "parrafo") { openGroup = "parrafo" }
-                MenuGroupRow("Insertar", openGroup == "insertar") { openGroup = "insertar" }
-                MenuSeparator()
-                MenuActionRow(EditorMenuAction.CUT) { onAction(EditorMenuAction.CUT); onDismiss() }
-                MenuActionRow(EditorMenuAction.COPY) { onAction(EditorMenuAction.COPY); onDismiss() }
-                MenuActionRow(EditorMenuAction.COPY_PLAIN) { onAction(EditorMenuAction.COPY_PLAIN); onDismiss() }
-                MenuActionRow(EditorMenuAction.PASTE) { onAction(EditorMenuAction.PASTE); onDismiss() }
-                MenuActionRow(EditorMenuAction.SELECT_ALL) { onAction(EditorMenuAction.SELECT_ALL); onDismiss() }
-                MenuSeparator()
-                MenuActionRow(EditorMenuAction.CUT_TO_ENTRY) { onAction(EditorMenuAction.CUT_TO_ENTRY); onDismiss() }
-            }
-            if (openGroup != null) {
-                Column(
-                    Modifier
-                        .width(210.dp)
-                        .background(colors.surface, YShape)
-                        .border(1.dp, colors.line, YShape)
-                        .focusProperties { canFocus = false }
-                        .padding(vertical = 4.dp),
-                ) {
-                    val items = when (openGroup) {
-                        "formato" -> listOf(
-                            EditorMenuAction.BOLD,
-                            EditorMenuAction.ITALIC,
-                            EditorMenuAction.STRIKE,
-                            EditorMenuAction.CODE_INLINE,
-                        )
-                        "parrafo" -> listOf(
-                            EditorMenuAction.BULLET,
-                            EditorMenuAction.NUMBERED,
-                            EditorMenuAction.TASK,
-                            EditorMenuAction.H1,
-                            EditorMenuAction.H2,
-                            EditorMenuAction.H3,
-                            EditorMenuAction.H4,
-                            EditorMenuAction.H5,
-                            EditorMenuAction.H6,
-                            EditorMenuAction.PARAGRAPH,
-                            EditorMenuAction.QUOTE,
-                        )
-                        else -> listOf(
-                            EditorMenuAction.INSERT_TABLE,
-                            EditorMenuAction.INSERT_IMAGE,
-                            EditorMenuAction.INSERT_MENTION,
-                            EditorMenuAction.INSERT_READ,
-                            EditorMenuAction.INSERT_CHECK,
-                            EditorMenuAction.INSERT_SECRET,
-                            EditorMenuAction.INSERT_ENCOUNTER,
-                            EditorMenuAction.INSERT_QUESTION,
-                            EditorMenuAction.INSERT_HR,
-                            EditorMenuAction.INSERT_CODE,
-                        )
-                    }
-                    items.forEach { action ->
-                        MenuActionRow(action) { onAction(action); onDismiss() }
-                    }
-                }
-            }
+        Column(
+            Modifier
+                .width(210.dp)
+                .background(colors.surface, YShape)
+                .border(1.dp, colors.line, YShape)
+                .focusProperties { canFocus = false }
+                .padding(vertical = 4.dp),
+        ) {
+            MenuGroupRow("Formato", openGroup == "formato", { openGroup = "formato" }) { submenu(FORMAT_ITEMS) }
+            MenuGroupRow("Párrafo", openGroup == "parrafo", { openGroup = "parrafo" }) { submenu(PARAGRAPH_ITEMS) }
+            MenuGroupRow("Insertar", openGroup == "insertar", { openGroup = "insertar" }) { submenu(INSERT_ITEMS) }
+            MenuSeparator()
+            listOf(EditorMenuAction.CUT, EditorMenuAction.COPY, EditorMenuAction.COPY_PLAIN, EditorMenuAction.PASTE, EditorMenuAction.SELECT_ALL)
+                .forEach { a -> MenuActionRow(a) { onAction(a); onDismiss() } }
+            MenuSeparator()
+            MenuActionRow(EditorMenuAction.CUT_TO_ENTRY) { onAction(EditorMenuAction.CUT_TO_ENTRY); onDismiss() }
         }
+    }
+}
+
+private val FORMAT_ITEMS = listOf(EditorMenuAction.BOLD, EditorMenuAction.ITALIC, EditorMenuAction.STRIKE, EditorMenuAction.CODE_INLINE)
+private val PARAGRAPH_ITEMS = listOf(
+    EditorMenuAction.BULLET, EditorMenuAction.NUMBERED, EditorMenuAction.TASK,
+    EditorMenuAction.H1, EditorMenuAction.H2, EditorMenuAction.H3, EditorMenuAction.H4, EditorMenuAction.H5, EditorMenuAction.H6,
+    EditorMenuAction.PARAGRAPH, EditorMenuAction.QUOTE,
+)
+private val INSERT_ITEMS = listOf(
+    EditorMenuAction.INSERT_TABLE, EditorMenuAction.INSERT_IMAGE, EditorMenuAction.INSERT_MENTION, EditorMenuAction.INSERT_READ,
+    EditorMenuAction.INSERT_CHECK, EditorMenuAction.INSERT_SECRET, EditorMenuAction.INSERT_ENCOUNTER, EditorMenuAction.INSERT_QUESTION,
+    EditorMenuAction.INSERT_HR, EditorMenuAction.INSERT_CODE,
+)
+
+/** Submenú a la derecha de su renglón, o a la izquierda si no cabe; baja o sube lo justo para no salirse. */
+private object BesideRowProvider : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val right = anchorBounds.right + 4
+        val x = if (right + popupContentSize.width <= windowSize.width - 4) right
+            else (anchorBounds.left - popupContentSize.width - 4).coerceAtLeast(4)
+        val y = anchorBounds.top.coerceIn(4, (windowSize.height - popupContentSize.height - 4).coerceAtLeast(4))
+        return IntOffset(x, y)
     }
 }
 
@@ -235,7 +220,7 @@ internal fun TableContextMenu(
 }
 
 @Composable
-private fun MenuGroupRow(label: String, active: Boolean, onHover: () -> Unit) {
+private fun MenuGroupRow(label: String, active: Boolean, onHover: () -> Unit, submenu: @Composable () -> Unit) {
     val colors = Yg.c
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -252,6 +237,7 @@ private fun MenuGroupRow(label: String, active: Boolean, onHover: () -> Unit) {
     ) {
         YText(label, style = Yg.type.small, color = colors.text, modifier = Modifier.weight(1f))
         YText("›", style = Yg.type.small, color = colors.muted)
+        if (active) Popup(popupPositionProvider = BesideRowProvider, properties = PopupProperties(focusable = false)) { submenu() }
     }
 }
 

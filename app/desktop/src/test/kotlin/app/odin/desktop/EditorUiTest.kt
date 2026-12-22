@@ -341,4 +341,13 @@ class EditorUiTest {
         setContent { App(s) }
         onNodeWithText("/ para insertar", substring = true).assertExists()
     }
+
+    @Test fun rightClickInsertsHorizontalRule() = runComposeUiTest {
+        val s = state("Uno", PageMode.BLOCKS)
+        setContent { App(s) }
+        rightClickMenu("Uno")
+        onNodeWithText("Insertar").performClick(); waitForIdle()
+        onNodeWithText("Regla horizontal").performClick()
+        assertTrue("---" in s.bodyAfterSave(this), s.bodyAfterSave(this))
+    }
 }

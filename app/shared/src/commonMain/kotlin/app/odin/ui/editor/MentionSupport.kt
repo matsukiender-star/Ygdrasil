@@ -83,7 +83,7 @@ internal fun filterMentionCandidates(
 }
 
 /** Posiciona el popup justo debajo del cursor (o arriba si no cabe), sin tapar la línea que se escribe. */
-private class BelowCursorProvider(private val cursorOffsetPx: IntOffset) : PopupPositionProvider {
+private class BelowCursorProvider(private val cursorOffsetPx: IntOffset, private val maxHeightPx: Int) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -93,7 +93,9 @@ private class BelowCursorProvider(private val cursorOffsetPx: IntOffset) : Popup
         val desiredX = anchorBounds.left + cursorOffsetPx.x
         val x = desiredX.coerceIn(4, (windowSize.width - popupContentSize.width - 4).coerceAtLeast(4))
         val belowY = anchorBounds.top + cursorOffsetPx.y + 24
-        val y = if (belowY + popupContentSize.height <= windowSize.height - 4) {
+        // Se decide con el alto máximo de la lista, no con el de ahora: si no, al escribir cambia el número de
+        // resultados y la lista brinca de abajo a arriba del renglón.
+        val y = if (belowY + maxOf(popupContentSize.height, maxHeightPx) <= windowSize.height - 4) {
             belowY
         } else {
             (anchorBounds.top + cursorOffsetPx.y - popupContentSize.height - 8).coerceAtLeast(4)
@@ -128,7 +130,9 @@ internal fun MentionSearchPopup(
     val safeHighlight = if (items.isEmpty()) -1 else highlightedIndex.coerceIn(0, items.lastIndex)
 
     Popup(
-        popupPositionProvider = BelowCursorProvider(anchorOffsetPx),
+        popupPositionProvider = BelowCursorProvider(
+            anchorOffsetPx, with(androidx.compose.ui.platform.LocalDensity.current) { 340.dp.roundToPx() },
+        ),
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = false),
     ) {
