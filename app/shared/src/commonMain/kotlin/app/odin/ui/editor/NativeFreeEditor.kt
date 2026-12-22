@@ -182,6 +182,10 @@ internal fun NativeFreeEditor(
             pendingSelection = lastIdx to TextRange(endPos, endPos)
             focusedIsProse = true
             requesters[lastIdx]?.requestFocus()
+        } else if (showBlockHandles) {
+            // En Bloques los párrafos en blanco no se dibujan: abajo de una tabla va el párrafo pendiente de Enter Enter.
+            pendingEmptyAt = renderSegments.last().endExclusive
+            pendingFocusIndex = renderSegments.size
         } else {
             applyMarkdown(doc.markdown + "\n\n", recordHistory = false, userEvent = "external")
             pendingFocusIndex = renderSegments.lastIndex + 1

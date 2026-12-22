@@ -6,7 +6,10 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -101,5 +104,24 @@ class BlockSelectionUiTest {
         root().performKeyInput { pressKey(Key.Escape) }
         root().performKeyInput { pressKey(Key.Delete) }
         assertEquals(page, s.body(this))
+    }
+
+    /** Abajo de una tabla que cierra la página, un clic en el espacio vacío abre un párrafo nuevo (también en Bloques). */
+    @Test fun clickBelowTrailingTableAddsAParagraph() = runComposeUiTest {
+        val root = Files.createTempDirectory("ygd-ui").toFile().apply { deleteOnExit() }
+        val s = AppState(FolderCampaignStore(root), DesktopPlatform(), CoroutineScope(Dispatchers.Main))
+        s.changeAppSettings(s.settings.copy(useNativeEditor = true))
+        s.openCampaign(Campaign(id = "c1", name = "Prueba", pages = listOf(Page("pg-1", "Prueba.md", "Prueba", mode = PageMode.BLOCKS, body = "Uno\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n"))))
+        s.tab = Tab.NOTEBOOK
+        s.notebook.open("pg-1")
+        setContent { App(s) }
+        waitForIdle()
+        val table = onAllNodes(hasSetTextAction() and hasText("2")).fetchSemanticsNodes().last()
+        val below = table.positionInRoot + Offset(20f, table.size.height + 150f)
+        root().performMouseInput { click(below) }
+        waitForIdle()
+        onNode(isFocused() and hasSetTextAction()).performTextInput("fin")
+        val body = s.body(this)
+        assertTrue(body.trimEnd().endsWith("| 1 | 2 |\n\nfin"), "quedó: «$body»")
     }
 }
