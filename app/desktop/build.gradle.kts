@@ -24,6 +24,7 @@ dependencies {
     implementation(libs.ktor.server.cio) // Apache-2.0
     implementation(libs.compose.materialIcons) // solo para la galería del kit en las capturas
     testImplementation(kotlin("test"))
+    testImplementation(compose.desktop.uiTestJUnit4) // pruebas de pantalla (runComposeUiTest)
 }
 
 private data class JcefTarget(

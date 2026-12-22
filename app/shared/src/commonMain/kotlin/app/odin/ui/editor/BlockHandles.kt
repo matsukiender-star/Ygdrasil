@@ -104,13 +104,43 @@ internal fun splitSegmentsForBlocks(doc: EditorDocument, pendingEmptyAt: Int? = 
             out += seg
             continue
         }
-        Regex("[^\n](?:[\\s\\S]*?[^\n])??(?=\n\n|\n*$)").findAll(seg.raw).forEach { m ->
-            if (m.value.isNotBlank()) out += Segment.Prose(seg.start + m.range.first, seg.start + m.range.last + 1, m.value)
+        paragraphRanges(seg.raw).forEach { r ->
+            val text = seg.raw.substring(r)
+            if (text.isNotBlank()) out += Segment.Prose(seg.start + r.first, seg.start + r.last + 1, text)
         }
     }
     if (pendingEmptyAt != null) {
         val at = out.indexOfFirst { it.start >= pendingEmptyAt && it.endExclusive > pendingEmptyAt }.let { if (it < 0) out.size else it }
         out.add(at, Segment.Prose(pendingEmptyAt, pendingEmptyAt, ""))
+    }
+    return out
+}
+
+/**
+ * Rangos de los párrafos de [raw]. Entre párrafos van tramos de `\n`; si un tramo tiene un número impar de saltos
+ * el primero es un salto de línea del párrafo (Shift+Enter) y el resto es la separación. Un `\n` solo al final
+ * es el salto final del archivo, no del párrafo.
+ * Así el campo y el segmento cubren el mismo texto y escribir después del salto no deja un `\n` de más.
+ */
+internal fun paragraphRanges(raw: String): List<IntRange> {
+    val out = mutableListOf<IntRange>()
+    var i = 0
+    while (i < raw.length) {
+        while (i < raw.length && raw[i] == '\n') i++
+        if (i >= raw.length) break
+        val start = i
+        var end = i
+        while (end < raw.length) {
+            if (raw[end] != '\n') { end++; continue }
+            var run = 0
+            while (end + run < raw.length && raw[end + run] == '\n') run++
+            if (run == 1 && end + run < raw.length) { end += 1; continue } // salto simple dentro del párrafo
+            // El primero de un tramo impar es del párrafo; al final, un salto solo es el salto final del archivo.
+            if (run % 2 == 1 && !(run == 1 && end + run == raw.length)) end += 1
+            break
+        }
+        out += start until end
+        i = end
     }
     return out
 }
