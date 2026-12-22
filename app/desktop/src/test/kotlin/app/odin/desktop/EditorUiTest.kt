@@ -274,4 +274,44 @@ class EditorUiTest {
         f.performKeyInput { pressKey(Key.MoveEnd); withKeyDown(Key.ShiftLeft) { pressKey(Key.MoveHome) }; pressKey(Key.Delete) }
         assertEquals("Tres", s.bodyAfterSave(this).trim())
     }
+
+    @Test fun arrowDownLeavesCallout() = runComposeUiTest {
+        val s = state("> [!leer] Entrada\n> Cuerpo\n\nDespués", PageMode.BLOCKS)
+        setContent { App(s) }
+        val body = editorField("Cuerpo")
+        body.performClick()
+        body.performKeyInput { pressKey(Key.MoveEnd); pressKey(Key.DirectionDown) }
+        waitForIdle()
+        onNode(isFocused()).performTextInput("Y ")
+        assertTrue("Y Después" in s.bodyAfterSave(this) || "DespuésY " in s.bodyAfterSave(this), s.bodyAfterSave(this))
+    }
+
+    @Test fun arrowDownEntersTableAndLeavesIt() = runComposeUiTest {
+        val s = state("Antes\n\n$table\n\nDespués", PageMode.BLOCKS)
+        setContent { App(s) }
+        val f = editorField("Antes")
+        f.performClick()
+        f.performKeyInput { pressKey(Key.MoveEnd); pressKey(Key.DirectionDown) }
+        waitForIdle()
+        onNode(isFocused()).performTextInput("X")
+        assertTrue(Regex("\\| (XA|AX) \\|").containsMatchIn(s.bodyAfterSave(this)), s.bodyAfterSave(this))
+        // Desde la última celda, ↓ sale al párrafo de abajo.
+        val last = editorField("2")
+        last.performClick()
+        last.performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        onNode(isFocused()).performTextInput("Z")
+        assertTrue("Z" in s.bodyAfterSave(this).substringAfterLast("|"), s.bodyAfterSave(this))
+    }
+
+    @Test fun arrowUpLeavesCode() = runComposeUiTest {
+        val s = state("Antes\n\n```\nval x = 1\n```", PageMode.BLOCKS)
+        setContent { App(s) }
+        val code = editorField("val x = 1")
+        code.performClick()
+        code.performKeyInput { pressKey(Key.DirectionUp) }
+        waitForIdle()
+        onNode(isFocused()).performTextInput("!")
+        assertTrue(s.bodyAfterSave(this).startsWith("Antes!") || s.bodyAfterSave(this).startsWith("!Antes"), s.bodyAfterSave(this))
+    }
 }

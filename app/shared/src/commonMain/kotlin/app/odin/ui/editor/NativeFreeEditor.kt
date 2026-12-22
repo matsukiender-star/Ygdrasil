@@ -79,6 +79,7 @@ internal fun NativeFreeEditor(
     var pendingFocusIndex by remember(page.id) { mutableStateOf<Int?>(null) }
     var tableFocusTrigger by remember(page.id) { mutableStateOf<Pair<Int, Int>?>(null) }
     var tableFocusNonce by remember(page.id) { mutableIntStateOf(0) }
+    var tableFocusFromTop by remember(page.id) { mutableStateOf(true) }
     var focusedIsProse by remember(page.id) { mutableStateOf(true) }
     /** Menú de clic derecho abierto: índice del bloque y posición dentro de él. */
     var contextMenu by remember(page.id) { mutableStateOf<Pair<Int, androidx.compose.ui.unit.IntOffset>?>(null) }
@@ -131,6 +132,28 @@ internal fun NativeFreeEditor(
         onBody(next)
     }
 
+    /** Enfoca el bloque [i] al principio ([atStart]) o al final. Imágenes y reglas no tienen campo: se saltan. */
+    fun focusBlock(i: Int, atStart: Boolean) {
+        val seg = renderSegments.getOrNull(i) ?: return
+        cursor = PieceCursor(i, 0)
+        when (seg) {
+            is Segment.Prose -> {
+                val p = if (atStart) 0 else ProseBoundary.strip(seg.raw, prevSpecial(i), nextSpecial(i)).length
+                activeSelection = EditorSelection(p, p)
+                pendingSelection = i to TextRange(p, p)
+                focusedIsProse = true
+                requesters[i]?.requestFocus()
+            }
+            is Segment.Table -> {
+                tableFocusFromTop = atStart
+                tableFocusNonce++
+                tableFocusTrigger = i to tableFocusNonce
+            }
+            is Segment.Callout, is Segment.CodeBlock -> { focusedIsProse = false; requesters[i]?.requestFocus() }
+            else -> focusBlock(i + if (atStart) 1 else -1, atStart)
+        }
+    }
+
     fun focusEndOfDocument() {
         if (renderSegments.isEmpty()) {
             cursor = PieceCursor(0, 0)
@@ -152,6 +175,12 @@ internal fun NativeFreeEditor(
             applyMarkdown(doc.markdown + "\n\n", recordHistory = false, userEvent = "external")
             pendingFocusIndex = renderSegments.lastIndex + 1
         }
+    }
+
+    /** Flecha que sale de una tabla, caja o código: al bloque de abajo (o al final de la página) o al de arriba. */
+    fun exitFrom(i: Int, down: Boolean) {
+        val j = i + if (down) 1 else -1
+        if (down && j > renderSegments.lastIndex) focusEndOfDocument() else if (j >= 0) focusBlock(j, atStart = down)
     }
 
     LaunchedEffect(body, rev) {
@@ -458,8 +487,14 @@ internal fun NativeFreeEditor(
                                             when (res) {
                                                 NavResult.Unhandled -> false
                                                 is NavResult.Move -> {
-                                                    cursor = res.cursor
-                                                    requesters[res.cursor.segmentIndex]?.requestFocus()
+                                                    val target = res.cursor.segmentIndex
+                                                    if (renderSegments.getOrNull(target) is Segment.Prose) {
+                                                        cursor = res.cursor
+                                                        requesters[target]?.requestFocus()
+                                                    } else {
+                                                        // Tabla, caja o código: entra por arriba si bajas y por abajo si subes.
+                                                        focusBlock(target, atStart = key == Key.DirectionDown || key == Key.DirectionRight)
+                                                    }
                                                     true
                                                 }
                                                 is NavResult.DeleteSegment -> {
@@ -540,9 +575,13 @@ internal fun NativeFreeEditor(
                             segment = seg,
                             selected = isSelected,
                             focusTrigger = tableFocusTrigger?.takeIf { it.first == idx }?.second,
+                            focusFromTop = tableFocusFromTop,
                             onFocusTriggerConsumed = { tableFocusTrigger = null },
                             onChange = { h, a, r -> replaceSegment(idx, MarkdownCodec.serializeTable(h, a, r)) },
                             onDelete = { deleteSegment(idx) },
+                            onFocused = { focusedIsProse = false; cursor = PieceCursor(idx, 0) },
+                            onExitUp = { exitFrom(idx, down = false) },
+                            onExitDown = { exitFrom(idx, down = true) },
                         )
                         is Segment.Callout -> key(seg.blockId ?: "co-$idx") {
                             CalloutPiece(
@@ -552,6 +591,8 @@ internal fun NativeFreeEditor(
                                 onChange = { t, b -> replaceSegment(idx, MarkdownCodec.serializeCallout(seg.kind, seg.tag, t, b, seg.blockId, seg.fold)) },
                                 onRoll = onRoll,
                                 onDelete = { deleteSegment(idx) },
+                                onExitUp = { exitFrom(idx, down = false) },
+                                onExitDown = { exitFrom(idx, down = true) },
                             )
                         }
                         is Segment.Image -> ImagePiece(
@@ -567,6 +608,8 @@ internal fun NativeFreeEditor(
                                 codeFocusRequester = requesters.getOrPut(idx) { FocusRequester() },
                                 onChange = { lang, code -> replaceSegment(idx, MarkdownCodec.serializeCodeBlock(seg.fence, lang, code)) },
                                 onDelete = { deleteSegment(idx) },
+                                onExitUp = { exitFrom(idx, down = false) },
+                                onExitDown = { exitFrom(idx, down = true) },
                             )
                         }
                     }

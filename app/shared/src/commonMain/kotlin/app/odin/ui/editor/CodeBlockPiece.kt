@@ -43,6 +43,8 @@ internal fun CodeBlockPiece(
     codeFocusRequester: FocusRequester? = null,
     onChange: (lang: String, code: String) -> Unit = { _, _ -> },
     onDelete: () -> Unit = {},
+    onExitUp: (() -> Unit)? = null,
+    onExitDown: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
@@ -110,7 +112,8 @@ internal fun CodeBlockPiece(
         }
         BasicTextField(
             state = codeState,
-            modifier = Modifier.fillMaxWidth().let { if (codeFocusRequester != null) it.focusRequester(codeFocusRequester) else it },
+            modifier = Modifier.fillMaxWidth().let { if (codeFocusRequester != null) it.focusRequester(codeFocusRequester) else it }
+                .exitOnEdges(codeState, onExitUp, onExitDown),
             textStyle = Yg.type.body.copy(fontFamily = FontFamily.Monospace, color = colors.text),
             cursorBrush = SolidColor(colors.accent),
         )

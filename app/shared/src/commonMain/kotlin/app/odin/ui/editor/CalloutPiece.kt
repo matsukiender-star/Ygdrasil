@@ -86,6 +86,9 @@ internal fun CalloutPiece(
     onChange: (title: String, body: String) -> Unit = { _, _ -> },
     onRoll: () -> Unit = {},
     onDelete: () -> Unit = {},
+    /** Flecha ↑ en el título o ↓ en el último renglón del cuerpo: salir al bloque vecino. */
+    onExitUp: (() -> Unit)? = null,
+    onExitDown: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (readOnly && book && segment.kind == CalloutKind.QUESTION) return
@@ -184,6 +187,7 @@ internal fun CalloutPiece(
         return
     }
 
+    val titleFocus = remember { FocusRequester() }
     val titleState = remember(segment.blockId) { TextFieldState(segment.title) }
     val bodyState = remember(segment.blockId) { TextFieldState(segment.body) }
     var lastTitle by remember(segment.blockId) { mutableStateOf(segment.title) }
@@ -227,7 +231,8 @@ internal fun CalloutPiece(
                 }
                 BasicTextField(
                     state = titleState,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(titleFocus)
+                        .exitOnEdges(titleState, onExitUp, { bodyFocusRequester?.requestFocus() }),
                     textStyle = Yg.type.heading.copy(color = colors.text),
                     cursorBrush = SolidColor(colors.accent),
                 )
@@ -255,7 +260,8 @@ internal fun CalloutPiece(
         }
         BasicTextField(
             state = bodyState,
-            modifier = Modifier.fillMaxWidth().let { if (bodyFocusRequester != null) it.focusRequester(bodyFocusRequester) else it },
+            modifier = Modifier.fillMaxWidth().let { if (bodyFocusRequester != null) it.focusRequester(bodyFocusRequester) else it }
+                .exitOnEdges(bodyState, { titleFocus.requestFocus() }, onExitDown),
             textStyle = Yg.type.body.copy(color = colors.text),
             cursorBrush = SolidColor(colors.accent),
         )

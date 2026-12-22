@@ -356,7 +356,9 @@ internal fun ProsePiece(
         state = state,
         modifier = modifier
             .focusRequester(focusRequester)
-            .onFocusChanged { if (it.isFocused) onFocused() }
+            // Al enfocarse avisa también su selección: si no, el editor seguía creyendo que el cursor estaba en el
+            // último párrafo que se dibujó (todos avisan al abrir la página) y las flechas o la barra iban a otro bloque.
+            .onFocusChanged { if (it.isFocused) { onSelectionChange(state.selection.start, state.selection.end); onFocused() } }
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     val layout = textLayout ?: return@detectTapGestures
@@ -447,8 +449,11 @@ internal fun ProsePiece(
                         onTextChange(next)
                         true
                     }
-                    Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight,
-                    Key.Backspace, Key.Delete -> onBoundaryKey(ev.key, ev.isShiftPressed)
+                        Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight,
+                    Key.Backspace, Key.Delete -> {
+                        onSelectionChange(sel.start, sel.end) // la posición de este instante, no la del último efecto
+                        onBoundaryKey(ev.key, ev.isShiftPressed)
+                    }
                     else -> false
                 }
             },
