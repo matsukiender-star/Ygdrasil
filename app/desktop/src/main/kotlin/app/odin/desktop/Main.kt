@@ -1,5 +1,6 @@
 package app.odin.desktop
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.KeyEventType
@@ -56,6 +57,18 @@ private fun app() = application {
         },
     ) {
         mcpWindow[0] = window
+        // Botones laterales del ratón: Atrás y Adelante. Compose no los entrega en Linux, así que se leen de AWT
+        // (Linux: 6 y 7; Windows y macOS: 4 y 5).
+        DisposableEffect(Unit) {
+            val listener = java.awt.event.AWTEventListener { e ->
+                if (e.id == java.awt.event.MouseEvent.MOUSE_PRESSED) when ((e as java.awt.event.MouseEvent).button) {
+                    4, 6 -> state.nav.back()
+                    5, 7 -> state.nav.forward()
+                }
+            }
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(listener, java.awt.AWTEvent.MOUSE_EVENT_MASK)
+            onDispose { java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(listener) }
+        }
         App(state)
     }
 }

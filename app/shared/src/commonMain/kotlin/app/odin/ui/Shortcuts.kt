@@ -21,6 +21,8 @@ enum class ShortcutAction(val label: String) {
     ITALIC("Cursivas (Libreta)"),
     STRIKETHROUGH("Tachado (Libreta)"),
     PASTE_IMAGE("Pegar imagen (Mesa)"),
+    BACK("Atrás (pantalla anterior)"),
+    FORWARD("Adelante"),
 }
 
 data class KeyCombo(val key: Key, val ctrl: Boolean = false, val shift: Boolean = false, val alt: Boolean = false)
@@ -45,6 +47,8 @@ object Shortcuts {
         ShortcutAction.ITALIC to KeyCombo(Key.I, ctrl = true),
         ShortcutAction.STRIKETHROUGH to KeyCombo(Key.X, ctrl = true, shift = true),
         ShortcutAction.PASTE_IMAGE to KeyCombo(Key.V, ctrl = true),
+        ShortcutAction.BACK to KeyCombo(Key.DirectionLeft, alt = true),
+        ShortcutAction.FORWARD to KeyCombo(Key.DirectionRight, alt = true),
     )
 
     /** Los de fábrica con los que cambió el DM encima. */
@@ -58,7 +62,7 @@ object Shortcuts {
         if (k.ctrl) add("Ctrl")
         if (k.alt) add("Alt")
         if (k.shift) add("Mayús")
-        add(k.key.toString().removePrefix("Key: ").let { when (it) { "Escape" -> "Esc"; "DirectionUp" -> "↑"; "DirectionDown" -> "↓"; "Enter" -> "Enter"; else -> it } })
+        add(k.key.toString().removePrefix("Key: ").let { when (it) { "Escape" -> "Esc"; "DirectionUp" -> "↑"; "DirectionDown" -> "↓"; "DirectionLeft" -> "←"; "DirectionRight" -> "→"; "Enter" -> "Enter"; else -> it } })
     }.joinToString("+")
 
     /** La tecla de Compose que corresponde al nombre que da el navegador (`KeyboardEvent.key`), o null. */

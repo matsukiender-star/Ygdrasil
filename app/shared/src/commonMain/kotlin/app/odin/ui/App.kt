@@ -13,6 +13,8 @@ import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YDialog
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import app.odin.ui.kit.YgTheme
 import app.odin.core.system.BuiltInSystems
 import app.odin.core.system.rules
@@ -25,6 +27,10 @@ fun App(state: AppState) {
         CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system, LocalMentionCampaign provides state.campaign, app.odin.ui.notebook.LocalImageLoader provides state::pageImage) {
             Box(Modifier.fillMaxSize().background(Yg.c.bg)) {
                 val c = state.campaign
+                LaunchedEffect(c?.id) {
+                    state.nav.reset()
+                    if (c != null) snapshotFlow { state.nav.spot() }.collect { state.nav.onChange(it) }
+                }
                 when {
                     state.settingsOpen -> SettingsScreen(state)
                     c == null -> ShelfScreen(state)

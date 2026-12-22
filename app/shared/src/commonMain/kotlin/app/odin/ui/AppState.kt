@@ -131,6 +131,7 @@ class AppState(
         private set
     var tab by mutableStateOf(Tab.BOARD)
     val notebook = NotebookState(this)
+    val nav = NavHistory(this)
     private var _openEntryId by mutableStateOf<String?>(null)
     /** Ficha de la campaña (clic en el núcleo del Copo); se cierra al abrir una ficha. */
     var campaignInfoOpen by mutableStateOf(false)
@@ -469,6 +470,8 @@ class AppState(
         ShortcutAction.TOGGLE_MESA -> campaign != null && sessionUi.toggle()
         ShortcutAction.RUN_BLOCK -> sessionUi.run()
         ShortcutAction.BOLD, ShortcutAction.ITALIC, ShortcutAction.STRIKETHROUGH -> tab == Tab.NOTEBOOK && notebook.format(action)
+        ShortcutAction.BACK -> campaign != null && nav.back()
+        ShortcutAction.FORWARD -> campaign != null && nav.forward()
         ShortcutAction.PASTE_IMAGE -> sessionUi.mesaActive && !sessionUi.quickNoteOpen && !diceRollerOpen && !searchOpen && !settingsOpen && openEntryId == null && sessionUi.pasteMesaImage()
         null -> false
     }
