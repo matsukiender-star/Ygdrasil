@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -234,7 +235,7 @@ private fun BestiaryCard(
         ) {
             Box(Modifier.width(5.dp).fillMaxHeight().background(categoryColor))
             Box(
-                Modifier.padding(8.dp).width(88.dp).fillMaxHeight().clip(YShape).background(categoryColor),
+                Modifier.padding(8.dp).size(88.dp).clip(YShape).background(categoryColor),
                 contentAlignment = Alignment.Center,
             ) {
                 if (image != null) {

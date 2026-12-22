@@ -121,7 +121,8 @@ internal fun EntryCard(
     ) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(categoryColor))
         Box(
-            Modifier.padding(8.dp).width(104.dp).fillMaxHeight().clip(YShape).background(categoryColor),
+            // Cuadro fijo: un retrato viejo sin recortar (alto o ancho) no estira la tarjeta.
+            Modifier.padding(8.dp).size(104.dp).clip(YShape).background(categoryColor),
             contentAlignment = Alignment.Center,
         ) {
             if (image != null) {
