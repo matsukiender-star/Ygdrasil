@@ -111,13 +111,15 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
         YDivider()
         // Arrastre: la página se suelta sobre una carpeta (va al final) o sobre otra página (antes o después de ella).
         var dragId by remember { mutableStateOf<String?>(null) }
-        var startY by remember { mutableStateOf(0f) }
         var pointerY by remember { mutableStateOf(0f) }
         var grabDy by remember { mutableStateOf(0f) }
         var listTop by remember { mutableStateOf(0f) }
         val bounds = remember { mutableMapOf<String, Rect>() }
         fun key(r: TreeRow) = when (r) { is TreeRow.Folder -> "f:" + r.path; is TreeRow.PageRow -> "p:" + r.page.id }
-        fun findTarget() = dragId?.let { rows.firstOrNull { r -> key(r) != "p:$it" && bounds[key(r)]?.let { b -> pointerY >= b.top && pointerY < b.bottom } == true } }
+        // Las filas de ahora: las funciones de abajo se guardan entre dibujos y con `rows` a secas veían la lista vieja
+        // (una carpeta recién creada no existía para ellas y la página no entraba).
+        val currentRows by rememberUpdatedState(rows)
+        fun findTarget() = dragId?.let { currentRows.firstOrNull { r -> key(r) != "p:$it" && bounds[key(r)]?.let { b -> pointerY >= b.top && pointerY < b.bottom } == true } }
         fun isLower(t: TreeRow?) = t?.let { bounds[key(it)]?.let { b -> pointerY > b.center.y } } == true
         val target = findTarget()
         val lowerHalf = isLower(target)
@@ -130,7 +132,7 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
                 is TreeRow.Folder -> { closed = closed - t.path; ns.dropPage(id, t.path, null) }
                 is TreeRow.PageRow -> {
                     val folder = t.page.folder()
-                    val siblings = ns.sorted(pages.filter { it.folder() == folder && it.id != id })
+                    val siblings = ns.sorted(ns.pages.filter { it.folder() == folder && it.id != id })
                     val before = if (lowerHalf) siblings.getOrNull(siblings.indexOfFirst { it.id == t.page.id } + 1)?.id else t.page.id
                     ns.dropPage(id, folder, before)
                 }
@@ -165,8 +167,8 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
                     }
                     is TreeRow.PageRow -> PageRowView(
                         ns, r, ns.openPageId == r.page.id, rowMod, searching,
-                        onDragStart = { y -> dragId = r.page.id; startY = (bounds[k]?.top ?: 0f) + y; pointerY = startY; grabDy = y },
-                        onDrag = { dy -> pointerY += dy }, onDragEnd = ::drop, onDragCancel = { dragId = null },
+                        onDragStart = { y -> dragId = r.page.id; pointerY = y; grabDy = y - (bounds[k]?.top ?: y) },
+                        onDrag = { y -> pointerY = y }, onDragEnd = ::drop, onDragCancel = { dragId = null },
                         onRename = { renaming = r.page }, onDelete = { deleting = r.page },
                     )
                 }
@@ -199,6 +201,7 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
 @Composable
 private fun PageRowView(
     ns: NotebookState, r: TreeRow.PageRow, selected: Boolean, modifier: Modifier, searching: Boolean,
+    /** Las dos reciben la altura del puntero en la ventana. */
     onDragStart: (Float) -> Unit, onDrag: (Float) -> Unit, onDragEnd: () -> Unit, onDragCancel: () -> Unit,
     onRename: () -> Unit, onDelete: () -> Unit,
 ) {
@@ -209,6 +212,7 @@ private fun PageRowView(
     val move by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onDragEnd)
     val cancel by rememberUpdatedState(onDragCancel)
+    var handleTop by remember { mutableStateOf(0f) }
     Row(
         modifier.fillMaxWidth().background(if (selected) colors.line else colors.surface).clickable(role = Role.Button) { ns.open(p.id) }
             .padding(start = (10 + r.depth * 14).dp, end = 6.dp).heightIn(min = 32.dp),
@@ -218,10 +222,12 @@ private fun PageRowView(
         // Asa para arrastrar, como la de los bloques. En la búsqueda no hay orden que cambiar.
         Box(
             Modifier.size(18.dp).let { m ->
-                if (searching) m else m.pointerInput(p.id) {
+                // Posición absoluta del puntero, no la suma de los movimientos: esa suma perdía lo que se mueve antes de que
+                // empiece el arrastre (unos 17 px) y al soltar justo sobre una carpeta la página caía fuera.
+                if (searching) m else m.onGloballyPositioned { handleTop = it.boundsInRoot().top }.pointerInput(p.id) {
                     detectDragGestures(
-                        onDragStart = { start(it.y) }, onDragEnd = { end() }, onDragCancel = { cancel() },
-                    ) { change, amount -> change.consume(); move(amount.y) }
+                        onDragStart = { start(handleTop + it.y) }, onDragEnd = { end() }, onDragCancel = { cancel() },
+                    ) { change, _ -> change.consume(); move(handleTop + change.position.y) }
                 }
             },
             contentAlignment = Alignment.Center,
