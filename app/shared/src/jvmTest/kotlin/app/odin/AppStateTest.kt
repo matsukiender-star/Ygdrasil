@@ -20,6 +20,7 @@ import app.odin.core.Spellcasting
 import app.odin.core.TrashedCampaign
 import app.odin.core.UiScale
 import app.odin.ui.AppState
+import app.odin.ui.choosePortrait
 import app.odin.ui.GiveDraft
 import app.odin.ui.RelationDraft
 import app.odin.ui.ShortcutAction

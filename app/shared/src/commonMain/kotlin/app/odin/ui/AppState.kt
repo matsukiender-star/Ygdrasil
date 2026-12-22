@@ -1,16 +1,14 @@
 package app.odin.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import app.odin.core.AppSettings
 import app.odin.core.BoardLayout
-import app.odin.core.BackupInfo
 import app.odin.core.STALE_BACKUP_DAYS
-import app.odin.core.backupLabel
 import app.odin.core.isBackupStale
 import app.odin.core.UiScale
 import app.odin.ui.kit.BaseTheme
@@ -19,7 +17,6 @@ import app.odin.core.Campaign
 import app.odin.core.Relation
 import app.odin.core.api.CampaignApi
 import app.odin.ui.notebook.NotebookState
-import app.odin.core.CampaignOps
 import app.odin.core.CampaignRepository
 import app.odin.core.Category
 import app.odin.core.Dice
@@ -27,15 +24,11 @@ import app.odin.core.DiceFormula
 import app.odin.core.DiceRoll
 import app.odin.core.Entry
 import app.odin.core.InventoryOps
-import app.odin.core.LibraryItem
-import app.odin.core.LibraryKind
 import app.odin.core.NpcGenerator
 import app.odin.core.Platform
 import app.odin.core.GeneratorKind
 import app.odin.core.RelationKind
-import app.odin.core.RelationOps
 import app.odin.core.SampleCampaign
-import app.odin.core.SessionLog
 import app.odin.core.TRASH_DAYS
 import app.odin.core.TrashedCampaign
 import app.odin.core.label
@@ -363,53 +356,6 @@ class AppState(
         return if (external) location else runCatching { repo.absolutePath(c.id, location) }.getOrDefault(location)
     }
 
-    /** Elige una imagen; si se puede previsualizar, abre el recorte con zoom antes de guardarla en `imagenes/`. */
-    fun choosePortrait(entryId: String) {
-        val c = campaign ?: return
-        platform.pickOpenFile("Elegir retrato", listOf("png", "jpg", "jpeg", "webp")) { path ->
-            if (path == null) return@pickOpenFile
-            val name = platform.displayName(path)
-            val bytes = runCatching { platform.readBytes(path) }.getOrElse {
-                notify("No se pudo leer el retrato: ${it.message}")
-                return@pickOpenFile
-            }
-            val img = runCatching { platform.loadImage(path) }.getOrNull()
-            if (img != null) {
-                portraitCropDraft = PortraitCropDraft(entryId, name, bytes, img)
-            } else {
-                runCatching { repo.storeFile(c.id, "imagenes", name, bytes) }
-                    .onSuccess { rel -> entry(entryId)?.let { saveEntry(it.copy(portraitPath = rel)) } }
-                    .onFailure { notify("No se pudo copiar el retrato: ${it.message}") }
-            }
-        }
-    }
-
-    /** Recorta y guarda el retrato elegido en `imagenes/` como PNG cuadrado. */
-    fun saveCroppedPortrait(draft: PortraitCropDraft, centerX: Float, centerY: Float, zoom: Float) {
-        val c = campaign ?: return
-        val cropped = runCatching { platform.cropPortraitPng(draft.bytes, centerX, centerY, zoom) }.getOrDefault(draft.bytes)
-        val pngName = draft.fileName.substringBeforeLast('.').ifBlank { "retrato" } + ".png"
-        runCatching { repo.storeFile(c.id, "imagenes", pngName, cropped) }
-            .onSuccess { rel ->
-                entry(draft.entryId)?.let { saveEntry(it.copy(portraitPath = rel)) }
-                portraitCropDraft = null
-            }
-            .onFailure { notify("No se pudo guardar el retrato: ${it.message}") }
-    }
-
-    /** Elige un archivo, lo copia a `biblioteca/` de la campaña y lo agrega a la Biblioteca (PDF o archivo). */
-    fun addLibraryFile() {
-        val c = campaign ?: return
-        platform.pickOpenFile("Agregar a la biblioteca", emptyList()) { path ->
-            if (path == null) return@pickOpenFile
-            val name = platform.displayName(path)
-            val kind = if (name.endsWith(".pdf", ignoreCase = true)) LibraryKind.PDF else LibraryKind.FILE
-            runCatching { repo.storeFile(c.id, "biblioteca", name, platform.readBytes(path)) }
-                .onSuccess { rel -> update { CampaignOps.upsertLibrary(it, LibraryItem(newId("lib"), kind, name.substringBeforeLast('.'), rel), nowMillis()) } }
-                .onFailure { notify("No se pudo copiar el archivo: ${it.message}") }
-        }
-    }
-
     /** Teclas de la ventana. Devuelve true si se usó la tecla. */
     /** Acción cuyo atajo se está cambiando: la siguiente tecla (que no sea solo Ctrl o Mayús) queda como su atajo. */
     var capturingShortcut by mutableStateOf<ShortcutAction?>(null)
@@ -632,52 +578,6 @@ class AppState(
         api { c, now -> CampaignApi.upsertRelation(c, Relation(editId.orEmpty(), sourceId, targetId, kind, label, level, mutual, note, secret), now) }
     }
 
-    fun exportCampaign() {
-        val c = campaign ?: return
-        // Si no se pudo guardar, el .ygd saldría con la versión vieja del disco.
-        if (!flush()) return notify(lastError ?: "No se pudo guardar")
-        platform.pickSaveFile("Exportar campaña", c.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "") + ".ygd") { path ->
-            if (path == null) return@pickSaveFile
-            runCatching { platform.writeBytes(path, repo.exportYgd(c.id)) }
-                .onSuccess { notify("Campaña exportada") }
-                .onFailure { notify("No se pudo exportar: ${it.message}") }
-        }
-    }
-
-    /**
-     * Restaura un respaldo. Como el [CampaignRepository.importYgd] no pisa una campaña con el mismo id, queda una copia
-     * llamada "<campaña> (restaurada <fecha>)"; la campaña actual no se toca.
-     */
-    fun restoreBackup(b: BackupInfo) {
-        val current = campaign ?: return
-        try {
-            val restored = repo.importYgd(platform.readBytes(b.path))
-            repo.save(restored.copy(name = "${current.name} (restaurada ${backupLabel(b.name)})", updatedAt = nowMillis()))
-            refresh()
-            notify("Copia restaurada en la repisa; la campaña actual sigue igual")
-        } catch (e: Exception) {
-            notify(e.message ?: "No se pudo restaurar")
-        }
-    }
-
-    fun importCampaign() {
-        platform.pickOpenFile("Importar campaña", listOf("ygd", "json")) { path -> if (path != null) importFrom(path) }
-    }
-
-    private fun importFrom(path: String) {
-        try {
-            // El repositorio le da id nuevo si ya existe y la guarda como carpeta.
-            val c = if (platform.displayName(path).endsWith(".json", ignoreCase = true)) {
-                repo.importLegacyJson(platform.readText(path))
-            } else {
-                repo.importYgd(platform.readBytes(path))
-            }
-            refresh()
-            notify("Campaña \"${c.name}\" importada")
-        } catch (e: Exception) {
-            notify(e.message ?: "No se pudo importar")
-        }
-    }
 }
 
 internal fun BoardLayout.toSkin(): Skin = when (this) {
