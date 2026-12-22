@@ -4,6 +4,7 @@ package app.odin.ui.editor
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +28,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextRange
@@ -99,6 +103,8 @@ internal fun NativeFreeEditor(
     val rowHeights = remember(page.id) { mutableStateMapOf<Int, Int>() }
     val scroll = rememberScrollState()
     val requesters = remember(page.id) { mutableMapOf<Int, FocusRequester>() }
+    val blocks = remember(page.id) { BlockSelection() }
+    LaunchedEffect(doc) { blocks.range = null } // los índices de la selección dejan de valer
 
     val renderSegments = remember(doc, showBlockHandles, pendingEmptyAt) {
         val base = if (showBlockHandles) splitSegmentsForBlocks(doc, pendingEmptyAt) else doc.segments
@@ -204,6 +210,23 @@ internal fun NativeFreeEditor(
         applyMarkdown(next)
     }
 
+    // Bug 18: bloques enteros seleccionados (ver [BlockSelection]).
+    fun copyBlocks(r: IntRange): Boolean {
+        val md = doc.markdown.substring(renderSegments[r.first].start, renderSegments[r.last].endExclusive)
+        return runCatching { clipboard.setText(androidx.compose.ui.text.AnnotatedString(md)) }
+            .onFailure { state.notify("No se pudo usar el portapapeles: ${it.message ?: it::class.simpleName}") }.isSuccess
+    }
+
+    fun deleteBlocks(r: IntRange) {
+        val start = renderSegments[r.first].start
+        var end = renderSegments[r.last].endExclusive
+        while (end < doc.markdown.length && doc.markdown[end] == '\n') end++
+        blocks.range = null
+        applyMarkdown(doc.markdown.removeRange(start, end), userEvent = "delete.block")
+        cursor = PieceCursor((r.first - 1).coerceAtLeast(0), 0)
+        pendingFocusIndex = cursor.segmentIndex
+    }
+
     fun deleteSegment(index: Int) {
         val seg = renderSegments.getOrNull(index) ?: return
         var delStart = seg.start
@@ -305,7 +328,9 @@ internal fun NativeFreeEditor(
                 val a = activeSelection.start.coerceIn(0, display.length); val b = activeSelection.end.coerceIn(a, display.length)
                 if (text.isNotEmpty()) updateProse(display.replaceRange(a, b, text) to EditorSelection(a + text.length, a + text.length))
             }
-            EditorMenuAction.SELECT_ALL -> if (seg is Segment.Prose) {
+            EditorMenuAction.SELECT_ALL -> if (seg !is Segment.Prose || (display.isNotEmpty() && activeSelection.start == 0 && activeSelection.end == display.length)) {
+                blocks.selectAll(renderSegments.lastIndex) // segunda vez (o fuera de un párrafo): toda la página
+            } else {
                 pendingSelection = idx to TextRange(0, display.length)
                 activeSelection = EditorSelection(0, display.length)
                 ns.selection = app.odin.ui.notebook.TextSel(seg.start + lead, seg.start + lead + display.length, display)
@@ -402,14 +427,19 @@ internal fun NativeFreeEditor(
             canUndo = canUndo,
             canRedo = canRedo,
         )
+        val lastIndex by rememberUpdatedState(renderSegments.lastIndex)
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .border(1.dp, colors.line, YShape)
+                .onPreviewKeyEvent { blocks.onKey(it, lastIndex, ::copyBlocks, ::deleteBlocks) }
+                .focusRequester(blocks.focus)
+                .focusable()
                 .pointerInput(doc) { detectTapGestures { focusEndOfDocument() } }
                 .verticalScroll(scroll)
-                .padding(16.dp),
+                .padding(16.dp)
+                .blockDrag(blocks, { lastIndex }, { dragIdx != null }),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             renderSegments.forEachIndexed { idx, seg ->
@@ -623,6 +653,7 @@ internal fun NativeFreeEditor(
                         }
                     }
                 }
+                Box(blocks.piece(idx, colors.accent)) {
                 if (showBlockHandles) {
                     BlockHandleRow(
                         blockKey = "${seg::class.simpleName}-$idx-${seg.start}",
@@ -659,6 +690,7 @@ internal fun NativeFreeEditor(
                     )
                 } else {
                     pieceContent()
+                }
                 }
             }
             Box(
