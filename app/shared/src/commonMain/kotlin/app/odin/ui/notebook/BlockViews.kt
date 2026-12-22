@@ -126,6 +126,6 @@ fun BlockView(block: Block, raw: String, c: Campaign, onMention: (String) -> Uni
     }
 }
 
-private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
+internal fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
     drawRoundRect(color, cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
 }

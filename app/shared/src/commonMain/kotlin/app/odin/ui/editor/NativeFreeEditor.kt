@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
+import app.odin.ui.notebook.dashedBorder
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -702,7 +704,14 @@ internal fun NativeFreeEditor(
                     .fillMaxWidth()
                     .height(120.dp)
                     .pointerInput(doc) { detectTapGestures { focusEndOfDocument() } },
-            )
+            ) {
+                // Si la página cierra con una tabla, código o caja, se marca dónde seguir escribiendo.
+                if (renderSegments.last() !is Segment.Prose) {
+                    Box(Modifier.fillMaxWidth().height(56.dp).dashedBorder(colors.muted), contentAlignment = Alignment.Center) {
+                        YText("Escribe aquí", style = Yg.type.small, color = colors.muted)
+                    }
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             YText(

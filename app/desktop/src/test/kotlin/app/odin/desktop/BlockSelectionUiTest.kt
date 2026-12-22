@@ -116,12 +116,11 @@ class BlockSelectionUiTest {
         s.notebook.open("pg-1")
         setContent { App(s) }
         waitForIdle()
-        val table = onAllNodes(hasSetTextAction() and hasText("2")).fetchSemanticsNodes().last()
-        val below = table.positionInRoot + Offset(20f, table.size.height + 150f)
-        root().performMouseInput { click(below) }
+        onNode(hasText("Escribe aquí")).performClick()
         waitForIdle()
         onNode(isFocused() and hasSetTextAction()).performTextInput("fin")
         val body = s.body(this)
         assertTrue(body.trimEnd().endsWith("| 1 | 2 |\n\nfin"), "quedó: «$body»")
+        assertTrue(onAllNodes(hasText("Escribe aquí")).fetchSemanticsNodes().isEmpty(), "el aviso sigue con un párrafo al final")
     }
 }
