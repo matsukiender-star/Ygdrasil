@@ -181,4 +181,38 @@ class EditorUiTest {
         onNodeWithText("Eliminar").performClick()
         assertEquals("Antes", s.bodyAfterSave(this))
     }
+
+    @Test fun calloutBodyAndTitleEdit() = runComposeUiTest {
+        val s = state("Antes\n\n> [!leer] Entrada\n> La puerta cruje\n\nDespués", PageMode.BLOCKS)
+        setContent { App(s) }
+        val body = editorField("La puerta cruje")
+        body.performClick(); body.performKeyInput { pressKey(Key.MoveEnd) }
+        body.performTextInput(" fuerte")
+        val title = editorField("Entrada")
+        title.performClick(); title.performKeyInput { pressKey(Key.MoveEnd) }
+        title.performTextInput(" norte")
+        assertEquals("Antes\n\n> [!leer] Entrada norte\n> La puerta cruje fuerte\n\nDespués", s.bodyAfterSave(this).noIds())
+    }
+
+    @Test fun codeBlockEdit() = runComposeUiTest {
+        val s = state("Antes\n\n```kotlin\nval x = 1\n```\n\nDespués", PageMode.BLOCKS)
+        setContent { App(s) }
+        val code = editorField("val x = 1")
+        code.performClick(); code.performKeyInput { pressKey(Key.MoveEnd) }
+        code.performTextInput("0")
+        assertEquals("Antes\n\n```kotlin\nval x = 10\n```\n\nDespués", s.bodyAfterSave(this))
+    }
+
+    @Test fun switchingModesKeepsText() = runComposeUiTest {
+        val md = "# T\n\nUno\n\n> [!leer] Entrada\n> Cuerpo\n\n$table\n\n- [ ] tarea"
+        val s = state(md, PageMode.BLOCKS)
+        setContent { App(s) }
+        onNodeWithText("Libre").performClick(); waitForIdle()
+        onNodeWithText("Libro").performClick(); waitForIdle()
+        onNodeWithText("Bloques").performClick(); waitForIdle()
+        assertEquals(md, s.bodyAfterSave(this).noIds())
+    }
+
+    /** Las cajas reciben su id `^b-…` al guardarse (para enlazarlas); aquí no cuenta. */
+    private fun String.noIds() = replace(Regex(" \\^b-[a-z0-9]+"), "")
 }
