@@ -15,7 +15,10 @@ class SettingsStore(private val file: File) {
     }
 
     fun load(): AppSettings = runCatching { json.decodeFromString(AppSettings.serializer(), file.readText()) }
-        .getOrDefault(AppSettings())
+        // Ya había ajustes de una versión sin este dato: es una actualización, así que sí verá las novedades.
+        .map { if (it.lastSeenVersion.isEmpty()) it.copy(lastSeenVersion = "previa") else it }
+        // Instalación nueva: no hay novedades que contar.
+        .getOrDefault(AppSettings(lastSeenVersion = app.odin.ui.settings.APP_VERSION))
         .migrated()
 
     fun save(s: AppSettings) {

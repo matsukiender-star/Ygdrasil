@@ -18,8 +18,9 @@ class SettingsTest {
     @Test
     fun settingsRoundTrip() {
         val f = tempFile()
-        SettingsStore(f).save(AppSettings(BaseTheme.LIGHT, UiScale.LARGE))
-        assertEquals(AppSettings(BaseTheme.LIGHT, UiScale.LARGE).migrated(), SettingsStore(f).load())
+        val saved = AppSettings(BaseTheme.LIGHT, UiScale.LARGE, lastSeenVersion = "0.3.5")
+        SettingsStore(f).save(saved)
+        assertEquals(saved.migrated(), SettingsStore(f).load())
     }
 
     @Test
@@ -34,8 +35,17 @@ class SettingsTest {
     @Test
     fun missingOrBrokenSettingsGiveDefaults() {
         val f = tempFile()
-        assertEquals(AppSettings().migrated(), SettingsStore(f).load())
+        // Sin archivo (o roto) es como una instalación nueva: de fábrica y sin ventana de novedades.
+        val fresh = AppSettings(lastSeenVersion = app.odin.ui.settings.APP_VERSION).migrated()
+        assertEquals(fresh, SettingsStore(f).load())
         f.writeText("{ esto no es json")
-        assertEquals(AppSettings().migrated(), SettingsStore(f).load())
+        assertEquals(fresh, SettingsStore(f).load())
+    }
+
+    @Test
+    fun settingsFromBeforeWhatsNewCountAsAnUpdate() {
+        val f = tempFile()
+        f.writeText("{}")
+        assertEquals("previa", SettingsStore(f).load().lastSeenVersion)
     }
 }

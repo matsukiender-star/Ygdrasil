@@ -34,6 +34,7 @@ fun App(state: AppState) {
             if (state.unsavedPrompt != null) UnsavedDialog(state)
             androidx.compose.runtime.LaunchedEffect(state.sessionUi.mesaActive) { state.updates.autoCheck() }
             app.odin.ui.settings.UpdateDialog(state)
+            app.odin.ui.settings.WhatsNewDialog(state)
         }
     }
 }

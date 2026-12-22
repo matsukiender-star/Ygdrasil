@@ -43,6 +43,8 @@ interface Platform {
     fun updatesFolder(): String? = null
     /** Aplica un paquete descargado. Devuelve false si no se pudo. */
     fun installUpdate(file: String, kind: PackageKind): Boolean = false
+    /** Notas de esta versión (`notas/vX.Y.Z.md` metidas en la app al compilar), o null si no vienen. */
+    fun releaseNotes(): String? = null
     /** Recorta un retrato cuadrado a PNG de [outSize]×[outSize]. */
     fun cropPortraitPng(bytes: ByteArray, centerX: Float, centerY: Float, zoom: Float, outSize: Int = 512): ByteArray = bytes
     /** Recorta con [computeAspectCrop] (proporción outW/outH) y devuelve un PNG de [outW]×[outH]. */

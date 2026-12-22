@@ -267,6 +267,12 @@ tasks.register<JavaExec>("snapshots") {
 }
 
 // Pruebas de pantalla: con -Pygd.shots=<carpeta> guardan sus capturas ahí, para revisarlas a ojo.
+// Novedades: la nota de esta versión va dentro de la app (sale al abrir tras actualizar, aunque no haya internet).
+tasks.named<ProcessResources>("processResources") {
+    val v = providers.gradleProperty("app.version").get()
+    from(rootProject.file("notas/v$v.md")) { rename { "novedades.md" } }
+}
+
 tasks.withType<Test>().configureEach {
     providers.gradleProperty("ygd.shots").orNull?.let { systemProperty("ygd.shots", it) }
 }

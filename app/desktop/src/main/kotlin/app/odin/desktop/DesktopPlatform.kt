@@ -169,6 +169,9 @@ class DesktopPlatform : Platform {
         return Image.makeFromEncoded(f.readBytes()).toComposeImageBitmap()
     }
 
+    override fun releaseNotes(): String? =
+        javaClass.getResourceAsStream("/novedades.md")?.use { it.readBytes().decodeToString() }?.takeIf { it.isNotBlank() }
+
     override fun cropPortraitPng(bytes: ByteArray, centerX: Float, centerY: Float, zoom: Float, outSize: Int): ByteArray = runCatching {
         val src = Image.makeFromEncoded(bytes)
         val crop = computeSquareCrop(src.width, src.height, centerX, centerY, zoom)
