@@ -40,3 +40,21 @@ class AspectCropTest {
         assertEquals(300f, n.height)
     }
 }
+
+class PortraitZoomOutTest {
+    @Test
+    fun zoomOutFitsWholeImageAndMovesInside() {
+        assertEquals(0.5f, app.odin.core.minSquareZoom(800, 400))
+        // Zoom mínimo: el cuadro mide el lado largo (800) y la imagen cabe completa.
+        val c = computeSquareCrop(800, 400, 0.5f, 0.5f, 0.1f)
+        assertEquals(800f, c.size)
+        assertEquals(0f, c.left)
+        assertEquals(-200f, c.top)
+        // Entre 0.5 y 1, la imagen se puede mover dentro del cuadro sin salirse de él.
+        val up = computeSquareCrop(800, 400, 0.5f, 0f, 0.8f)
+        val down = computeSquareCrop(800, 400, 0.5f, 1f, 0.8f)
+        assertTrue(up.top < down.top) // centerY = 0 sube el cuadro: la imagen queda más abajo
+        assertTrue(up.top <= 0f && up.top + up.size >= 400f)
+        assertTrue(down.top <= 0f && down.top + down.size >= 400f)
+    }
+}

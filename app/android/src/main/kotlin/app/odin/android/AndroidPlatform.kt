@@ -130,8 +130,9 @@ class AndroidPlatform(private val activity: ComponentActivity) : Platform {
         if (crop.size <= 0f) return bytes
         val dst = Bitmap.createBitmap(outSize, outSize, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(dst)
-        val srcRect = Rect(crop.left.toInt(), crop.top.toInt(), (crop.left + crop.size).toInt(), (crop.top + crop.size).toInt())
-        canvas.drawBitmap(src, srcRect, Rect(0, 0, outSize, outSize), null)
+        // Igual que en escritorio: la imagen entera escalada; lo que quede fuera de ella (zoom < 1) es transparente.
+        val k = outSize / crop.size
+        canvas.drawBitmap(src, null, android.graphics.RectF(-crop.left * k, -crop.top * k, (src.width - crop.left) * k, (src.height - crop.top) * k), null)
         val out = ByteArrayOutputStream()
         dst.compress(Bitmap.CompressFormat.PNG, 100, out)
         src.recycle()

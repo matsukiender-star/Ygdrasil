@@ -265,3 +265,8 @@ tasks.register<JavaExec>("snapshots") {
     classpath = sourceSets["main"].runtimeClasspath
     args(layout.buildDirectory.dir("snapshots").get().asFile.absolutePath)
 }
+
+// Pruebas de pantalla: con -Pygd.shots=<carpeta> guardan sus capturas ahí, para revisarlas a ojo.
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("ygd.shots").orNull?.let { systemProperty("ygd.shots", it) }
+}

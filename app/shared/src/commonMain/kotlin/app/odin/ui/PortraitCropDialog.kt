@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.odin.core.computeSquareCrop
+import app.odin.core.minSquareZoom
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YDialog
@@ -46,6 +47,8 @@ internal fun PortraitCropDialog(state: AppState, draft: PortraitCropDraft) {
     var centerX by remember(draft) { mutableStateOf(0.5f) }
     var centerY by remember(draft) { mutableStateOf(0.5f) }
     var zoom by remember(draft) { mutableStateOf(1f) }
+    // Se puede alejar hasta ver la imagen completa (zoom < 1 en imágenes que no son cuadradas).
+    val minZoom = remember(draft) { minSquareZoom(draft.image.width, draft.image.height) }
 
     YDialog(
         title = "Recortar retrato",
@@ -77,7 +80,7 @@ internal fun PortraitCropDialog(state: AppState, draft: PortraitCropDraft) {
                                     val ev = awaitPointerEvent()
                                     if (ev.type == PointerEventType.Scroll) {
                                         val dy = ev.changes.first().scrollDelta.y
-                                        zoom = (zoom - dy * 0.15f).coerceIn(1f, 5f)
+                                        zoom = (zoom - dy * 0.15f).coerceIn(minZoom, 5f)
                                     }
                                 }
                             }
@@ -88,22 +91,21 @@ internal fun PortraitCropDialog(state: AppState, draft: PortraitCropDraft) {
                                 val imgW = draft.image.width.coerceAtLeast(1)
                                 val imgH = draft.image.height.coerceAtLeast(1)
                                 val crop = computeSquareCrop(imgW, imgH, centerX, centerY, zoom)
-                                val scaleX = crop.size / size.width.coerceAtLeast(1)
-                                val scaleY = crop.size / size.height.coerceAtLeast(1)
-                                val halfX = (crop.size / 2f) / imgW
-                                val halfY = (crop.size / 2f) / imgH
-                                centerX = (centerX - (drag.x * scaleX) / imgW).coerceIn(halfX, 1f - halfX)
-                                centerY = (centerY - (drag.y * scaleY) / imgH).coerceIn(halfY, 1f - halfY)
+                                val k = crop.size / size.width.coerceAtLeast(1) // píxeles de imagen por píxel de pantalla
+                                // Se arrastra la imagen: el cuadro va al revés. El cálculo del recorte pone los límites.
+                                val moved = computeSquareCrop(imgW, imgH, centerX - drag.x * k / imgW, centerY - drag.y * k / imgH, zoom)
+                                centerX = (moved.left + moved.size / 2f) / imgW
+                                centerY = (moved.top + moved.size / 2f) / imgH
                             }
                         },
                 ) {
                     val crop = computeSquareCrop(draft.image.width, draft.image.height, centerX, centerY, zoom)
+                    // La imagen completa, escalada y movida según el cuadro; lo que queda fuera de ella se ve vacío.
+                    val k = size.width / crop.size.coerceAtLeast(1f)
                     drawImage(
                         image = draft.image,
-                        srcOffset = IntOffset(crop.left.roundToInt(), crop.top.roundToInt()),
-                        srcSize = IntSize(crop.size.roundToInt().coerceAtLeast(1), crop.size.roundToInt().coerceAtLeast(1)),
-                        dstOffset = IntOffset.Zero,
-                        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                        dstOffset = IntOffset((-crop.left * k).roundToInt(), (-crop.top * k).roundToInt()),
+                        dstSize = IntSize((draft.image.width * k).roundToInt(), (draft.image.height * k).roundToInt()),
                     )
                     // Guía circular del token 2D
                     drawCircle(
@@ -115,9 +117,9 @@ internal fun PortraitCropDialog(state: AppState, draft: PortraitCropDraft) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                YIconButton(Icons.Outlined.Remove, "Alejar", onClick = { zoom = (zoom - 0.25f).coerceIn(1f, 5f) })
+                YIconButton(Icons.Outlined.Remove, "Alejar", onClick = { zoom = (zoom - 0.25f).coerceIn(minZoom, 5f) })
                 YText("Zoom: ${(zoom * 100).roundToInt()}%", style = Yg.type.label)
-                YIconButton(Icons.Outlined.Add, "Acercar", onClick = { zoom = (zoom + 0.25f).coerceIn(1f, 5f) })
+                YIconButton(Icons.Outlined.Add, "Acercar", onClick = { zoom = (zoom + 0.25f).coerceIn(minZoom, 5f) })
             }
         }
     }

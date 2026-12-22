@@ -174,9 +174,9 @@ class DesktopPlatform : Platform {
         val crop = computeSquareCrop(src.width, src.height, centerX, centerY, zoom)
         if (crop.size <= 0f) return bytes
         val surface = Surface.makeRasterN32Premul(outSize, outSize)
-        val srcRect = Rect.makeXYWH(crop.left, crop.top, crop.size, crop.size)
-        val dstRect = Rect.makeWH(outSize.toFloat(), outSize.toFloat())
-        surface.canvas.drawImageRect(src, srcRect, dstRect)
+        // La imagen entera se dibuja escalada; si el cuadro se sale de ella (zoom < 1), lo de afuera queda transparente.
+        val k = outSize / crop.size
+        surface.canvas.drawImageRect(src, Rect.makeXYWH(-crop.left * k, -crop.top * k, src.width * k, src.height * k))
         surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)?.bytes ?: bytes
     }.getOrDefault(bytes)
 

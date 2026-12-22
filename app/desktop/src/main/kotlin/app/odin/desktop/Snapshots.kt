@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.use
 import app.odin.core.CampaignStatus
 import app.odin.core.Category
@@ -169,6 +170,7 @@ fun main(args: Array<String>) {
         state.diceRollerOpen = false
         state.settingsOpen = false
         state.settingsStart = null
+        state.portraitCropDraft = null
         state.updates.release = null
         state.notebook.historyOpen = false
         state.pendingChanges = null
@@ -238,6 +240,16 @@ fun main(args: Array<String>) {
         "20-dados" to { opened(); state.openEntryId = varnId; state.roll("Bola de fuego" to "8d6", "Ataque" to "1d20+5", "Mezcla" to "1d4+1d8+1d10+1d12") },
         "21-generadores" to { opened(); state.tab = Tab.GENERATORS },
         "22-configuracion" to { opened(); state.settingsOpen = true },
+        "22c-recorte-retrato" to {
+            opened(); state.tab = Tab.NPCS; state.openEntryId = varnId
+            // Imagen ancha (800×400) con franjas, para ver que se puede alejar y mover.
+            val surf = org.jetbrains.skia.Surface.makeRasterN32Premul(800, 400)
+            listOf(0xFF7A2E2E.toInt(), 0xFF3FA36B.toInt(), 0xFF4A86C8.toInt(), 0xFFE8B23A.toInt()).forEachIndexed { i, col ->
+                surf.canvas.drawRect(org.jetbrains.skia.Rect.makeXYWH(i * 200f, 0f, 200f, 400f), org.jetbrains.skia.Paint().apply { color = col })
+            }
+            val png = surf.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes
+            state.portraitCropDraft = app.odin.ui.PortraitCropDraft(varnId, "ancha.png", png, org.jetbrains.skia.Image.makeFromEncoded(png).toComposeImageBitmap())
+        },
         "22b-conexion-ia" to {
             opened(); state.settingsStart = "MCP"; state.settingsOpen = true
             state.changeAppSettings(state.settings.copy(mcp = app.odin.core.McpSettings(enabled = true, token = "token-de-ejemplo")))
