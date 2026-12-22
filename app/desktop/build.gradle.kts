@@ -206,7 +206,7 @@ compose.desktop {
     application {
         mainClass = "app.odin.desktop.MainKt"
         // Chromium (KCEF) entra a partes de AWT que Java cierra; sin esto se cuelga sin avisar.
-        jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED", "--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED")
+        jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED", "--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED", "--add-opens", "java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
             appResourcesRootDir.set(jcefResourcesRoot)
             // Windows: instalador .exe. Linux: .deb y la carpeta de la app (AppImage), que el workflow empaqueta

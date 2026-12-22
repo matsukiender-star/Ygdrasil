@@ -8,6 +8,8 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.decodeToImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -18,7 +20,21 @@ import app.odin.ui.App
 import app.odin.ui.AppState
 import java.io.File
 
-fun main() = application {
+/** Clase de la ventana en Linux (WM_CLASS): con ella la barra del escritorio encuentra el ícono en el `.desktop`. */
+private fun setLinuxWindowClass() {
+    if (!System.getProperty("os.name").orEmpty().startsWith("Linux")) return
+    runCatching {
+        val tk = java.awt.Toolkit.getDefaultToolkit()
+        tk.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(tk, "Ygdrasil")
+    }
+}
+
+fun main() {
+    setLinuxWindowClass()
+    app()
+}
+
+private fun app() = application {
     val scope = rememberCoroutineScope()
     val platform = remember { DesktopPlatform() }
     val state = remember {
@@ -34,6 +50,7 @@ fun main() = application {
         onCloseRequest = { state.requestExit { mcp.stop(); platform.editorHost.dispose(); exitApplication() } },
         title = "Ygdrasil: organizador de campañas",
         state = rememberWindowState(width = 1500.dp, height = 920.dp),
+        icon = remember { Thread.currentThread().contextClassLoader.getResourceAsStream("ygdrasil.png")?.use { BitmapPainter(it.readAllBytes().decodeToImageBitmap()) } },
         onPreviewKeyEvent = { ev ->
             ev.type == KeyEventType.KeyDown && state.onKey(ev.key, ev.isCtrlPressed, ev.isShiftPressed, ev.isAltPressed)
         },

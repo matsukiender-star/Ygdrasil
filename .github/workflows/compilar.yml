@@ -83,7 +83,7 @@ jobs:
           printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/bin/Ygdrasil" "$@"\n' > AppDir/AppRun
           chmod +x AppDir/AppRun
           cp app/desktop/icons/ygdrasil.png AppDir/ygdrasil.png
-          printf '[Desktop Entry]\nType=Application\nName=Ygdrasil\nComment=Organizador de campañas de rol\nExec=Ygdrasil\nIcon=ygdrasil\nCategories=Game;RolePlaying;\n' > AppDir/ygdrasil.desktop
+          printf '[Desktop Entry]\nType=Application\nName=Ygdrasil\nComment=Organizador de campañas de rol\nExec=Ygdrasil\nIcon=ygdrasil\nStartupWMClass=Ygdrasil\nCategories=Game;RolePlaying;\n' > AppDir/ygdrasil.desktop
           curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
           APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool AppDir "out/Ygdrasil-${version}-x86_64.AppImage"
