@@ -9,6 +9,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -36,11 +37,11 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class EditorUiTest {
-    private fun state(body: String, mode: PageMode): AppState {
+    private fun state(body: String, mode: PageMode, entries: List<app.odin.core.Entry> = emptyList()): AppState {
         val root = Files.createTempDirectory("ygd-ui").toFile().apply { deleteOnExit() }
         val s = AppState(FolderCampaignStore(root), DesktopPlatform(), CoroutineScope(Dispatchers.Main))
         s.changeAppSettings(s.settings.copy(useNativeEditor = true))
-        s.openCampaign(Campaign(id = "c1", name = "Prueba", pages = listOf(Page("pg-1", "Prueba.md", "Prueba", mode = mode, body = body))))
+        s.openCampaign(Campaign(id = "c1", name = "Prueba", pages = listOf(Page("pg-1", "Prueba.md", "Prueba", mode = mode, body = body)), entries = entries))
         s.tab = Tab.NOTEBOOK
         s.notebook.open("pg-1")
         return s
@@ -344,6 +345,37 @@ class EditorUiTest {
             .mapNotNull { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.EditableText) { null }?.text }
         assertTrue(shown.any { it == "\u200CDijo el sabio" }, "Se ve: $shown")
         assertEquals("Arriba\n\n> Dijo el sabio\n\nAbajo", s.bodyAfterSave(this))
+    }
+
+    private val nyra = listOf(app.odin.core.Entry("e_nyra", app.odin.core.Category.CHARACTER, "Nyra"))
+
+    @Test fun atInCalloutBodyInsertsMention() = runComposeUiTest {
+        val s = state("> [!leer] Entrada\n> Llega", PageMode.BLOCKS, nyra)
+        setContent { App(s) }
+        val body = editorField("Llega")
+        body.performClick(); body.performKeyInput { pressKey(Key.MoveEnd) }
+        body.performTextInput(" @Ny"); waitForIdle()
+        body.performKeyInput { pressKey(Key.Enter) }
+        assertEquals("> [!leer] Entrada\n> Llega @[Nyra](e_nyra)", s.bodyAfterSave(this).noIds())
+    }
+
+    @Test fun atInTableCellInsertsMention() = runComposeUiTest {
+        val s = state("| A |\n| --- |\n| x |", PageMode.BLOCKS, nyra)
+        setContent { App(s) }
+        val cell = editorField("x")
+        cell.performClick(); cell.performKeyInput { pressKey(Key.MoveEnd) }
+        cell.performTextInput(" @ny"); waitForIdle()
+        cell.performKeyInput { pressKey(Key.Enter) }
+        assertEquals("| A |\n| --- |\n| x @[Nyra](e_nyra)  |", s.bodyAfterSave(this).trimEnd())
+    }
+
+    @Test fun mentionInCellAndCalloutShowsName() = runComposeUiTest {
+        val s = state("> [!leer] T\n> Ve a @[Nyra](e_nyra)\n\n| A |\n| --- |\n| con @[Nyra](e_nyra) |", PageMode.BLOCKS, nyra)
+        setContent { App(s) }
+        waitForIdle()
+        val shown = onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+            .mapNotNull { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.EditableText) { null }?.text }
+        assertTrue(shown.none { "](e_nyra)" in it } && shown.any { it == "con @Nyra" }, "Se ve: $shown")
     }
 
     @Test fun emptyPageShowsSlashAndMentionHint() = runComposeUiTest {

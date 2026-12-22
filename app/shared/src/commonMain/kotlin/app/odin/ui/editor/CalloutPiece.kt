@@ -258,12 +258,16 @@ internal fun CalloutPiece(
                 YText("×", style = Yg.type.small, color = colors.danger)
             }
         }
+        val bodyMentions = mentionAssist(bodyState)
         BasicTextField(
             state = bodyState,
-            modifier = Modifier.fillMaxWidth().let { if (bodyFocusRequester != null) it.focusRequester(bodyFocusRequester) else it }
+            modifier = bodyMentions.modifier.fillMaxWidth().let { if (bodyFocusRequester != null) it.focusRequester(bodyFocusRequester) else it }
                 .exitOnEdges(bodyState, { titleFocus.requestFocus() }, onExitDown),
             textStyle = Yg.type.body.copy(color = colors.text),
             cursorBrush = SolidColor(colors.accent),
+            onTextLayout = bodyMentions.onTextLayout,
+            outputTransformation = bodyMentions.output,
+            decorator = { inner -> Box { inner(); bodyMentions.Popup() } },
         )
     }
 }

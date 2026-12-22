@@ -297,9 +297,10 @@ private fun TableCellField(
             onValueChange(cur)
         }
     }
+    val mentions = mentionAssist(state)
     BasicTextField(
         state = state,
-        modifier = modifier
+        modifier = mentions.modifier.then(modifier)
             .focusRequester(focusRequester)
             .onFocusChanged { if (it.isFocused) onFocused() }
             .pointerInput(Unit) {
@@ -335,6 +336,9 @@ private fun TableCellField(
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         ),
         cursorBrush = SolidColor(colors.accent),
+        onTextLayout = mentions.onTextLayout,
+        outputTransformation = mentions.output,
+        decorator = { inner -> Box { inner(); mentions.Popup() } },
     )
 }
 
