@@ -1,5 +1,6 @@
 package app.odin.ui.notebook
 
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +103,8 @@ private fun QuickNotesTab(state: AppState, ns: NotebookState, c: Campaign) {
         YButton("Añadir nota", { save() })
         if (notes.isNotEmpty()) YButton("Cerrar bloque de notas", { ui.closeNotePad() })
     }
+    // Las Notas cerradas son fichas; este botón lleva a Herramientas › Notas para encontrarlas.
+    YButton("Bóveda de notas", { app.odin.ui.openNotesVault(state) }, icon = androidx.compose.material.icons.Icons.Outlined.Description)
     if (notes.isEmpty()) YText("Todavía no hay notas.", color = colors.muted)
     notes.asReversed().forEach { n ->
         Column(Modifier.fillMaxWidth().background(colors.bg, app.odin.ui.kit.YShape).padding(10.dp)) {

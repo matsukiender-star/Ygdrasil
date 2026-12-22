@@ -144,3 +144,9 @@ internal fun navigateToTab(state: AppState, tab: Tab) {
     val item = group?.items?.firstOrNull { it.tab == tab && (tab != Tab.ENTRIES || it.catalogAll) }
     if (group != null && item != null) item.open(state, group.section) else state.tab = tab
 }
+
+/** Abre Herramientas › Notas: la lista de todas las fichas Nota (los blocs cerrados van ahí). */
+internal fun openNotesVault(state: AppState) {
+    val group = navigationGroups.first { g -> g.items.any { it.category == Category.NOTE } }
+    group.items.first { it.category == Category.NOTE }.open(state, group.section)
+}

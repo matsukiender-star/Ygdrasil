@@ -66,6 +66,9 @@ class MesaTest {
         st.sessionUi.closeNotePad()
         assertTrue(st.campaign!!.entries.any { it.category == app.odin.core.Category.NOTE && "el barquero miente" in it.body })
         assertTrue(st.campaign!!.notePad.isEmpty())
+        app.odin.ui.openNotesVault(st) // «Bóveda de notas» lleva a Herramientas › Notas
+        assertEquals(app.odin.ui.Tab.ENTRIES, st.tab)
+        assertEquals(app.odin.core.Category.NOTE, st.entriesCategory)
     }
 
     @Test
