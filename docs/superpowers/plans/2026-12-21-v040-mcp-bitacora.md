@@ -29,4 +29,13 @@ tests=489 failures=0 errors=0 (8 de McpToolsTest, 4 de DesktopMcpServerTest por 
 - `set_portrait_from_file` a mano, y Windows.
 
 ## Pendiente
-- `AppState.kt` quedó en 700 líneas: partirlo la próxima vez que se toque.
+- ~~`AppState.kt` quedó en 700 líneas~~: partido el 22-12 (`AppFiles.kt`), quedó en 614.
+- `NativeFreeEditor.kt` quedó en 695 líneas: partirlo la próxima vez que se toque.
+
+## 22-12: novedades, Atrás/Adelante y bugs del editor
+- **Novedades** (`ui/settings/WhatsNew.kt`): la tarea `processResources` de escritorio copia `notas/v<app.version>.md` como `novedades.md`; `DesktopPlatform.releaseNotes()` la lee. Sale una vez por versión (`AppSettings.lastSeenVersion`). Un `ajustes.json` viejo sin ese campo cuenta como actualización; sin archivo es instalación nueva y no sale. **Al subir `app.version`, la nota tiene que existir o la compilación falla.**
+- **Atrás/Adelante** (`ui/NavHistory.kt`): `App` observa `nav.spot()` con `snapshotFlow`, así nadie tiene que avisar al navegar. Atajos `BACK`/`FORWARD` (Alt+←/→). Los botones laterales se leen con un `AWTEventListener` en `Main.kt`: Compose no los entrega en Linux (AWT da 6 y 7; en Windows 4 y 5). La rueda no los dispara (probado).
+- **Menciones en cajas y celdas** (`ui/editor/MentionAssist.kt`): modifier (flechas y Enter), `onTextLayout` (la lista sale junto al cursor), `Popup` en el `decorator` y una `OutputTransformation` que esconde `[`/`](id)`. Se guarda la función del layout, no el layout: pedirlo en cada dibujo colgaba las pruebas de tablas.
+- **La vista brincaba** (bug 19): al enfocarse, un campo pide que se vea entero y la vista alineaba el inicio del párrafo. `OnlyFitting` (`BringIntoViewSpec` del editor) ignora lo que mide más de un tercio de la vista; el cursor pide su propio rectángulo. Prueba: `EditorScrollUiTest`.
+- **Barra de la cita** (25a): `QUOTE_MARK` (ZWNJ) en lugar de `> ` y la barra se dibuja en el margen. Un `ParagraphStyle` por renglón metía renglones vacíos (medido: cualquier borde de párrafo suma un renglón).
+
