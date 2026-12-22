@@ -6,6 +6,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
@@ -125,5 +127,58 @@ class EditorUiTest {
         f.performClick()
         f.performKeyInput { pressKey(Key.MoveEnd); withKeyDown(Key.ShiftLeft) { pressKey(Key.Enter) } }
         assertEquals("Uno\n", s.bodyAfterSave(this))
+    }
+
+    private val table = "| A | B |\n| --- | --- |\n| 1 | 2 |"
+
+    @Test fun tableAddRowAndRemoveColumn() = runComposeUiTest {
+        val s = state("Antes\n\n$table\n\nDespués", PageMode.BLOCKS)
+        setContent { App(s) }
+        onNodeWithText("+ Fila").performClick()
+        waitForIdle()
+        onNodeWithText("− Col").performClick()
+        assertEquals("Antes\n\n| A |\n| --- |\n| 1 |\n|  |\n\nDespués", s.bodyAfterSave(this))
+    }
+
+    @Test fun tableDeleteKeepsNeighbours() = runComposeUiTest {
+        val s = state("Antes\n\n$table\n\nDespués", PageMode.BLOCKS)
+        setContent { App(s) }
+        onNodeWithText("Eliminar").performClick()
+        assertEquals("Antes\n\nDespués", s.bodyAfterSave(this))
+        // y Ctrl+Z (el deshacer de la app) la regresa
+        runOnIdle { s.undoLast() }
+        assertTrue(table in s.campaign!!.pages.first().body, s.campaign!!.pages.first().body)
+    }
+
+    @Test fun blockMoveUpAndDelete() = runComposeUiTest {
+        val s = state("Uno\n\nDos\n\nTres", PageMode.BLOCKS)
+        setContent { App(s) }
+        onAllNodesWithContentDescription("Subir bloque")[2].performClick()
+        assertEquals("Uno\n\nTres\n\nDos", s.bodyAfterSave(this))
+        onAllNodesWithContentDescription("Borrar bloque")[0].performClick()
+        assertEquals("Tres\n\nDos", s.bodyAfterSave(this))
+    }
+
+    @Test fun tableMovesUpOverParagraph() = runComposeUiTest {
+        val s = state("Antes\n\n$table", PageMode.BLOCKS)
+        setContent { App(s) }
+        onAllNodesWithContentDescription("Subir bloque")[1].performClick()
+        assertEquals("$table\n\nAntes", s.bodyAfterSave(this).trimEnd())
+    }
+
+    @Test fun tableDeleteInFreeMode() = runComposeUiTest {
+        val s = state("Antes\n\n$table\n\nDespués", PageMode.FREE)
+        setContent { App(s) }
+        onNodeWithText("Eliminar").performClick()
+        assertEquals("Antes\n\nDespués", s.bodyAfterSave(this))
+    }
+
+    @Test fun tableDeleteAtEndInBlocks() = runComposeUiTest {
+        val s = state("Antes\n\n$table", PageMode.BLOCKS)
+        setContent { App(s) }
+        // La ventana de prueba mide 1024 px y el editor queda angosto: el botón tiene que seguir teniendo ancho.
+        assertTrue(onNodeWithText("Eliminar").fetchSemanticsNode().boundsInRoot.width > 20f)
+        onNodeWithText("Eliminar").performClick()
+        assertEquals("Antes", s.bodyAfterSave(this))
     }
 }

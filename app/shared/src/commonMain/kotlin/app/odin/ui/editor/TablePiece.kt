@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -221,10 +222,13 @@ internal fun TablePiece(
                     }
                 }
             }
-            Row(
+            // FlowRow: en un editor angosto (ventana chica con los dos paneles) los botones bajan de renglón
+            // en vez de aplastarse; antes «Eliminar» quedaba de ancho cero y no se podía tocar.
+            FlowRow(
                 Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 TableAction("+ Fila") {
                     val updated = TableOps.insertRowBelow(segment, segment.rows.lastIndex)
@@ -246,7 +250,6 @@ internal fun TablePiece(
                         onChange(updated.headers, updated.alignments, updated.rows)
                     }
                 }
-                Spacer(Modifier.weight(1f))
                 TableAction("Eliminar", danger = true, onClick = onDelete)
             }
         }
@@ -347,6 +350,6 @@ private fun TableAction(label: String, danger: Boolean = false, onClick: () -> U
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
-        YText(label, style = Yg.type.small, color = textColor)
+        YText(label, style = Yg.type.small, color = textColor, maxLines = 1)
     }
 }
