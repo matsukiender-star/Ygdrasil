@@ -336,6 +336,16 @@ class EditorUiTest {
         assertEquals("Arriba\n\n---\n\nAbajo", s.bodyAfterSave(this))
     }
 
+    @Test fun quoteShowsBarMarkNotPrefix() = runComposeUiTest {
+        val s = state("Arriba\n\n> Dijo el sabio\n\nAbajo", PageMode.BLOCKS)
+        setContent { App(s) }
+        waitForIdle()
+        val shown = onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+            .mapNotNull { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.EditableText) { null }?.text }
+        assertTrue(shown.any { it == "\u200CDijo el sabio" }, "Se ve: $shown")
+        assertEquals("Arriba\n\n> Dijo el sabio\n\nAbajo", s.bodyAfterSave(this))
+    }
+
     @Test fun emptyPageShowsSlashAndMentionHint() = runComposeUiTest {
         val s = state("", PageMode.BLOCKS)
         setContent { App(s) }

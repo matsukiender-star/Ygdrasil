@@ -110,6 +110,11 @@ internal fun buildReadOnlyProseAnnotated(
                 val e = (hr.last + 1).coerceIn(s, text.length)
                 rawRepls += Repl(s, e, "")
             }
+            InlineKind.QUOTE -> {
+                val hr = span.hiddenRanges.firstOrNull() ?: continue
+                val s = hr.first.coerceIn(0, text.length)
+                rawRepls += Repl(s, (hr.last + 1).coerceIn(s, text.length), QUOTE_MARK)
+            }
             else -> {
                 for (hr in span.hiddenRanges) {
                     val s = hr.first.coerceIn(0, text.length)
@@ -184,7 +189,10 @@ internal fun buildReadOnlyProseAnnotated(
                     val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
                     addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cs, ce)
                 }
-                InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = mutedColor), cs, ce)
+                InlineKind.QUOTE -> {
+                    addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = mutedColor), cs, ce)
+                    addStyle(QUOTE_INDENT, map[span.start.coerceIn(0, text.length)], map[span.endExclusive.coerceIn(0, text.length)])
+                }
                 InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = mutedColor), cs, ce)
                 else -> Unit
             }
@@ -237,7 +245,7 @@ internal fun ProsePiece(
         var roLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
         BasicText(
             text = annotated, style = baseStyle, onTextLayout = { roLayout = it },
-            modifier = modifier.fillMaxWidth().drawBehind { roLayout?.let { drawRules(it, colors.line) } },
+            modifier = modifier.fillMaxWidth().drawBehind { roLayout?.let { drawRules(it, colors.line, colors.accent) } },
         )
         return
     }
@@ -312,7 +320,10 @@ internal fun ProsePiece(
                             val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
                             addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cStart, cEnd)
                         }
-                        InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.muted), cStart, cEnd)
+                        InlineKind.QUOTE -> {
+                            addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.muted), cStart, cEnd)
+                            addStyle(QUOTE_INDENT, span.start.coerceIn(0, length), span.endExclusive.coerceIn(0, length))
+                        }
                         InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.muted), cStart, cEnd)
                         else -> Unit
                     }
@@ -345,6 +356,13 @@ internal fun ProsePiece(
                         val s = hr.first.coerceIn(0, length)
                         val e = (hr.last + 1).coerceIn(s, length)
                         if (curStart > e || curEnd < s) repls += Repl(s until e, "")
+                    }
+                    InlineKind.QUOTE -> {
+                        // La cita: el `> ` se cambia por la marca y se dibuja la barra (se ve el `>` con el cursor ahí).
+                        val hr = span.hiddenRanges.firstOrNull() ?: continue
+                        val s = hr.first.coerceIn(0, length)
+                        val e = (hr.last + 1).coerceIn(s, length)
+                        if (!span.containsCursor(curStart, curEnd)) repls += Repl(s until e, QUOTE_MARK)
                     }
                     else -> {
                         if (!span.containsCursor(curStart, curEnd)) {
@@ -380,7 +398,7 @@ internal fun ProsePiece(
     BasicTextField(
         state = state,
         modifier = modifier
-            .drawBehind { textLayout?.let { drawRules(it, colors.line) } }
+            .drawBehind { textLayout?.let { drawRules(it, colors.line, colors.accent) } }
             .focusRequester(focusRequester)
             // Al enfocarse avisa también su selección: si no, el editor seguía creyendo que el cursor estaba en el
             // último párrafo que se dibujó (todos avisan al abrir la página) y las flechas o la barra iban a otro bloque.
@@ -500,9 +518,13 @@ internal fun ProsePiece(
 
 private val HR_LINE = Regex("[ ]{0,3}(-{3,}|\\*{3,}|_{3,})[ \t]*")
 private const val HR_MARK = "\u200B"
+/** Marca invisible (ZWNJ): donde va la barra de la cita. */
+private const val QUOTE_MARK = "\u200C"
+/** La cita (todos sus renglones, también los partidos) empieza después de la barra. */
+private val QUOTE_INDENT = androidx.compose.ui.text.ParagraphStyle(textIndent = androidx.compose.ui.text.style.TextIndent(firstLine = 1.em, restLine = 1.em))
 
 /** Dibuja una línea de lado a lado en cada renglón que quedó como [HR_MARK]. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRules(layout: TextLayoutResult, color: Color) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRules(layout: TextLayoutResult, color: Color, quoteColor: Color) {
     val shown = layout.layoutInput.text.text
     var at = shown.indexOf(HR_MARK)
     while (at >= 0) {
@@ -510,6 +532,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRules(layout: T
         val y = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2
         drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
         at = shown.indexOf(HR_MARK, at + 1)
+    }
+    // Barra de la cita, como en Obsidian: de arriba a abajo del renglón, aunque se parta en varias líneas.
+    at = shown.indexOf(QUOTE_MARK)
+    while (at >= 0) {
+        val end = shown.indexOf('\n', at).let { if (it < 0) shown.length else it }
+        val x = 1.5.dp.toPx()
+        drawLine(quoteColor, Offset(x, layout.getLineTop(layout.getLineForOffset(at))), Offset(x, layout.getLineBottom(layout.getLineForOffset(end))), strokeWidth = 3.dp.toPx())
+        at = shown.indexOf(QUOTE_MARK, end)
     }
 }
 
