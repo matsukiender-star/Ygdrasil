@@ -189,10 +189,7 @@ internal fun buildReadOnlyProseAnnotated(
                     val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
                     addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cs, ce)
                 }
-                InlineKind.QUOTE -> {
-                    addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = mutedColor), cs, ce)
-                    addStyle(QUOTE_INDENT, map[span.start.coerceIn(0, text.length)], map[span.endExclusive.coerceIn(0, text.length)])
-                }
+                InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = mutedColor), cs, ce)
                 InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = mutedColor), cs, ce)
                 else -> Unit
             }
@@ -320,10 +317,7 @@ internal fun ProsePiece(
                             val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
                             addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cStart, cEnd)
                         }
-                        InlineKind.QUOTE -> {
-                            addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.muted), cStart, cEnd)
-                            addStyle(QUOTE_INDENT, span.start.coerceIn(0, length), span.endExclusive.coerceIn(0, length))
-                        }
+                        InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.muted), cStart, cEnd)
                         InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.muted), cStart, cEnd)
                         else -> Unit
                     }
@@ -520,8 +514,6 @@ private val HR_LINE = Regex("[ ]{0,3}(-{3,}|\\*{3,}|_{3,})[ \t]*")
 private const val HR_MARK = "\u200B"
 /** Marca invisible (ZWNJ): donde va la barra de la cita. */
 private const val QUOTE_MARK = "\u200C"
-/** La cita (todos sus renglones, también los partidos) empieza después de la barra. */
-private val QUOTE_INDENT = androidx.compose.ui.text.ParagraphStyle(textIndent = androidx.compose.ui.text.style.TextIndent(firstLine = 1.em, restLine = 1.em))
 
 /** Dibuja una línea de lado a lado en cada renglón que quedó como [HR_MARK]. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRules(layout: TextLayoutResult, color: Color, quoteColor: Color) {
@@ -537,7 +529,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRules(layout: T
     at = shown.indexOf(QUOTE_MARK)
     while (at >= 0) {
         val end = shown.indexOf('\n', at).let { if (it < 0) shown.length else it }
-        val x = 1.5.dp.toPx()
+        // En el margen, a la izquierda del texto: con sangría, los renglones partidos no se alineaban (y un ParagraphStyle
+        // por renglón metía renglones vacíos).
+        val x = -8.dp.toPx()
         drawLine(quoteColor, Offset(x, layout.getLineTop(layout.getLineForOffset(at))), Offset(x, layout.getLineBottom(layout.getLineForOffset(end))), strokeWidth = 3.dp.toPx())
         at = shown.indexOf(QUOTE_MARK, end)
     }

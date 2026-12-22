@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.odin.ui.editor
 
 import androidx.compose.foundation.border
@@ -10,9 +12,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -387,6 +392,8 @@ internal fun NativeFreeEditor(
     val canUndo = historyVersion >= 0 && history.canUndo
     val canRedo = historyVersion >= 0 && history.canRedo
 
+    // Bug 19: al enfocar un párrafo más alto que la ventana, Compose subía la vista hasta su inicio.
+    CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyFitting) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EditorToolbar(
             onAction = ::applyMenuAction,
@@ -669,6 +676,17 @@ internal fun NativeFreeEditor(
             )
         }
     }
+    }
+}
+
+/**
+ * Solo acerca cosas chicas: el cursor, una celda, un bloque corto. Al enfocarse, un campo pide que se vea **entero**; con
+ * un párrafo largo eso subía la página hasta su inicio al hacer clic en él (bug 19). El cursor pide aparte su propio
+ * rectángulo, así que lo que se escribe sigue a la vista.
+ */
+private object OnlyFitting : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        if (size > containerSize / 3) 0f else super.calculateScrollDistance(offset, size, containerSize)
 }
 
 /** Texto sin las marcas de Markdown en línea (negritas, cursivas, tachado, código y menciones). */
