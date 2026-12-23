@@ -24,6 +24,7 @@ object TableView {
             pages = app.odin.core.api.AudienceFilter.mesa(c).pages,
             sessions = c.sessions.map { it.copy(quickNotes = emptyList()) },
             notePad = emptyList(),
+            combats = emptyList(),
             privateNotes = "",
         )
     }

@@ -21,6 +21,7 @@ internal object AudienceFilter {
             calendarEvents = c.calendarEvents.filter { !it.secret },
             sessions = c.sessions.map { it.copy(quickNotes = emptyList()) },
             notePad = emptyList(),
+            combats = emptyList(),
         )
     }
 

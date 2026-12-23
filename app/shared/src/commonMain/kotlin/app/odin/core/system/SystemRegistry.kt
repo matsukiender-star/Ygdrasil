@@ -50,6 +50,10 @@ object SystemRegistry {
         return values
     }
 
+    /** Tira [source] con los [values] de una ficha y las funciones del sistema (p. ej. la iniciativa). */
+    fun eval(t: SystemTemplate, source: String, values: Map<String, Double>, random: kotlin.random.Random): Double =
+        Formula.parse(source).eval(FormulaEnv(values, functions(t)), random)
+
     // ---- interno ----
 
     private class Node(val formula: Formula, val deps: Set<String>, val trainable: Boolean)

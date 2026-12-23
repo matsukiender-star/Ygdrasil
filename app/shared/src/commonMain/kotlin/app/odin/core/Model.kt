@@ -44,6 +44,8 @@ data class Campaign(
     val notePad: List<app.odin.core.notebook.QuickNote> = emptyList(),
     /** Carpetas de la Libreta que se crearon a mano, aunque sigan vacías (como en Obsidian, una carpeta no se pierde). */
     val notebookFolders: List<String> = emptyList(),
+    /** Peleas preparadas, en curso, en pausa y terminadas. Solo para el DM. */
+    val combats: List<app.odin.core.combat.Combat> = emptyList(),
     val version: Int = 6,
 )
 

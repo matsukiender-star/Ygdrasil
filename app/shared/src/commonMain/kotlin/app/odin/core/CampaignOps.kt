@@ -52,6 +52,7 @@ object CampaignOps {
         calendarEvents = c.calendarEvents.map { ev -> ev.copy(entryIds = ev.entryIds - id) },
         sessions = c.sessions.map { s -> s.copy(entryIds = s.entryIds - id) },
         library = c.library.map { l -> l.copy(entryIds = l.entryIds - id) },
+        combats = app.odin.core.combat.CombatOps.keepStatsOf(c, id),
         timelines = c.timelines.map { t ->
             t.copy(eras = t.eras.map { era -> era.copy(items = era.items.map { if (it.entryId == id) it.copy(entryId = null) else it }) })
         },
