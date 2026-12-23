@@ -137,6 +137,7 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
             val nb = notebook(dir)
             nb.onWrite = { rel -> failAfterWrites?.let { if (writes.size >= it) error("Corte simulado después de $it archivos") }; writes += rel }
             nb.write(before?.pages.orEmpty(), campaign.pages, System.currentTimeMillis())
+            nb.makeFolders(campaign.notebookFolders)
             if (nb.lastWarnings.isNotEmpty()) lastWarnings = nb.lastWarnings
             val meta = metaOf(campaign)
             if (before == null || metaOf(before) != meta) put(CAMPAIGN_FILE, encode(CampaignMeta.serializer(), meta))
@@ -378,7 +379,7 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
         // Al leerla ya quedó en el formato actual (las relaciones viejas se convirtieron arriba).
         val nb = notebook(dir).readAll { newId("pg").replace('_', '-') }
         val (c5, systemWarning) = meta.campaign
-            .copy(entries = entries, relations = relations, board = board, sessions = sessions, pages = nb.pages, version = maxOf(meta.campaign.version, 4))
+            .copy(entries = entries, relations = relations, board = board, sessions = sessions, pages = nb.pages, notebookFolders = (meta.campaign.notebookFolders + notebook(dir).folders()).distinct(), version = maxOf(meta.campaign.version, 4))
             .upgradedToV5()
         val (c, v6Warnings) = c5.upgradedToV6()
         if (dir.parentFile == root && dir.name == c.id) unreadable[c.id] = failed

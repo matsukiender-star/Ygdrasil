@@ -113,6 +113,14 @@ class NotebookFolder(private val campaignDir: File) {
     }
 
     /** Ids cuyo `.md` cambió fuera de la app (fecha o tamaño distintos a los de la última lectura o escritura). */
+    /** Carpetas que hay en disco dentro de `libreta/` (sin las ocultas como `.historial`), también las vacías. */
+    fun folders(): List<String> = if (!libreta.isDirectory) emptyList() else
+        libreta.walkTopDown().onEnter { it == libreta || !it.name.startsWith(".") }
+            .filter { it.isDirectory && it != libreta }.map { it.relativeTo(libreta).invariantSeparatorsPath }.sorted().toList()
+
+    /** Crea en disco las carpetas vacías de la Libreta, para que Obsidian también las vea. Rutas raras se ignoran. */
+    fun makeFolders(paths: List<String>) = paths.filter(::safeFolder).forEach { File(libreta, it).mkdirs() }
+
     fun changedOnDisk(pages: List<Page>): List<String> = pages.filter { p ->
         val rel = pathById[p.id] ?: return@filter false
         val f = File(libreta, rel)
@@ -169,4 +177,9 @@ class NotebookFolder(private val campaignDir: File) {
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
+}
+
+/** Una carpeta de la Libreta: relativa, sin `..`, sin partes ocultas ni caracteres que Windows no acepta. */
+internal fun safeFolder(path: String): Boolean = path.isNotBlank() && path.split('/').all { part ->
+    part.isNotBlank() && !part.startsWith(".") && part.none { it in "\\:*?\"<>|" || it < ' ' }
 }

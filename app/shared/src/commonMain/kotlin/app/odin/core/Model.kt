@@ -42,6 +42,8 @@ data class Campaign(
     val pages: List<app.odin.core.notebook.Page> = emptyList(),
     /** Bloc de notas del DM sin sesión en juego (columna Nota). Al cerrarlo se vuelve una ficha Nota. Solo para el DM. */
     val notePad: List<app.odin.core.notebook.QuickNote> = emptyList(),
+    /** Carpetas de la Libreta que se crearon a mano, aunque sigan vacías (como en Obsidian, una carpeta no se pierde). */
+    val notebookFolders: List<String> = emptyList(),
     val version: Int = 6,
 )
 

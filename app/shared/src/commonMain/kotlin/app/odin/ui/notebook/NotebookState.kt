@@ -33,8 +33,6 @@ class NotebookState(private val app: AppState) {
     var mesa by mutableStateOf(false)
     var leftOpen by mutableStateOf(true)
     var rightOpen by mutableStateOf(true)
-    /** Carpetas sin páginas: las carpetas reales salen de `Page.path`, así que estas viven solo mientras la app está abierta. */
-    var emptyFolders by mutableStateOf<Set<String>>(emptySet())
 
     /** El diálogo "Versiones anteriores" de la página abierta. */
     var historyOpen by mutableStateOf(false)
@@ -90,12 +88,13 @@ class NotebookState(private val app: AppState) {
 
     /** Carpetas (con sus padres) de las páginas y las vacías, en orden. */
     fun folders(): List<String> =
-        (pages.map { it.path.substringBeforeLast('/', "") } + emptyFolders).filter { it.isNotEmpty() }
+        (pages.map { it.path.substringBeforeLast('/', "") } + app.campaign?.notebookFolders.orEmpty()).filter { it.isNotEmpty() }
             .flatMap { f -> f.split('/').runningReduce { acc, s -> "$acc/$s" } }.distinct().sorted()
 
     fun addFolder(name: String, parent: String = "") {
         val n = name.trim().trim('/')
-        if (n.isNotEmpty()) emptyFolders = emptyFolders + (if (parent.isEmpty()) n else "$parent/$n")
+        val path = if (parent.isEmpty()) n else "$parent/$n"
+        if (n.isNotEmpty()) app.update { c -> if (path in c.notebookFolders) c else c.copy(notebookFolders = c.notebookFolders + path) }
     }
 
     /** Crea una página (vacía o desde [template]) y la abre. Devuelve su id. */

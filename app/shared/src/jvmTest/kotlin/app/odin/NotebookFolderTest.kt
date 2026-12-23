@@ -164,4 +164,17 @@ class NotebookFolderTest {
         assertEquals("cuerpo", back.pages[0].body)
         assertTrue(back.pages[0].path.startsWith("Mundo/"))
     }
+
+    /** Una carpeta vacía (una idea sin páginas todavía) no se pierde al cerrar, y las que se crean en Obsidian aparecen. */
+    @Test
+    fun emptyFoldersSurviveReload() {
+        val c = sample().copy(notebookFolders = listOf("Ideas/Arco 2", "../fuera", ".oculta"))
+        store().save(c)
+        assertTrue(File(libreta(c.id), "Ideas/Arco 2").isDirectory)
+        assertFalse(File(root, "${c.id}/fuera").exists())
+        File(libreta(c.id), "Desde Obsidian").mkdirs()
+        val back = store().load(c.id)!!.notebookFolders
+        assertTrue("Ideas/Arco 2" in back && "Desde Obsidian" in back, back.toString())
+        assertTrue(back.none { it.startsWith(".historial") || it.startsWith(".borradas") }, back.toString())
+    }
 }
