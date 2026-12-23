@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,9 +24,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -99,10 +96,8 @@ internal fun NativeFreeEditor(
     var slashState by remember(page.id) { mutableStateOf<Pair<Int, SlashTrigger>?>(null) }
     var slashHighlight by remember(page.id) { mutableIntStateOf(0) }
     var expandedEmptyGap by remember(page.id) { mutableStateOf<Int?>(null) }
-    var dragIdx by remember(page.id) { mutableStateOf<Int?>(null) }
     var pendingEmptyAt by remember(page.id) { mutableStateOf<Int?>(null) }
-    var dragDy by remember(page.id) { mutableFloatStateOf(0f) }
-    val rowHeights = remember(page.id) { mutableStateMapOf<Int, Int>() }
+    val drag = remember(page.id) { BlockDragState() }
     val scroll = rememberScrollState()
     val requesters = remember(page.id) { mutableMapOf<Int, FocusRequester>() }
     val blocks = remember(page.id) { BlockSelection() }
@@ -284,22 +279,9 @@ internal fun NativeFreeEditor(
         val lead = if (seg is Segment.Prose) ProseBoundary.leadingStripLength(seg.raw, hasPrevSpecial) else 0
         val globalAt = (seg.start + lead + activeSelection.end.coerceIn(0, display.length.coerceAtLeast(seg.length))).coerceIn(0, doc.markdown.length)
         when (action) {
-            EditorMenuAction.BOLD -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, "**"))
-            EditorMenuAction.ITALIC -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, "*"))
-            EditorMenuAction.STRIKE -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, "~~"))
-            EditorMenuAction.CODE_INLINE -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, "`"))
-            EditorMenuAction.H1 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "# "))
-            EditorMenuAction.H2 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "## "))
-            EditorMenuAction.H3 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "### "))
-            EditorMenuAction.H4 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "#### "))
-            EditorMenuAction.H5 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "##### "))
-            EditorMenuAction.H6 -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "###### "))
-            EditorMenuAction.PARAGRAPH -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, ""))
-            EditorMenuAction.BULLET -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "- "))
-            EditorMenuAction.NUMBERED -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "1. "))
-            EditorMenuAction.TASK -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "- [ ] "))
-            EditorMenuAction.QUOTE -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, "> "))
-            EditorMenuAction.INSERT_TABLE -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "| Columna | Columna |\n| --- | --- |\n|  |  |").first, userEvent = "input.insert")
+            in WRAP_MARKERS -> if (focusedIsProse && seg is Segment.Prose) updateProse(ProseEditing.toggleWrap(display, activeSelection.start, activeSelection.end, WRAP_MARKERS.getValue(action)))
+            in LINE_PREFIXES -> if (seg is Segment.Prose) updateProse(ProseEditing.toggleLinePrefix(display, activeSelection.start, activeSelection.end, LINE_PREFIXES.getValue(action)))
+            in BLOCK_TEMPLATES -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, BLOCK_TEMPLATES.getValue(action)).first, userEvent = "input.insert")
             EditorMenuAction.INSERT_IMAGE -> state.platform.pickOpenFile("Elegir imagen", listOf("png", "jpg", "jpeg", "webp", "gif")) { path ->
                 path?.let { p ->
                     runCatching { state.platform.readBytes(p) }.getOrNull()?.let { bytes ->
@@ -311,13 +293,6 @@ internal fun NativeFreeEditor(
                 val pos = activeSelection.end.coerceIn(0, display.length)
                 updateProse(display.replaceRange(pos, pos, "@") to EditorSelection(pos + 1, pos + 1))
             }
-            EditorMenuAction.INSERT_READ -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!leer]\n> Texto.").first, userEvent = "input.insert")
-            EditorMenuAction.INSERT_CHECK -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!cd] 15 Percepción\n> Qué encuentran si lo logran.").first, userEvent = "input.insert")
-            EditorMenuAction.INSERT_SECRET -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!secreto]\n> Lo que solo sabe el DM.").first, userEvent = "input.insert")
-            EditorMenuAction.INSERT_ENCOUNTER -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!encuentro] Encuentro\n> 1 × criatura").first, userEvent = "input.insert")
-            EditorMenuAction.INSERT_QUESTION -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "> [!pregunta]\n> ¿Qué quieres que pase aquí?").first, userEvent = "input.insert")
-            EditorMenuAction.INSERT_HR -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "---").first, userEvent = "input.insert")
-            EditorMenuAction.INSERT_CODE -> applyMarkdown(ProseEditing.insertBlockSplittingParagraph(doc.markdown, globalAt, "```\n\n```").first, userEvent = "input.insert")
             EditorMenuAction.CUT, EditorMenuAction.COPY, EditorMenuAction.COPY_PLAIN -> if (seg is Segment.Prose) {
                 val a = activeSelection.start.coerceIn(0, display.length); val b = activeSelection.end.coerceIn(a, display.length)
                 val picked = display.substring(a, b)
@@ -342,6 +317,7 @@ internal fun NativeFreeEditor(
                 ns.selection = app.odin.ui.notebook.TextSel(seg.start + lead, seg.start + lead + display.length, display)
             }
             EditorMenuAction.CUT_TO_ENTRY -> if (ns.selection != null) ns.cutRequested = true
+            else -> Unit
         }
     }
 
@@ -445,7 +421,7 @@ internal fun NativeFreeEditor(
                 .pointerInput(doc) { detectTapGestures { focusEndOfDocument() } }
                 .verticalScroll(scroll)
                 .padding(16.dp)
-                .blockDrag(blocks, { lastIndex }, { dragIdx != null }),
+                .blockDrag(blocks, { lastIndex }, { drag.idx != null }),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             renderSegments.forEachIndexed { idx, seg ->
@@ -661,37 +637,14 @@ internal fun NativeFreeEditor(
                 }
                 Box(blocks.piece(idx, colors.accent)) {
                 if (showBlockHandles) {
-                    BlockHandleRow(
-                        blockKey = "${seg::class.simpleName}-$idx-${seg.start}",
+                    HandledBlock(
+                        drag = drag,
+                        idx = idx,
+                        segments = renderSegments,
+                        markdown = doc.markdown,
                         active = cursor.segmentIndex == idx,
-                        dragOffsetY = if (dragIdx == idx) dragDy else 0f,
-                        onHeight = { rowHeights[idx] = it },
-                        onDragStart = { dragIdx = idx; dragDy = 0f },
-                        onDragBy = { dy ->
-                            val curDrag = dragIdx ?: return@BlockHandleRow
-                            dragDy += dy
-                            val neighborIdx = if (dragDy > 0) curDrag + 1 else curDrag - 1
-                            val neighborH = (rowHeights[neighborIdx] ?: 0).toFloat()
-                            if (neighborIdx in renderSegments.indices && neighborH > 0f && kotlin.math.abs(dragDy) > neighborH / 2f) {
-                                val delta = if (dragDy > 0) 1 else -1
-                                moveBlockAtOffset(doc.markdown, renderSegments[curDrag].start, delta)?.let {
-                                    applyMarkdown(it, userEvent = "move.block")
-                                    dragIdx = neighborIdx
-                                    dragDy -= delta * neighborH
-                                }
-                            }
-                        },
-                        onDragEnd = { dragIdx = null; dragDy = 0f },
-                        onMoveUp = {
-                            moveBlockAtOffset(doc.markdown, seg.start, -1)?.let { applyMarkdown(it, userEvent = "move.block") }
-                        },
-                        onMoveDown = {
-                            moveBlockAtOffset(doc.markdown, seg.start, 1)?.let { applyMarkdown(it, userEvent = "move.block") }
-                        },
-                        onDelete = {
-                            deleteBlockAtOffset(doc.markdown, seg.start)?.let { applyMarkdown(it, userEvent = "delete.block") }
-                                ?: deleteSegment(idx)
-                        },
+                        onApply = { md, event -> applyMarkdown(md, userEvent = event) },
+                        onDeleteSegment = { deleteSegment(idx) },
                         content = pieceContent,
                     )
                 } else {
@@ -723,18 +676,3 @@ internal fun NativeFreeEditor(
     }
     }
 }
-
-/**
- * Solo acerca cosas chicas: el cursor, una celda, un bloque corto. Al enfocarse, un campo pide que se vea **entero**; con
- * un párrafo largo eso subía la página hasta su inicio al hacer clic en él (bug 19). El cursor pide aparte su propio
- * rectángulo, así que lo que se escribe sigue a la vista.
- */
-private object OnlyFitting : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-        if (size > containerSize / 3) 0f else super.calculateScrollDistance(offset, size, containerSize)
-}
-
-/** Texto sin las marcas de Markdown en línea (negritas, cursivas, tachado, código y menciones). */
-internal fun plainText(md: String): String = md
-    .replace(Regex("@\\[([^\\]]*)]\\([^)]*\\)"), "$1")
-    .replace(Regex("\\*\\*|~~|`|(?<![\\w*])\\*(?!\\s)|(?<!\\s)\\*(?![\\w*])"), "")
