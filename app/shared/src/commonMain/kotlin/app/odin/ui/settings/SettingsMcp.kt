@@ -35,6 +35,12 @@ internal fun McpConnectionSettings(state: AppState) {
     val url = "http://127.0.0.1:${s.port}/mcp"
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         YText(
+            "Funciones en prueba: pueden cambiar o fallar. Viene todo apagado; úsalas sabiendo que todavía no están terminadas.",
+            style = Yg.type.small,
+            color = Yg.c.muted,
+        )
+        YText("Conexión con IA", style = Yg.type.label)
+        YText(
             "Deja que una IA (Claude Code, Gemini u otra con MCP) lea y edite la campaña abierta mientras la ves. " +
                 "Solo escucha en esta computadora y pide un token. Cada cambio sale en un aviso y se deshace con Ctrl+Z.",
             style = Yg.type.body,
