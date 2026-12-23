@@ -1,6 +1,7 @@
 package app.odin.ui
 
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SportsMartialArts
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.Pets
@@ -129,6 +130,7 @@ internal val tabIcons = mapOf(
     Tab.TIME to Icons.Outlined.CalendarMonth,
     Tab.TIMELINE to Icons.Outlined.Timeline,
     Tab.SESSIONS to Icons.Outlined.EventNote,
+    Tab.COMBAT to Icons.Outlined.SportsMartialArts,
     Tab.LIBRARY to Icons.AutoMirrored.Outlined.MenuBook,
     Tab.NOTEBOOK to Icons.Outlined.EditNote,
 )
@@ -143,7 +145,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
             TopBar(state, c)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK && state.tab != Tab.SESSIONS && !state.sessionUi.mesaActive) {
+                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK && state.tab != Tab.SESSIONS && state.tab != Tab.COMBAT && !state.sessionUi.mesaActive) {
                         SideNav(
                             state = state,
                             section = navigationSectionFor(state),
@@ -174,6 +176,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                             Tab.TIME -> TimeScreen(state, c, TimeView.CALENDAR)
                             Tab.TIMELINE -> TimeScreen(state, c, TimeView.TIMELINE)
                             Tab.SESSIONS -> TimeScreen(state, c, TimeView.SESSIONS)
+                            Tab.COMBAT -> app.odin.ui.combat.CombatScreen(state, c)
                             Tab.LIBRARY -> LibraryScreen(state, c)
                             Tab.NOTEBOOK -> NotebookScreen(state, c)
                         }

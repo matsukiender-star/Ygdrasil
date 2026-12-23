@@ -52,6 +52,7 @@ enum class Tab(val label: String) {
     TIME("Calendario"),
     TIMELINE("Línea de tiempo"),
     SESSIONS("Sesiones"),
+    COMBAT("Combate"),
     LIBRARY("Biblioteca"),
     NOTEBOOK("Libreta"),
 }
@@ -132,6 +133,7 @@ class AppState(
     var catalogAll by mutableStateOf(false)
     var requestedGeneratorKind by mutableStateOf<GeneratorKind?>(null)
     val sessionUi = app.odin.ui.session.SessionUi(this)
+    val combatUi = app.odin.ui.combat.CombatUi(this)
 
     var openEntryId: String?
         get() = _openEntryId
@@ -193,6 +195,7 @@ class AppState(
         catalogAll = false
         requestedGeneratorKind = null
         sessionUi.reset()
+        combatUi.reset()
         openEntryId = null
         fullPlayerSheetId = null
         boardFiltersOpen = false
@@ -226,6 +229,7 @@ class AppState(
         playerFilePath = null
         requestedGeneratorKind = null
         sessionUi.reset()
+        combatUi.reset()
         openEntryId = null
         fullPlayerSheetId = null
         boardFiltersOpen = false
@@ -410,8 +414,8 @@ class AppState(
         ShortcutAction.ROLL -> (campaign != null).also { if (it) diceRollerOpen = true }
         ShortcutAction.TABLE -> (campaign != null).also { if (it) toggleTableView() }
         ShortcutAction.HELP -> (campaign != null).also { if (it) shortcutsOpen = true }
-        ShortcutAction.PREV_BLOCK -> sessionUi.move(-1) || (tab == Tab.NOTEBOOK && notebook.moveBlock(-1))
-        ShortcutAction.NEXT_BLOCK -> sessionUi.move(1) || (tab == Tab.NOTEBOOK && notebook.moveBlock(1))
+        ShortcutAction.PREV_BLOCK -> combatUi.step(-1) || sessionUi.move(-1) || (tab == Tab.NOTEBOOK && notebook.moveBlock(-1))
+        ShortcutAction.NEXT_BLOCK -> combatUi.step(1) || sessionUi.move(1) || (tab == Tab.NOTEBOOK && notebook.moveBlock(1))
         ShortcutAction.QUICK_NOTE -> (campaign != null).also { if (it) sessionUi.quickNoteOpen = true }
         ShortcutAction.TOGGLE_MESA -> campaign != null && sessionUi.toggle()
         ShortcutAction.RUN_BLOCK -> sessionUi.run()
@@ -433,6 +437,7 @@ class AppState(
         fullPlayerSheetId != null && tab == Tab.PLAYERS -> true.also { fullPlayerSheetId = null }
         tab == Tab.NOTEBOOK && notebook.closeInspect() -> true
         openEntryId != null -> true.also { openEntryId = null }
+        sessionUi.mesaActive && combatUi.inMesa -> true.also { combatUi.inMesa = false }
         sessionUi.mesaActive -> sessionUi.exitMesa()
         campaignInfoOpen -> true.also { campaignInfoOpen = false }
         else -> false

@@ -169,7 +169,7 @@ private fun Stat(label: String, value: String) {
 }
 
 @Composable
-private fun AbilitiesRead(state: AppState, e: Entry, s: StatBlock) {
+internal fun AbilitiesRead(state: AppState, e: Entry, s: StatBlock) {
     val colors = Yg.c
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Ability.entries.forEach { ab ->
@@ -191,7 +191,7 @@ private fun AbilitiesRead(state: AppState, e: Entry, s: StatBlock) {
 }
 
 @Composable
-private fun AttacksRead(state: AppState, e: Entry, s: StatBlock) {
+internal fun AttacksRead(state: AppState, e: Entry, s: StatBlock) {
     if (s.attacks.isEmpty()) return
     YText("ATAQUES", style = Yg.type.small, color = Yg.c.muted)
     s.attacks.filter { it.name.isNotBlank() || it.damage.isNotBlank() }.forEach { a ->
@@ -204,6 +204,6 @@ private fun AttacksRead(state: AppState, e: Entry, s: StatBlock) {
 }
 
 @Composable
-private fun TraitsRead(s: StatBlock) {
+internal fun TraitsRead(s: StatBlock) {
     if (s.traits.isNotBlank()) ReadField("Rasgos y acciones", s.traits, Yg.c.muted)
 }

@@ -94,7 +94,8 @@ fun MesaView(state: AppState, c: Campaign) {
                     onToggleRight = { rightOpen = !rightOpen },
                 )
                 YDivider()
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (state.combatUi.inMesa) app.odin.ui.combat.CombatDetail(state, c, Modifier.weight(1f)) { state.combatUi.inMesa = false }
+                else LazyColumn(Modifier.weight(1f).fillMaxWidth(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(steps) { step ->
                         val i = play.indexOfFirst { it.id == step.id }
                         StepView(state, ui, c, step, i, marks[step.id], curStep != null && step.id == curStep.id)
@@ -102,7 +103,7 @@ fun MesaView(state: AppState, c: Campaign) {
                 }
             }
         },
-        right = { Right(state, ui, c) },
+        right = { if (state.combatUi.inMesa) app.odin.ui.combat.CombatantPane(state, c) else Right(state, ui, c) },
         leftOpen = leftOpen, rightOpen = rightOpen,
         onToggleLeft = { leftOpen = !leftOpen }, onToggleRight = { rightOpen = !rightOpen },
         showBar = false,
@@ -253,6 +254,9 @@ private fun Right(state: AppState, ui: SessionUi, c: Campaign) {
         YText("ENEMIGOS", style = Yg.type.label, color = colors.muted)
         val list = ui.enemies.mapNotNull { (n, id) -> c.entries.firstOrNull { it.id == id }?.let { n to it } }
         if (list.isEmpty()) YText("Pulsa \"Abrir enemigos\" en un encuentro.", color = colors.muted)
+        if (list.isNotEmpty()) YButton("Iniciar combate", { state.combatUi.create(creatures = ui.enemies); state.combatUi.inMesa = true }, Modifier.fillMaxWidth(), kind = YButtonKind.FILLED)
+        val going = c.combats.lastOrNull { it.status == app.odin.core.combat.CombatStatus.ACTIVE || it.status == app.odin.core.combat.CombatStatus.PAUSED }
+        if (going != null) YButton("Volver a ${going.name}", { state.combatUi.open(going.id); state.combatUi.inMesa = true }, Modifier.fillMaxWidth())
         list.forEach { (n, e) -> Enemy(state, e, n) }
     }
     zoomed?.let { rel ->

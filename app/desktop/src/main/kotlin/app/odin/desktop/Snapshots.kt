@@ -215,6 +215,8 @@ fun main(args: Array<String>) {
         "07-calendario" to { opened(); state.tab = Tab.TIME },
         "07b-linea-tiempo" to { opened(); state.tab = Tab.TIMELINE },
         "07c-sesiones" to { opened(); state.tab = Tab.SESSIONS },
+        "50-combate" to { opened(); combatScene(state) },
+        "51-combate-agregar" to { opened(); combatScene(state); state.combatUi.adding = true },
         "08-biblioteca" to { opened(); state.tab = Tab.LIBRARY },
         "10-buscar" to { opened(); state.searchOpen = true },
         "11-relacion" to { opened(); state.relationDraft = RelationDraft(varnId, varekId, campaign.relations.first().id) },
@@ -347,4 +349,27 @@ private fun sampleCoverPng(topColor: Int, bottomColor: Int, accentColor: Int): B
     canvas.drawRect(Rect.makeLTRB(105f, h * 0.78f, w - 105f, h * 0.78f + 4f), linePaint)
     val data = surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG) ?: error("No se pudo generar carátula")
     return data.bytes
+}
+
+/** Un combate a media ronda: daño, estados, un empate y un grupo de esbirros. */
+private fun combatScene(state: AppState) {
+    val ui = state.combatUi
+    state.tab = Tab.COMBAT
+    ui.adding = false
+    if (state.campaign!!.combats.isEmpty()) {
+        ui.create("Emboscada en el puente")
+        val foes = app.odin.core.SrdCreatures.all.map { it.toEntry(0) }
+        ui.add(foes.first { it.name.startsWith("Lobo") }, 2, grouped = false)
+        ui.add(foes.first { it.name.startsWith("Trasgo") || it.name.startsWith("Goblin") }, 3, grouped = true)
+        fun who(i: Int) = ui.current(state.campaign!!)!!.combatants.let { it[i.coerceAtMost(it.lastIndex)] }
+        val turns = ui.current(state.campaign!!)!!.turns()
+        turns.forEachIndexed { i, t -> ui.change { app.odin.core.combat.CombatOps.setInitiative(it, t.first().id, listOf(18, 15, 15, 9, 7)[i % 5]) } }
+        ui.start()
+        ui.changeOne(who(0)) { it.copy(concentration = "Bendición") }
+        ui.changeStats(who(1)) { it.copy(currentHp = it.hitPoints / 3, conditions = setOf("Derribado")) }
+        ui.changeStats(who(2)) { it.copy(currentHp = 0) }
+        ui.mark(who(1), true)
+        ui.mark(who(3), true)
+    }
+    state.toast = null
 }

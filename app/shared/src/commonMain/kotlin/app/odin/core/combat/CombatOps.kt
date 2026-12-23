@@ -184,6 +184,8 @@ object CombatOps {
         return if (next.effectiveHp() > 0 || who.concentration.isEmpty()) saved else updateOne(saved, combatId, id) { it.copy(concentration = "") }
     }
 
+    fun concentrationDc(damage: Int): Int = maxOf(10, damage / 2)
+
     /** Daño a varios de un golpe; los de [half] salvaron y reciben la mitad (hacia abajo). */
     fun damage(c: Campaign, combatId: String, ids: Collection<String>, amount: Int, half: Set<String> = emptySet()): DamageResult {
         var out = c
@@ -193,7 +195,7 @@ object CombatOps {
             if (dealt <= 0) continue
             out = updateStats(out, combatId, id) { it.applyDamage(dealt) }
             val who = out.combats.firstOrNull { it.id == combatId }?.combatants?.firstOrNull { it.id == id } ?: continue
-            if (who.concentration.isNotEmpty()) checks += ConcentrationCheck(id, who.name, maxOf(10, dealt / 2))
+            if (who.concentration.isNotEmpty()) checks += ConcentrationCheck(id, who.name, concentrationDc(dealt))
         }
         return DamageResult(out, checks)
     }

@@ -107,7 +107,7 @@ class SessionUi(private val app: AppState) {
         app.campaign?.let { c -> cur = playable(c).indexOfFirst { it.id !in marks(c) }.coerceAtLeast(0) }
     }
 
-    fun exitMesa(): Boolean = mesaActive.also { mesaActive = false; enemies = emptyList() }
+    fun exitMesa(): Boolean = mesaActive.also { mesaActive = false; enemies = emptyList(); app.combatUi.inMesa = false }
 
     /** Imágenes pegadas o adjuntas a la Mesa actual (rutas relativas dentro de la campaña). */
     fun mesaImages(c: Campaign): List<String> =
