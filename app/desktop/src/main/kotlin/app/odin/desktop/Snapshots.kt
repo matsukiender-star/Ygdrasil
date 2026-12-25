@@ -220,6 +220,7 @@ fun main(args: Array<String>) {
         "52-combate-por-iniciar" to { opened(); combatScene(state); state.combatUi.delete(state.combatUi.current(state.campaign!!)!!.id) },
         "53-combate-jugadores" to { opened(); combatScene(state); state.toggleTableView() },
         "54-encuentro-libreta" to { opened(); combatScene(state); state.sessionUi.exitMesa(); state.tab = Tab.NOTEBOOK; state.notebook.open("pg-puente") },
+        "56-armar-encuentro" to { opened(); combatScene(state); state.sessionUi.exitMesa(); state.tab = Tab.NOTEBOOK; state.notebook.open("pg-puente"); state.combatUi.buildingId = "b-puente" },
         "55-grupo-caido" to {
             opened(); combatScene(state)
             state.update { c -> c.copy(entries = c.entries.map { if (it.id == kaelId) it.copy(stats = it.stats?.copy(currentHp = 0)) else it }) }

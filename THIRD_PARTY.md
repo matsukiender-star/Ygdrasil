@@ -45,6 +45,10 @@ Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0,
 
 El presupuesto de PX por encuentro y los PX por valor de desafío (`core/combat/Encounters.kt`): This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
+## Contenido de reglas: A5ESRD
+
+La dificultad por VD contra niveles (`core/combat/Encounters.kt`, capítulo 13 del A5ESRD, con textos propios): This work includes material taken from the A5E System Reference Document (A5ESRD) by EN Publishing and available at A5ESRD.com, based on Level Up: Advanced 5th Edition, available at www.levelup5e.com. The A5ESRD is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
 ## Contenido de reglas: SRD 5.1
 
 Parte del contenido de reglas (catálogo de armas, armaduras y equipo en `app/shared/src/commonMain/kotlin/app/odin/core/SrdItems.kt`) se basa en el System Reference Document 5.1 de Wizards of the Coast LLC, disponible en https://dnd.wizards.com/resources/systems-reference-document, bajo la licencia Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/legalcode). La traducción al español es propia de Ygdrasil.

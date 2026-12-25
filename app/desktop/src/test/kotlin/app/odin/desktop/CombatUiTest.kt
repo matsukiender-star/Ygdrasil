@@ -185,6 +185,25 @@ class CombatUiTest {
         assertEquals(listOf(2 to "wolf", 1 to harpy.id), app.odin.core.notebook.Blocks.parse(s.campaign!!.pages.first().body).flatMap { app.odin.core.notebook.Blocks.encounterCreatures(it, s.campaign!!) })
     }
 
+    @Test fun theEncounterCanBeMeasuredWithEitherRules() = runComposeUiTest {
+        val s = state()
+        s.sessionUi.exitMesa()
+        s.notebook.open("pg")
+        s.update { c -> c.copy(entries = c.entries.map { e ->
+            when (e.id) { "nyra" -> e.copy(player = PlayerProfile(classes = listOf(app.odin.core.ClassLevel("Guerrera", 3)))); else -> e.copy(stats = e.stats!!.copy(cr = "1/4")) }
+        }) }
+        setContent { App(s) }
+        waitForIdle()
+        onNodeWithText("Armar encuentro").performScrollTo().performClick()
+        waitForIdle()
+        onAllNodesWithText("contra 3 niveles", substring = true)[0].assertExists()
+        onNodeWithText("5e 2014 · VD contra niveles").performClick()
+        onNodeWithText("5e 2024 · presupuesto de PX").performClick()
+        waitForIdle()
+        assertEquals(app.odin.core.combat.EncounterRules.XP_2024, s.campaign!!.encounterRules)
+        onAllNodesWithText("Dificultad: Baja · 100 PX")[0].assertExists()
+    }
+
     @Test fun theTableViewShowsTheFightWithoutHitPoints() = runComposeUiTest {
         val s = state()
         setContent { App(s) }

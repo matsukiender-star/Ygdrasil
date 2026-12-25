@@ -19,7 +19,11 @@ internal fun AboutSettings() {
             style = Yg.type.body,
         )
         YText(
-            "Dificultad de encuentros: System Reference Document 5.2.1 (\"SRD 5.2.1\") de Wizards of the Coast LLC, disponible en https://www.dndbeyond.com/srd, bajo CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).",
+            "Dificultad de encuentros 5e 2014: This work includes material taken from the A5E System Reference Document (A5ESRD) by EN Publishing and available at A5ESRD.com, based on Level Up: Advanced 5th Edition, available at www.levelup5e.com. The A5ESRD is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+            style = Yg.type.body,
+        )
+        YText(
+            "Dificultad de encuentros 5e 2024: System Reference Document 5.2.1 (\"SRD 5.2.1\") de Wizards of the Coast LLC, disponible en https://www.dndbeyond.com/srd, bajo CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).",
             style = Yg.type.body,
         )
         YText(

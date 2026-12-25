@@ -4,6 +4,7 @@ import app.odin.core.Campaign
 import app.odin.core.Category
 import app.odin.core.SrdCreatures
 import app.odin.core.playerLevel
+import kotlinx.serialization.Serializable
 
 /** PX por valor de desafío (SRD 5.1 y 5.2.1, CC-BY-4.0: es la misma tabla). */
 val xpByCr: Map<String, Int> = mapOf(
@@ -14,10 +15,25 @@ val xpByCr: Map<String, Int> = mapOf(
     "28" to 120000, "29" to 135000, "30" to 155000,
 )
 
-enum class Difficulty(val label: String) { LOW("Baja"), MODERATE("Moderada"), HIGH("Alta"), BEYOND("Más que alta") }
+/** Las dos maneras de medir un encuentro de 5e. */
+@Serializable
+enum class EncounterRules(val label: String, val credit: String) {
+    /** VD total contra la suma de niveles. Las tablas de PX de 2014 no están en ningún SRD; esta medida es libre y está hecha para esas reglas. */
+    CR_2014("5e 2014 · VD contra niveles", "Medida del A5ESRD de EN Publishing (CC-BY-4.0), compatible con 5e de 2014."),
+    XP_2024("5e 2024 · presupuesto de PX", "Presupuesto de PX del SRD 5.2.1 (CC-BY-4.0)."),
+}
+
+/** [danger] pinta la dificultad de peligro. Las cuatro primeras son de 2024 y las demás de 2014. */
+enum class Difficulty(val label: String, val danger: Boolean = false) {
+    LOW("Baja"), MODERATE("Moderada"), HIGH("Alta", true), BEYOND("Más que alta", true),
+    EASY("Fácil"), MEDIUM("Media"), HARD("Difícil", true), DEADLY("Mortal", true), IMPOSSIBLE("Imposible", true),
+}
 
 /** Qué tan duro es un encuentro para el grupo. Los topes son los del grupo entero. */
 data class EncounterRating(
+    val rules: EncounterRules,
+    /** Suma de niveles del grupo y VD total de las criaturas (medida de 2014). */
+    val levels: Int, val totalCr: Double,
     val xp: Int, val low: Int, val moderate: Int, val high: Int,
     /** Null si ninguna criatura tiene VD o si ningún PJ tiene nivel. */
     val difficulty: Difficulty?,
@@ -28,7 +44,7 @@ data class EncounterRating(
     val warnings: List<String>,
 )
 
-/** Presupuesto de PX por encuentro del SRD 5.2.1 (CC-BY-4.0). */
+/** Dificultad de un encuentro: presupuesto de PX del SRD 5.2.1 o VD contra niveles del A5ESRD (ambos CC-BY-4.0). */
 object Encounters {
     // Nivel 1 a 20: baja, moderada y alta, por personaje.
     private val budget = listOf(
@@ -41,31 +57,65 @@ object Encounters {
     /** Solo D&D 5e mide así sus encuentros. */
     fun applies(c: Campaign): Boolean = c.systemId.startsWith("dnd5e")
 
+    fun rulesOf(c: Campaign): EncounterRules =
+        c.encounterRules ?: if (c.systemId == "dnd5e-2024") EncounterRules.XP_2024 else EncounterRules.CR_2014
+
+    /** A niveles bajos, lo que vale menos de VD 1 cuenta como el siguiente: muchos bichos chicos tumban a un grupo nuevo. */
+    private fun effectiveCr(cr: Double, average: Double): Double = when {
+        average > LOW_LEVEL || cr >= 1 -> cr
+        cr == 0.0 -> 0.125
+        else -> cr * 2
+    }
+
+    private fun byLevels(cr: Double, levels: Int): Difficulty = when {
+        cr >= levels -> Difficulty.IMPOSSIBLE
+        cr * 2 > levels -> Difficulty.DEADLY
+        cr * 3 > levels -> Difficulty.HARD
+        cr * 6 > levels -> Difficulty.MEDIUM
+        else -> Difficulty.EASY
+    }
+
+    private fun byBudget(xp: Int, low: Int, moderate: Int, high: Int): Difficulty = when {
+        xp <= low -> Difficulty.LOW
+        xp <= moderate -> Difficulty.MODERATE
+        xp <= high -> Difficulty.HIGH
+        else -> Difficulty.BEYOND
+    }
+
+    private const val LOW_LEVEL = 4
+
     /** [creatures] son cantidad y ficha, como los da un bloque Encuentro. Cuentan los PJ que no están archivados. */
     fun rate(c: Campaign, creatures: List<Pair<Int, String>>): EncounterRating {
         val party = c.entries.filter { it.category == Category.PLAYER && !it.archived }
+        val rules = rulesOf(c)
         val levels = party.associateWith { it.playerLevel() }
-        val budgets = levels.values.filter { it > 0 }.map { budget[(it - 1).coerceAtMost(19)] }
+        val known = levels.values.filter { it > 0 }
+        val average = if (known.isEmpty()) 0.0 else known.average()
+        val budgets = known.map { budget[(it - 1).coerceAtMost(19)] }
         val foes = creatures.mapNotNull { (n, id) -> c.entries.firstOrNull { it.id == id }?.let { n to it } }.filter { it.first > 0 }
         val rated = foes.mapNotNull { (n, e) -> xpByCr[SrdCreatures.effectiveCr(e)]?.let { Triple(n, e, it) } }
         val xp = rated.sumOf { it.first * it.third }
         val (low, moderate, high) = Triple(budgets.sumOf { it.first }, budgets.sumOf { it.second }, budgets.sumOf { it.third })
-        val top = levels.values.maxOrNull() ?: 0
+        val totalCr = rated.sumOf { (n, e, _) -> n * effectiveCr(SrdCreatures.crToNumeric(SrdCreatures.effectiveCr(e)), average) }
+        // 2014: nadie por encima de 1.5 veces el nivel promedio. 2024: nadie por encima del nivel del grupo.
+        val top = if (rules == EncounterRules.CR_2014) average * 1.5 else (known.maxOrNull() ?: 0).toDouble()
+        val tooStrong = rated.map { it.second }.distinctBy { it.id }.filter { SrdCreatures.crToNumeric(SrdCreatures.effectiveCr(it)) > top }
+        val difficulty = when {
+            known.isEmpty() || rated.isEmpty() -> null
+            rules == EncounterRules.XP_2024 -> byBudget(xp, low, moderate, high)
+            tooStrong.isNotEmpty() -> Difficulty.IMPOSSIBLE
+            else -> byLevels(totalCr, known.sum())
+        }
         val warnings = buildList {
-            if (budgets.isEmpty() || rated.isEmpty()) return@buildList
-            rated.map { it.second }.distinctBy { it.id }.filter { SrdCreatures.crToNumeric(SrdCreatures.effectiveCr(it)) > top }
-                .forEach { add("${it.name} tiene más VD que el nivel del grupo: un golpe suyo puede tirar a alguien.") }
-            if (foes.sumOf { it.first } > budgets.size * 2) add("Son más de dos por personaje: pon algunas que caigan rápido.")
+            if (difficulty == null) return@buildList
+            tooStrong.forEach { add("${it.name} tiene más VD que el nivel del grupo: un golpe suyo puede tirar a alguien.") }
+            if (rules == EncounterRules.CR_2014) {
+                if (average <= LOW_LEVEL && difficulty == Difficulty.HARD) add("Con personajes de nivel 1 a 4, una pelea difícil puede volverse mortal.")
+            } else if (foes.sumOf { it.first } > budgets.size * 2) add("Son más de dos por personaje: pon algunas que caigan rápido.")
         }
         return EncounterRating(
-            xp, low, moderate, high,
-            difficulty = when {
-                budgets.isEmpty() || rated.isEmpty() -> null
-                xp <= low -> Difficulty.LOW
-                xp <= moderate -> Difficulty.MODERATE
-                xp <= high -> Difficulty.HIGH
-                else -> Difficulty.BEYOND
-            },
+            rules, known.sum(), totalCr, xp, low, moderate, high,
+            difficulty = difficulty,
             unrated = foes.map { it.second }.filter { e -> rated.none { it.second.id == e.id } }.map { it.name }.distinct(),
             withoutLevel = levels.filterValues { it == 0 }.keys.map { it.name },
             warnings = warnings,

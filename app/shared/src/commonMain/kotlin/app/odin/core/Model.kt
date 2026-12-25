@@ -46,6 +46,8 @@ data class Campaign(
     val notebookFolders: List<String> = emptyList(),
     /** Peleas preparadas, en curso, en pausa y terminadas. Solo para el DM. */
     val combats: List<app.odin.core.combat.Combat> = emptyList(),
+    /** Con qué reglas se mide la dificultad de los encuentros; null = las de su sistema. */
+    val encounterRules: app.odin.core.combat.EncounterRules? = null,
     val version: Int = 6,
 )
 

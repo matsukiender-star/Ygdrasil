@@ -14,7 +14,7 @@ class EncountersTest {
     private fun pj(id: String, level: Int) =
         Entry(id, Category.PLAYER, id, stats = StatBlock(hitPoints = 20), player = PlayerProfile(classes = if (level > 0) listOf(ClassLevel("Guerrera", level)) else emptyList()))
     private fun foe(id: String, cr: String) = Entry(id, Category.CREATURE, id, stats = StatBlock(hitPoints = 11, cr = cr))
-    private val c = Campaign("c", "C", entries = listOf(pj("a", 1), pj("b", 1), pj("d", 1), pj("e", 1), foe("lobo", "1/4"), foe("ogro", "2"), foe("raro", "")))
+    private val c = Campaign("c", "C", encounterRules = EncounterRules.XP_2024, entries = listOf(pj("a", 1), pj("b", 1), pj("d", 1), pj("e", 1), foe("lobo", "1/4"), foe("ogro", "2"), foe("raro", "")))
 
     @Test fun matchesTheSrdExampleBudgets() {
         val r = Encounters.rate(c, listOf(4 to "lobo"))
@@ -23,6 +23,23 @@ class EncountersTest {
         assertEquals(Difficulty.MODERATE, Encounters.rate(c, listOf(6 to "lobo")).difficulty)
         assertEquals(Difficulty.HIGH, Encounters.rate(c, listOf(8 to "lobo")).difficulty)
         assertEquals(Difficulty.BEYOND, Encounters.rate(c, listOf(1 to "ogro")).difficulty)
+    }
+
+    @Test fun measures2014WithTheA5esrdExamples() {
+        fun rate(levels: List<Int>, vararg foes: Pair<Int, String>): EncounterRating {
+            val crs = foes.mapIndexed { i, f -> foe("f$i", f.second) }
+            val party = levels.mapIndexed { i, l -> pj("p$i", l) }
+            return Encounters.rate(Campaign("x", "X", entries = party + crs), foes.mapIndexed { i, f -> f.first to "f$i" })
+        }
+        val goblins = rate(listOf(1, 1, 1), 2 to "1/4")
+        assertEquals(EncounterRules.CR_2014, goblins.rules, "una campaña de 2014 se mide así de fábrica")
+        assertEquals(1.0 to Difficulty.MEDIUM, goblins.totalCr to goblins.difficulty, "a nivel bajo un VD 1/4 cuenta como 1/2")
+        assertEquals(Difficulty.HARD, rate(listOf(1, 1, 1, 1), 2 to "1/2").difficulty)
+        assertEquals(Difficulty.HARD, rate(listOf(1, 1, 1, 1, 1), 2 to "1/2").difficulty)
+        assertEquals(Difficulty.IMPOSSIBLE, rate(List(9) { 6 }, 1 to "18").difficulty, "VD 18 pasa de 1.5 veces el nivel 6")
+        assertEquals(listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD, Difficulty.DEADLY, Difficulty.IMPOSSIBLE), listOf(4, 8, 12, 13, 24).map { rate(listOf(6, 6, 6, 6), it to "1").difficulty })
+        assertEquals(0.5, rate(listOf(5), 2 to "1/4").totalCr, "desde nivel 5 ya no se redondea")
+        assertNull(rate(listOf(0), 1 to "1").difficulty)
     }
 
     @Test fun warnsAboutCrowdsAndStrongCreatures() {

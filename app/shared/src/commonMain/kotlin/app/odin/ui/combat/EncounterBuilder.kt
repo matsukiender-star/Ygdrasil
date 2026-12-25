@@ -64,14 +64,17 @@ private fun saveCrew(state: AppState, content: String, crew: List<Pair<Int, Stri
     onBody(Blocks.withEncounterCreatures(content, state.campaign ?: return, ready))
 }
 
+/** Un decimal como mucho, sin ".0" y hacia abajo, para no prometer de más en los topes. */
+private fun short(n: Double): String = (kotlin.math.floor(n * 10 + 1e-9) / 10).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
+
 @Composable
 private fun RatingLine(r: EncounterRating) {
     val colors = Yg.c
     val d = r.difficulty
-    val tone = if (d == Difficulty.HIGH || d == Difficulty.BEYOND) colors.danger else colors.text
+    val tone = if (d?.danger == true) colors.danger else colors.text
     val text = when {
-        d != null -> "Dificultad: ${d.label} · ${r.xp} ${termShort("xp")}"
-        r.low == 0 -> "Pon el nivel de los personajes en su hoja para ver la dificultad."
+        d != null -> "Dificultad: ${d.label} · " + if (r.rules == EncounterRules.CR_2014) "${termShort("cr")} total ${short(r.totalCr)} contra ${r.levels} niveles" else "${r.xp} ${termShort("xp")}"
+        r.levels == 0 -> "Pon el nivel de los personajes en su hoja para ver la dificultad."
         r.unrated.isEmpty() -> "Agrega criaturas para ver la dificultad."
         else -> "Las criaturas no tienen ${termShort("cr")}: no se puede medir la dificultad."
     }
@@ -93,6 +96,7 @@ private fun EncounterDialog(state: AppState, c: Campaign, title: String, start: 
         YButton("Cancelar", onDismiss)
         YButton("Guardar", { onSave(crew) }, kind = YButtonKind.FILLED)
     }) {
+        if (Encounters.applies(c)) YPicker("Medir con", Encounters.rulesOf(c).label, EncounterRules.entries.toList(), { it.label }, { r -> state.update { it.copy(encounterRules = r) } })
         if (Encounters.applies(c)) Rating(Encounters.rate(c.copy(entries = c.entries + pool.filter { it.id.startsWith(SRD_ID) }), crew))
         crew.forEach { (n, id) ->
             Row(Modifier.fillMaxWidth(), gap, Alignment.CenterVertically) {
@@ -116,7 +120,7 @@ private fun EncounterDialog(state: AppState, c: Campaign, title: String, start: 
                 }
             }
         }
-        if (Encounters.applies(c)) YText("Presupuesto de ${termShort("xp")} del SRD 5.2.1 (CC-BY-4.0).", style = Yg.type.small, color = colors.muted)
+        if (Encounters.applies(c)) YText(Encounters.rulesOf(c).credit, style = Yg.type.small, color = colors.muted)
     }
 }
 
@@ -124,8 +128,12 @@ private fun EncounterDialog(state: AppState, c: Campaign, title: String, start: 
 private fun Rating(r: EncounterRating) {
     RatingLine(r)
     val muted = Yg.c.muted
-    if (r.low > 0) YText("Para su grupo: baja hasta ${r.low}, moderada hasta ${r.moderate}, alta hasta ${r.high}.", style = Yg.type.small, color = muted)
-    if (r.withoutLevel.isNotEmpty() && r.low > 0) YText("Sin nivel, no cuentan: ${r.withoutLevel.joinToString(", ")}.", style = Yg.type.small, color = muted)
+    if (r.levels > 0) YText(
+        if (r.rules == EncounterRules.CR_2014) "Para su grupo, en ${termShort("cr")} total: fácil hasta ${short(r.levels / 6.0)}, media hasta ${short(r.levels / 3.0)}, difícil hasta ${short(r.levels / 2.0)}, imposible desde ${r.levels}."
+        else "Para su grupo: baja hasta ${r.low}, moderada hasta ${r.moderate}, alta hasta ${r.high}.",
+        style = Yg.type.small, color = muted,
+    )
+    if (r.withoutLevel.isNotEmpty() && r.levels > 0) YText("Sin nivel, no cuentan: ${r.withoutLevel.joinToString(", ")}.", style = Yg.type.small, color = muted)
     if (r.unrated.isNotEmpty()) YText("Sin ${termShort("cr")}, no cuentan: ${r.unrated.joinToString(", ")}.", style = Yg.type.small, color = muted)
     r.warnings.forEach { YText(it, style = Yg.type.small, color = Yg.c.danger) }
 }
