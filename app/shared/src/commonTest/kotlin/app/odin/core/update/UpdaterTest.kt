@@ -33,6 +33,14 @@ class UpdaterTest {
         assertNull(Updater.newer("0.3.3", releases, includePre = false))
     }
 
+    @Test fun aTestBuildIsOfferedTheFinalOfTheSameNumber() {
+        val pre = release("v0.4.0-pre", true)
+        val final = release("v0.4.0", true)
+        assertNull(Updater.newer("0.4.0-pre", listOf(pre), includePre = true))
+        assertEquals("v0.4.0", Updater.newer("0.4.0-pre", listOf(final, pre), includePre = false)?.tag)
+        assertNull(Updater.newer("0.4.0", listOf(final, pre), includePre = true))
+    }
+
     @Test fun noNewerReturnsNull() {
         assertNull(Updater.newer("0.3.10", listOf(release("v0.3.9", false)), includePre = true))
     }

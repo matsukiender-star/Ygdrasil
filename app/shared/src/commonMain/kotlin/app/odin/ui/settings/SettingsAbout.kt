@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 
-internal const val APP_VERSION = "0.3.5"
+internal const val APP_VERSION = "0.4.0-pre"
 
 @Composable
 internal fun AboutSettings() {
@@ -16,6 +16,10 @@ internal fun AboutSettings() {
         YText("Software libre bajo la licencia GPL-3.0.", style = Yg.type.body)
         YText(
             "Contenido de reglas: System Reference Document 5.1 de Wizards of the Coast, bajo CC-BY-4.0. Traducción al español de Ygdrasil.",
+            style = Yg.type.body,
+        )
+        YText(
+            "Dificultad de encuentros: System Reference Document 5.2.1 (\"SRD 5.2.1\") de Wizards of the Coast LLC, disponible en https://www.dndbeyond.com/srd, bajo CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).",
             style = Yg.type.body,
         )
         YText(

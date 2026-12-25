@@ -18,13 +18,13 @@ object Updater {
     /**
      * La versión más alta mayor que [current] (compara 0.3.10 > 0.3.4). Null si no hay ninguna.
      * "De prueba" = etiqueta con guion (`v0.3.4-pre`), no la marca prerelease de GitHub: el CI publica todo
-     * como prerelease mientras la app sea 0.x.
+     * como prerelease mientras la app sea 0.x. Quien tiene la de prueba recibe la final del mismo número.
      */
     fun newer(current: String, releases: List<Release>, includePre: Boolean): Release? {
         val base = versionOf(current)
         return releases
             .filter { includePre || !isTest(it) }
-            .filter { compare(versionOf(it.tag), base) > 0 }
+            .filter { r -> compare(versionOf(r.tag), base).let { it > 0 || (it == 0 && '-' in current && !isTest(r)) } }
             .maxWithOrNull { a, b -> compare(versionOf(a.tag), versionOf(b.tag)) }
     }
 

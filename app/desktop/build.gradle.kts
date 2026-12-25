@@ -270,7 +270,8 @@ tasks.register<JavaExec>("snapshots") {
 // Novedades: la nota de esta versión va dentro de la app (sale al abrir tras actualizar, aunque no haya internet).
 tasks.named<ProcessResources>("processResources") {
     val v = providers.gradleProperty("app.version").get()
-    from(rootProject.file("notas/v$v.md")) { rename { "novedades.md" } }
+    // Una versión de prueba trae su nota en v$v-pre.md, hasta que exista la de la final.
+    from(listOf("v$v", "v$v-pre").map { rootProject.file("notas/$it.md") }.first { it.exists() }) { rename { "novedades.md" } }
 }
 
 tasks.withType<Test>().configureEach {
