@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import app.odin.core.PartyRest
 import app.odin.core.Ability
 import app.odin.core.Campaign
 import app.odin.core.Category
@@ -157,7 +159,7 @@ internal fun StatBlockRead(state: AppState, e: Entry) {
     else { AbilitiesRead(state, e, s); AttacksRead(state, e, s) }
     if (s.skills.isNotBlank()) ReadField("${term("skills")} y competencias", s.skills, colors.muted)
     if (!creature) TraitsRead(s)
-    if (hpOpen) HpDialog(e.name, s, onSave = { state.saveEntry(e.copy(stats = it)) }, onDismiss = { hpOpen = false })
+    if (hpOpen) HpDialog(e.name, s, e.player, onSave = { hp, saves -> state.saveEntry(PartyRest.withHp(e, hp, saves)) }, onDismiss = { hpOpen = false })
 }
 
 @Composable
@@ -178,13 +180,14 @@ internal fun AbilitiesRead(state: AppState, e: Entry, s: StatBlock) {
             val mod = formatModifier(abilityModifier(score))
             val abName = term(ab.key)
             Column(
-                Modifier.width(72.dp).clip(YShape).background(colors.bg).border(1.dp, if (isSave) colors.accent else colors.line, YShape).padding(vertical = 6.dp),
+                Modifier.widthIn(min = 72.dp).clip(YShape).background(colors.bg).border(1.dp, if (isSave) colors.accent else colors.line, YShape).padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 YText(termShort(ab.key), style = Yg.type.small, color = colors.muted)
                 RollText(mod, Yg.type.title) { state.roll("${e.name}: prueba de $abName" to mod) }
-                YText(if (isSave) "$score · ${termShort("saves")}" else "$score", style = Yg.type.small, color = if (isSave) colors.accent else colors.muted)
+                YText("$score", style = Yg.type.small, color = if (isSave) colors.accent else colors.muted)
+                if (isSave) YText(termShort("saves"), style = Yg.type.small, color = colors.accent)
             }
         }
     }

@@ -35,7 +35,21 @@ data class PlayerProfile(
     val companionIds: List<String> = emptyList(),
     /** Lista de acciones, acciones adicionales y reacciones en combate. */
     val actions: List<PlayerAction> = emptyList(),
+    /** Unidades gastadas por id de recurso de la plantilla (p. ej. `dados_golpe`, `inspiracion`). */
+    val resourcesUsed: Map<String, Int> = emptyMap(),
+    /** Salvaciones de muerte actuales. */
+    val deathSaves: DeathSaves = DeathSaves(),
 )
+
+/** Salvaciones de muerte de un PJ a 0 PG (0..3 éxitos y 0..3 fallos). */
+@Serializable
+data class DeathSaves(
+    val successes: Int = 0,
+    val failures: Int = 0,
+) {
+    val isStable: Boolean get() = successes >= 3 && failures < 3
+    val isDead: Boolean get() = failures >= 3
+}
 
 @Serializable
 enum class ActionKind(val label: String) {
@@ -137,6 +151,10 @@ fun PlayerProfile.withoutOverridesFor(ability: Ability?): PlayerProfile =
     )
 
 fun PlayerProfile.totalLevel(): Int = classes.sumOf { it.level }
+
+/** Nivel del PJ: el de sus clases o, si solo está escrito en la hoja ("Guerrera 5"), ese número. 0 si no hay. */
+fun Entry.playerLevel(): Int = player?.totalLevel()?.takeIf { it > 0 }
+    ?: Regex("""\d+""").findAll(stats?.level.orEmpty()).sumOf { it.value.toIntOrNull() ?: 0 }.coerceAtMost(20)
 
 /** "Explorador 2 / Druida 5 (Círculo de la Luna)". */
 fun PlayerProfile.classText(): String =

@@ -89,6 +89,8 @@ internal fun CalloutPiece(
     /** Flecha ↑ en el título o ↓ en el último renglón del cuerpo: salir al bloque vecino. */
     onExitUp: (() -> Unit)? = null,
     onExitDown: (() -> Unit)? = null,
+    /** Debajo del texto; lo usa el Encuentro para su dificultad y su pelea. */
+    footer: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (readOnly && book && segment.kind == CalloutKind.QUESTION) return
@@ -183,6 +185,7 @@ internal fun CalloutPiece(
                     YText("Leído", style = Yg.type.small, color = colors.muted)
                 }
             }
+            footer()
         }
         return
     }
@@ -269,5 +272,6 @@ internal fun CalloutPiece(
             outputTransformation = bodyMentions.output,
             decorator = { inner -> Box { inner(); bodyMentions.Popup() } },
         )
+        footer()
     }
 }

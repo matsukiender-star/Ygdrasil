@@ -24,6 +24,7 @@ fun ReadOnlyDocumentView(
     onRoll: () -> Unit = {},
     book: Boolean = false,
     framed: Boolean = true,
+    calloutFooter: @Composable (Segment.Callout) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val doc = remember(markdown) { MarkdownCodec.parse(markdown) }
@@ -55,6 +56,7 @@ fun ReadOnlyDocumentView(
                     campaign = campaign,
                     onMention = onMention,
                     onRoll = onRoll,
+                    footer = { calloutFooter(seg) },
                 )
                 is Segment.Image -> ImagePiece(
                     segment = seg,

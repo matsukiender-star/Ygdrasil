@@ -76,6 +76,8 @@ internal fun NativeFreeEditor(
     onRoll: () -> Unit,
     modifier: Modifier = Modifier,
     showBlockHandles: Boolean = false,
+    /** Pie de cada caja; recibe cómo cambiar su texto. */
+    calloutFooter: @Composable (Segment.Callout, onBody: (String) -> Unit) -> Unit = { _, _ -> },
 ) {
     val colors = Yg.c
     val history = remember(page.id) { EditorHistory() }
@@ -614,6 +616,7 @@ internal fun NativeFreeEditor(
                                 onDelete = { deleteSegment(idx) },
                                 onExitUp = { exitFrom(idx, down = false) },
                                 onExitDown = { exitFrom(idx, down = true) },
+                                footer = { calloutFooter(seg) { b -> replaceSegment(idx, MarkdownCodec.serializeCallout(seg.kind, seg.tag, seg.title, b, seg.blockId, seg.fold)) } },
                             )
                         }
                         is Segment.Image -> ImagePiece(

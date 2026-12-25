@@ -4,30 +4,36 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.odin.core.Campaign
+import app.odin.core.DeathSaves
 import app.odin.core.Entry
 import app.odin.core.StatBlock
 import app.odin.core.applyHeal
+import app.odin.core.notebook.Block
+import app.odin.core.notebook.BlockMark
+import app.odin.core.notebook.BlockState
+import app.odin.core.notebook.Blocks
+import app.odin.core.notebook.Page
 import app.odin.core.combat.Combat
 import app.odin.core.combat.CombatOps
+import app.odin.core.combat.applyHpText
 import app.odin.core.combat.CombatStatus
 import app.odin.core.combat.Combatant
 import app.odin.core.combat.statsOf
 import app.odin.core.effectiveHp
 import app.odin.ui.AppState
-import app.odin.ui.Tab
 
-/** Estado de la pantalla de combate. Toda escritura pasa por [CombatOps] y se puede deshacer. */
+/** Estado del combate que se juega dentro de un bloque Encuentro. Toda escritura pasa por [CombatOps] y se puede deshacer. */
 class CombatUi(private val app: AppState) {
     var openId by mutableStateOf<String?>(null); private set
     /** Marcados para recibir daño o curación juntos. */
     var marked by mutableStateOf<Set<String>>(emptySet()); private set
-    /** A quién se está viendo a la derecha; null sigue al que tiene el turno. */
+    /** Qué renglón está abierto con sus tiradas; null sigue al que tiene el turno y "" es ninguno. */
     var inspectId by mutableStateOf<String?>(null)
     var adding by mutableStateOf(false)
-    /** En modo Mesa, el combate ocupa el lugar del guion. */
-    var inMesa by mutableStateOf(false)
+    /** Segunda ventana con la pelea para los jugadores (solo en computadora). */
+    var playersWindow by mutableStateOf(false)
 
-    fun reset() { openId = null; marked = emptySet(); inspectId = null; adding = false; inMesa = false }
+    fun reset() { openId = null; marked = emptySet(); inspectId = null; adding = false; playersWindow = false; buildingId = null }
 
     /** El abierto o, si no hay, el que está en curso y luego el más nuevo sin terminar. */
     fun current(c: Campaign): Combat? = c.combats.firstOrNull { it.id == openId }
@@ -36,10 +42,48 @@ class CombatUi(private val app: AppState) {
 
     fun open(id: String) { openId = id; marked = emptySet(); inspectId = null }
 
-    fun create(name: String = "", creatures: List<Pair<Int, String>> = emptyList()) {
+    /** El que se juega en ese bloque, si no ha terminado. */
+    fun ofBlock(c: Campaign, blockId: String?): Combat? =
+        blockId?.let { id -> c.combats.lastOrNull { it.blockId == id && it.status != CombatStatus.FINISHED } }
+
+    /** Bloque de la Libreta que se está armando. Vive aquí porque el editor se redibuja cuando el bloque recibe su id. */
+    var buildingId by mutableStateOf<String?>(null)
+
+    fun build(page: Page, block: Block.Callout, flush: () -> Unit) { buildingId = saved(page, block, flush)?.id }
+
+    /** Guarda la página y devuelve el bloque ya con su id; uno nuevo se busca por su texto. */
+    private fun saved(page: Page, block: Block.Callout, flush: () -> Unit): Block.Callout? {
+        flush()
+        val body = app.campaign?.pages?.firstOrNull { it.id == page.id }?.body.orEmpty()
+        return Blocks.parse(body).filterIsInstance<Block.Callout>()
+            .firstOrNull { it.id != null && if (block.id != null) it.id == block.id else it.kind == block.kind && it.title == block.title && it.content.trim() == block.content.trim() }
+            .also { if (it == null) app.notify("La página no se pudo guardar; intenta otra vez") }
+    }
+
+    /** Desde la Libreta: entra a Mesa en ese bloque y empieza su pelea o retoma la que tenía. */
+    fun playFromPage(page: Page, block: Block.Callout, flush: () -> Unit) {
+        if (app.tableView) return app.notify("En la vista para la mesa no se puede editar")
+        val b = saved(page, block, flush) ?: return
+        val id = b.id ?: return
+        val c = app.campaign ?: return
+        app.sessionUi.startPage(page, id)
+        ofBlock(c, id)?.let { return open(it.id) }
+        // Pelearlo otra vez: si ya estaba jugado, se le quita la palomita.
+        if (id in app.sessionUi.marks(c)) app.sessionUi.setMark(id, null)
+        create(b.title, Blocks.encounterCreatures(b, c), id)
+    }
+
+    /** Termina la pelea y deja su bloque como jugado. */
+    fun finish(cb: Combat) {
+        open(cb.id)
+        change(f = CombatOps::finish)
+        app.sessionUi.setMark(cb.blockId ?: return, BlockMark(BlockState.RESOLVED, "${cb.round} ${if (cb.round == 1) "ronda" else "rondas"}"))
+    }
+
+    fun create(name: String = "", creatures: List<Pair<Int, String>> = emptyList(), blockId: String? = null) {
         if (app.tableView) return app.notify("En la vista para la mesa no se puede editar")
         val c = app.campaign ?: return
-        val cb = CombatOps.fromEncounter(c, name.ifBlank { "Combate ${c.combats.size + 1}" }, creatures)
+        val cb = CombatOps.fromEncounter(c, name.ifBlank { "Combate ${c.combats.size + 1}" }, creatures).copy(blockId = blockId)
         app.update { it.copy(combats = it.combats + cb) }
         open(cb.id)
     }
@@ -57,22 +101,38 @@ class CombatUi(private val app: AppState) {
     fun changeOne(who: Combatant, key: String? = null, f: (Combatant) -> Combatant) =
         change(key?.let { "combat:${who.id}:$it" }) { cb -> cb.copy(combatants = cb.combatants.map { if (it.id == who.id) f(it) else it }) }
 
-    fun changeStats(who: Combatant, f: (StatBlock) -> StatBlock) {
+    /** Lo guardado en la ventana de PG. [saves] son las salvaciones de muerte de un PJ, que viven en su ficha. */
+    fun changeStats(who: Combatant, saves: DeathSaves? = null, f: (StatBlock) -> StatBlock) {
         val c = app.campaign ?: return
         val id = current(c)?.id ?: return
         val before = c.statsOf(who) ?: return
         val after = f(before)
         val lost = (before.effectiveHp() + before.tempHp) - (after.effectiveHp() + after.tempHp)
-        app.update { CombatOps.updateStats(it, id, who.id, f) }
+        app.update { x ->
+            val e = x.entries.firstOrNull { it.id == who.entryId }?.takeIf { who.stats == null && saves != null }
+            val saved = if (e == null) x else x.copy(entries = x.entries.map { if (it.id == e.id) it.copy(player = it.player?.copy(deathSaves = saves!!)) else it })
+            CombatOps.updateStats(saved, id, who.id, f)
+        }
         // En cero ya la perdió: no hay nada que salvar.
         if (lost > 0 && after.effectiveHp() > 0 && who.concentration.isNotEmpty()) notifyChecks(listOf("${who.name} CD ${CombatOps.concentrationDc(lost)}"))
     }
 
     /** Daño a los marcados; con [half] todos reciben la mitad (salvaron). */
-    fun damage(amount: Int, half: Boolean) {
+    fun damage(amount: Int, half: Boolean) = hit(marked, amount, half)
+
+    /** Lo escrito en la casilla de PG; false si no se entiende. "-14" va por el daño, que cuenta los golpes a un PJ caído. */
+    fun applyText(who: Combatant, text: String): Boolean {
+        val stats = app.campaign?.statsOf(who) ?: return false
+        if (stats.applyHpText(text) == null) return false
+        val lost = text.replace('−', '-').filterNot { it.isWhitespace() }.toIntOrNull()?.takeIf { it < 0 }
+        if (lost != null) hit(setOf(who.id), -lost, half = false) else changeStats(who) { it.applyHpText(text) ?: it }
+        return true
+    }
+
+    private fun hit(who: Set<String>, amount: Int, half: Boolean) {
         val c = app.campaign ?: return
         val id = current(c)?.id ?: return
-        val r = CombatOps.damage(c, id, marked, amount, if (half) marked else emptySet())
+        val r = CombatOps.damage(c, id, who, amount, if (half) who else emptySet())
         app.update { r.campaign }
         notifyChecks(r.checks.map { "${it.name} CD ${it.dc}" })
     }
@@ -80,7 +140,9 @@ class CombatUi(private val app: AppState) {
     fun heal(amount: Int) {
         val c = app.campaign ?: return
         val id = current(c)?.id ?: return
-        app.update { x -> marked.fold(x) { acc, who -> CombatOps.updateStats(acc, id, who) { it.applyHeal(amount) } } }
+        // Una cura en grupo no revive: a un muerto se le regresan los PG a mano.
+        val dead = deadIn(c)
+        app.update { x -> (marked - dead).fold(x) { acc, who -> CombatOps.updateStats(acc, id, who) { it.applyHeal(amount) } } }
     }
 
     private fun notifyChecks(who: List<String>) {
@@ -98,26 +160,31 @@ class CombatUi(private val app: AppState) {
     fun start() {
         val c = app.campaign ?: return
         val id = current(c)?.id ?: return
-        // Solo una pelea corre a la vez; la que estaba en curso queda en pausa donde iba.
-        app.update { x ->
-            x.copy(combats = x.combats.map {
-                when {
-                    it.id == id -> CombatOps.start(x, it)
-                    it.status == CombatStatus.ACTIVE -> CombatOps.pause(it)
-                    else -> it
-                }
-            })
-        }
+        app.update { CombatOps.play(it, id) }
         openId = id
     }
 
-    /** Alt+↓ y Alt+↑: solo con el combate a la vista y en curso. */
+    /** Alt+↓ y Alt+↑: solo si el bloque actual de la Mesa es el del combate en curso. */
     fun step(delta: Int): Boolean {
-        val visible = if (app.sessionUi.mesaActive) inMesa else app.tab == Tab.COMBAT
-        val cb = app.campaign?.let { current(it) }
-        if (!visible || app.tableView || cb?.status != CombatStatus.ACTIVE) return false
-        inspectId = null
-        change { if (delta > 0) CombatOps.nextTurn(it) else CombatOps.previousTurn(it) }
+        val c = app.campaign ?: return false
+        val cb = ofBlock(c, app.sessionUi.currentBlockId(c))
+        if (app.tableView || cb?.status != CombatStatus.ACTIVE) return false
+        openId = cb.id
+        turn(delta)
         return true
     }
+
+    /** Los botones: mueven la pelea abierta aunque la Mesa vaya en otro bloque. */
+    fun turn(delta: Int) {
+        inspectId = null
+        val dead = app.campaign?.let(::deadIn).orEmpty()
+        change { if (delta > 0) CombatOps.nextTurn(it, dead) else CombatOps.previousTurn(it, dead) }
+    }
+
+    fun remove(who: Combatant) {
+        val dead = app.campaign?.let(::deadIn).orEmpty()
+        change { CombatOps.remove(it, who.id, dead) }
+    }
+
+    private fun deadIn(c: Campaign): Set<String> = current(c)?.let { CombatOps.deadIn(c, it) }.orEmpty()
 }

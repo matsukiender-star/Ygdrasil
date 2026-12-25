@@ -1,7 +1,6 @@
 package app.odin.ui
 
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.SportsMartialArts
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.Pets
@@ -77,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.CampaignOps
 import app.odin.core.Category
+import app.odin.core.combat.publicFight
 import app.odin.core.SessionLog
 import app.odin.core.GeneratorKind
 import app.odin.core.QuickButtonAction
@@ -130,7 +130,6 @@ internal val tabIcons = mapOf(
     Tab.TIME to Icons.Outlined.CalendarMonth,
     Tab.TIMELINE to Icons.Outlined.Timeline,
     Tab.SESSIONS to Icons.Outlined.EventNote,
-    Tab.COMBAT to Icons.Outlined.SportsMartialArts,
     Tab.LIBRARY to Icons.AutoMirrored.Outlined.MenuBook,
     Tab.NOTEBOOK to Icons.Outlined.EditNote,
 )
@@ -145,7 +144,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
             TopBar(state, c)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK && state.tab != Tab.SESSIONS && state.tab != Tab.COMBAT && !state.sessionUi.mesaActive) {
+                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK && state.tab != Tab.SESSIONS && !state.sessionUi.mesaActive) {
                         SideNav(
                             state = state,
                             section = navigationSectionFor(state),
@@ -157,7 +156,9 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                         state.entry(state.fullPlayerSheetId)?.takeIf { it.category == Category.PLAYER }
                     } else null
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        if (state.sessionUi.mesaActive) app.odin.ui.session.MesaView(state, c) else when (state.tab) {
+                        val shown = if (state.tableView && state.sessionUi.mesaActive) campaign.publicFight() else null
+                        if (shown != null) app.odin.ui.combat.PlayersFight(shown)
+                        else if (state.sessionUi.mesaActive) app.odin.ui.session.MesaView(state, c) else when (state.tab) {
                             Tab.BOARD -> BoardScreen(state, c)
                             Tab.PLAYERS -> if (fullSheet != null) {
                                 PlayerSheetScreen(state, c, fullSheet)
@@ -176,7 +177,6 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                             Tab.TIME -> TimeScreen(state, c, TimeView.CALENDAR)
                             Tab.TIMELINE -> TimeScreen(state, c, TimeView.TIMELINE)
                             Tab.SESSIONS -> TimeScreen(state, c, TimeView.SESSIONS)
-                            Tab.COMBAT -> app.odin.ui.combat.CombatScreen(state, c)
                             Tab.LIBRARY -> LibraryScreen(state, c)
                             Tab.NOTEBOOK -> NotebookScreen(state, c)
                         }

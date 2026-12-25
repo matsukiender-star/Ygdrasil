@@ -13,6 +13,8 @@ expect fun sha256Hex(bytes: ByteArray): String
 interface Platform {
     /** True en celular o tableta (Android); false en computadora de escritorio. */
     val isMobile: Boolean get() = false
+    /** True donde la app puede abrir una segunda ventana (escritorio). */
+    val multiWindow: Boolean get() = false
     /**
      * Pide un archivo y llama a [onPicked] con su ruta (o un content:// en Android), o con null si se canceló.
      * En escritorio responde al momento; en Android cuando el usuario regresa del selector.

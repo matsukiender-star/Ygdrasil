@@ -217,6 +217,13 @@ fun main(args: Array<String>) {
         "07c-sesiones" to { opened(); state.tab = Tab.SESSIONS },
         "50-combate" to { opened(); combatScene(state) },
         "51-combate-agregar" to { opened(); combatScene(state); state.combatUi.adding = true },
+        "52-combate-por-iniciar" to { opened(); combatScene(state); state.combatUi.delete(state.combatUi.current(state.campaign!!)!!.id) },
+        "53-combate-jugadores" to { opened(); combatScene(state); state.toggleTableView() },
+        "54-encuentro-libreta" to { opened(); combatScene(state); state.sessionUi.exitMesa(); state.tab = Tab.NOTEBOOK; state.notebook.open("pg-puente") },
+        "55-grupo-caido" to {
+            opened(); combatScene(state)
+            state.update { c -> c.copy(entries = c.entries.map { if (it.id == kaelId) it.copy(stats = it.stats?.copy(currentHp = 0)) else it }) }
+        },
         "08-biblioteca" to { opened(); state.tab = Tab.LIBRARY },
         "10-buscar" to { opened(); state.searchOpen = true },
         "11-relacion" to { opened(); state.relationDraft = RelationDraft(varnId, varekId, campaign.relations.first().id) },
@@ -354,10 +361,12 @@ private fun sampleCoverPng(topColor: Int, bottomColor: Int, accentColor: Int): B
 /** Un combate a media ronda: daño, estados, un empate y un grupo de esbirros. */
 private fun combatScene(state: AppState) {
     val ui = state.combatUi
-    state.tab = Tab.COMBAT
     ui.adding = false
+    val body = "La niebla baja hasta el agua. El puente cruje bajo sus pies.\n\n> [!encuentro] Emboscada en el puente\n> Los lobos bloquean la salida. ^b-puente\n\n> [!leer] Al terminar\n> El río se lleva el último aullido. ^b-despues"
+    if (state.campaign!!.pages.none { it.id == "pg-puente" }) state.update { it.copy(pages = it.pages + app.odin.core.notebook.Page("pg-puente", "Puente.md", "El puente viejo", body = body)) }
+    state.sessionUi.startPage(state.campaign!!.pages.first { it.id == "pg-puente" })
     if (state.campaign!!.combats.isEmpty()) {
-        ui.create("Emboscada en el puente")
+        ui.create("Emboscada en el puente", blockId = "b-puente")
         val foes = app.odin.core.SrdCreatures.all.map { it.toEntry(0) }
         ui.add(foes.first { it.name.startsWith("Lobo") }, 2, grouped = false)
         ui.add(foes.first { it.name.startsWith("Trasgo") || it.name.startsWith("Goblin") }, 3, grouped = true)

@@ -117,6 +117,30 @@ object Blocks {
         return creature.findAll(b.content).mapNotNull { m -> creatureId(m, c)?.let { m.groupValues[1].toInt() to it } }.toList()
     }
 
+    /**
+     * El [content] de un Encuentro con [crew] como sus criaturas: cambia las cantidades donde están, quita las que ya no van
+     * y agrega las nuevas al final. Las notas y las criaturas cuya ficha no existe se quedan como estaban.
+     */
+    fun withEncounterCreatures(content: String, c: Campaign, crew: List<Pair<Int, String>>): String {
+        val left = LinkedHashMap<String, Int>()
+        crew.forEach { (n, id) -> if (n > 0) left[id] = (left[id] ?: 0) + n }
+        fun token(n: Int, id: String) = "$n × " + app.odin.core.Mentions.link(c.entries.firstOrNull { it.id == id }?.name ?: id, id)
+        val lines = content.lines().mapNotNull { line ->
+            var removed = false
+            val next = creature.replace(line) { m ->
+                val id = creatureId(m, c)?.takeIf { id -> c.entries.any { it.id == id } } ?: return@replace m.value
+                left.remove(id)?.let { token(it, id) } ?: "".also { removed = true }
+            }
+            when {
+                !removed -> next
+                next.none { it.isLetterOrDigit() } -> null
+                else -> next.trim().trim(',').trim()
+            }
+        }
+        val kept = lines.joinToString("\n").trimEnd()
+        return (listOf(kept).filter { it.isNotEmpty() } + left.map { (id, n) -> token(n, id) }).joinToString("\n")
+    }
+
     /** Lo que no sale como criatura: notas y renglones cuya ficha no existe (así no se pierden de vista). */
     fun encounterNotes(b: Block.Callout, c: Campaign): String = b.content.lines()
         .filterNot { line -> creature.findAll(line).toList().let { ms -> ms.isNotEmpty() && ms.all { creatureId(it, c) != null } } }

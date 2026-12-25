@@ -41,6 +41,7 @@ import app.odin.core.Campaign
 import app.odin.core.ClassCasting
 import app.odin.core.Entry
 import app.odin.core.Mentions
+import app.odin.core.PartyRest
 import app.odin.core.PlayerOps
 import app.odin.core.PlayerProfile
 import app.odin.core.Spell
@@ -101,8 +102,8 @@ internal fun PlayerSpellsTab(state: AppState, e: Entry, save: (Entry) -> Unit) {
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         YButton("Descanso largo", onClick = {
-            state.update { PlayerOps.longRest(it, e.id, nowMillis()) }
-            state.notify("Espacios de conjuro recuperados")
+            state.update { PartyRest.rest(it, e.id, "largo", nowMillis()) }
+            state.notify("Descanso largo de ${e.name}. Se puede deshacer.")
         }, icon = Icons.Outlined.Bedtime)
         YButton(if (editingSlots) "Listo" else "Editar espacios", onClick = { editingSlots = !editingSlots })
     }

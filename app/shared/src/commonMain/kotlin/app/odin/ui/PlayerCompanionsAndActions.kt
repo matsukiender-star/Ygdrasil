@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import app.odin.core.PartyRest
 import app.odin.core.ActionKind
 import app.odin.core.Campaign
 import app.odin.core.Category
@@ -159,7 +160,8 @@ internal fun PlayerCompanionsSection(state: AppState, c: Campaign, e: Entry, sav
             HpDialog(
                 entryName = target.name,
                 stats = target.stats ?: StatBlock(),
-                onSave = { nextStats -> state.saveEntry(target.copy(stats = nextStats)) },
+                player = target.player,
+                onSave = { hp, saves -> state.saveEntry(PartyRest.withHp(target, hp, saves)) },
                 onDismiss = { hpCompanionId = null },
             )
         }

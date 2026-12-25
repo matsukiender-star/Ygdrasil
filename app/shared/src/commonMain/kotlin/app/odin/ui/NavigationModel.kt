@@ -113,7 +113,6 @@ internal val navigationGroups = listOf(
             NavigationItem("Calendario", Icons.Outlined.CalendarMonth, tab = Tab.TIME),
             NavigationItem("Línea de tiempo", Icons.Outlined.Timeline, tab = Tab.TIMELINE),
             NavigationItem("Sesiones", Icons.Outlined.EventNote, tab = Tab.SESSIONS),
-            NavigationItem("Combate", tabIcons.getValue(Tab.COMBAT), tab = Tab.COMBAT),
             NavigationItem("Notas", categoryIcons.getValue(Category.NOTE), category = Category.NOTE),
             NavigationItem("Biblioteca", Icons.AutoMirrored.Outlined.MenuBook, tab = Tab.LIBRARY),
             NavigationItem("Generadores", tabIcons.getValue(Tab.GENERATORS), tab = Tab.GENERATORS),
@@ -135,7 +134,7 @@ internal fun navigationSectionFor(state: AppState): NavigationSection = when (st
         } ?: NavigationSection.PEOPLE
         else -> NavigationSection.PEOPLE
     }
-    Tab.GENERATORS, Tab.TIME, Tab.TIMELINE, Tab.SESSIONS, Tab.COMBAT, Tab.LIBRARY -> NavigationSection.TOOLS
+    Tab.GENERATORS, Tab.TIME, Tab.TIMELINE, Tab.SESSIONS, Tab.LIBRARY -> NavigationSection.TOOLS
 }
 
 internal fun navigateToTab(state: AppState, tab: Tab) {

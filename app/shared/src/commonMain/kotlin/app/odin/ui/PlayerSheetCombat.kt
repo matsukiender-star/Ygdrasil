@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.odin.core.PartyRest
 import app.odin.core.Ability
 import app.odin.core.Attack
 import app.odin.core.Entry
@@ -182,7 +183,7 @@ private fun PlayerCombatMain(state: AppState, c: app.odin.core.Campaign, e: Entr
     YButton("Ataque", onClick = { setS(s.copy(attacks = s.attacks + Attack(""))) }, icon = Icons.Outlined.Add)
     PlayerActionsSection(state, e, save)
     PlayerCompanionsSection(state, c, e, save)
-    if (hpOpen) HpDialog(e.name, s, onSave = { setS(it) }, onDismiss = { hpOpen = false })
+    if (hpOpen) HpDialog(e.name, s, p, onSave = { hp, saves -> save(PartyRest.withHp(e, hp, saves)) }, onDismiss = { hpOpen = false })
 }
 
 /** Columna de salvaciones, habilidades y otras competencias. */

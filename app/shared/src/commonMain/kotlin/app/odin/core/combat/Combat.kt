@@ -50,6 +50,8 @@ data class Combat(
     /** [Combatant.turnKey] del que va. */
     val turn: String? = null,
     val status: CombatStatus = CombatStatus.PREPARING,
+    /** El bloque Encuentro de la Libreta donde se juega. */
+    val blockId: String? = null,
 ) {
     /** Las filas de la lista, en orden: cada una es un turno. */
     fun turns(): List<List<Combatant>> = combatants.groupBy { it.turnKey }.values.toList()

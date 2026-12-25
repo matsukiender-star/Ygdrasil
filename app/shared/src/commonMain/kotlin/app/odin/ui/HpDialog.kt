@@ -23,9 +23,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.odin.core.Category
+import app.odin.core.DeathSaves
+import app.odin.core.Entry
+import app.odin.core.PartyRest
+import app.odin.core.PlayerProfile
 import app.odin.core.StatBlock
-import app.odin.core.applyDamage
 import app.odin.core.applyHeal
 import app.odin.core.effectiveHp
 import app.odin.core.standardConditions
@@ -68,16 +73,39 @@ internal fun HpChipButton(stats: StatBlock, onClick: () -> Unit, modifier: Modif
     }
 }
 
+/** Barra de vida: del acento y, con un cuarto o menos, de peligro. */
+@Composable
+internal fun HpBar(stats: StatBlock, modifier: Modifier = Modifier, height: Dp = 10.dp) {
+    val colors = Yg.c
+    val ratio = (stats.effectiveHp().toFloat() / stats.hitPoints.coerceAtLeast(1)).coerceIn(0f, 1f)
+    Box(modifier.fillMaxWidth().height(height).clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape)) {
+        if (ratio > 0f) Box(Modifier.fillMaxWidth(ratio).height(height).background(if (ratio <= 0.25f) colors.danger else colors.accent))
+    }
+}
+
 /** Ventana de PG al estilo Nivel 20: daño, curación, PG temporales, actuales/máximo, estados y notas. */
 @Composable
 internal fun HpDialog(
     entryName: String,
     stats: StatBlock,
-    onSave: (StatBlock) -> Unit,
+    /** El perfil, si es un PJ: un golpe a 0 PG también cuenta como salvación de muerte fallada. */
+    player: PlayerProfile?,
+    onSave: (StatBlock, DeathSaves?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = Yg.c
     var draft by remember(stats) { mutableStateOf(stats) }
+    var saves by remember(stats, player?.deathSaves) { mutableStateOf(player?.deathSaves) }
+    // Las reglas del daño viven en PartyRest y trabajan sobre una ficha: aquí se les arma una con el borrador.
+    fun hurt(amount: Int) {
+        val e = PartyRest.hurt(Entry("", Category.PLAYER, entryName, stats = draft, player = saves?.let { PlayerProfile(deathSaves = it) }), amount)
+        draft = e.stats ?: draft
+        saves = e.player?.deathSaves
+    }
+    fun heal(next: StatBlock) {
+        draft = next
+        if (next.effectiveHp() > 0) saves = saves?.let { DeathSaves() }
+    }
     var amountText by remember { mutableStateOf("") }
     val cur = draft.effectiveHp()
     val max = draft.hitPoints.coerceAtLeast(1)
@@ -89,7 +117,7 @@ internal fun HpDialog(
         onDismiss = onDismiss,
         actions = {
             YButton("Cancelar", onDismiss)
-            YButton("Guardar", onClick = { onSave(draft); onDismiss() }, kind = YButtonKind.FILLED)
+            YButton("Guardar", onClick = { onSave(draft.copy(currentHp = draft.currentHp?.coerceIn(0, draft.hitPoints)), saves); onDismiss() }, kind = YButtonKind.FILLED)
         },
     ) {
         // Resumen y barra de vida
@@ -99,15 +127,11 @@ internal fun HpDialog(
                 style = Yg.type.title,
                 color = if (ratio <= 0.25f) colors.danger else colors.text,
             )
-            YButton("Curar al máximo", { draft = draft.copy(currentHp = draft.hitPoints) })
+            YButton("Curar al máximo", { heal(draft.copy(currentHp = draft.hitPoints)) })
         }
-        Box(Modifier.fillMaxWidth().height(10.dp).clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape)) {
-            if (ratio > 0f) {
-                Box(
-                    Modifier.fillMaxWidth(ratio).height(10.dp)
-                        .background(if (ratio <= 0.25f) colors.danger else colors.accent),
-                )
-            }
+        HpBar(draft)
+        saves?.takeIf { cur == 0 && it.failures > 0 }?.let {
+            YText(if (it.isDead) "Muerto" else "Salvaciones de muerte: ${it.failures} de 3 fallos", style = Yg.type.small, color = colors.danger)
         }
 
         // Aplicar daño, curación o PG temporales
@@ -125,13 +149,13 @@ internal fun HpDialog(
             )
             YButton("Daño", onClick = {
                 if (amount > 0) {
-                    draft = draft.applyDamage(amount)
+                    hurt(amount)
                     amountText = ""
                 }
             }, kind = YButtonKind.DANGER, enabled = amount > 0)
             YButton("Curación", onClick = {
                 if (amount > 0) {
-                    draft = draft.applyHeal(amount)
+                    heal(draft.applyHeal(amount))
                     amountText = ""
                 }
             }, kind = YButtonKind.FILLED, enabled = amount > 0)
@@ -150,8 +174,8 @@ internal fun HpDialog(
             }
             NumberBox("Máximo", draft.hitPoints, Modifier.width(96.dp)) { v ->
                 val newMax = v.coerceIn(0, 9999)
-                val nextCur = draft.currentHp?.coerceIn(0, newMax)
-                draft = draft.copy(hitPoints = newMax, currentHp = nextCur)
+                // Los actuales se recortan al guardar: si no, al escribir "31" pasarían primero por "3".
+                draft = draft.copy(hitPoints = newMax)
             }
             NumberBox("Temporales", draft.tempHp, Modifier.width(104.dp)) { v ->
                 draft = draft.withTempHp(v.coerceIn(0, 9999))

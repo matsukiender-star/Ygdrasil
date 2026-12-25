@@ -71,4 +71,10 @@ private fun app() = application {
         }
         App(state)
     }
+    // Para arrastrarla a la tele o al otro monitor: solo enseña lo que los jugadores pueden saber.
+    if (state.combatUi.playersWindow && state.campaign != null) Window(
+        onCloseRequest = { state.combatUi.playersWindow = false },
+        title = "Ygdrasil: pantalla de jugadores",
+        state = rememberWindowState(width = 900.dp, height = 700.dp),
+    ) { app.odin.ui.combat.PlayersWindow(state) }
 }

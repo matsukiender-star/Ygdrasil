@@ -19,7 +19,7 @@ object CampaignOps {
     fun lastSession(c: Campaign, id: String): SessionLog? = c.sessions.filter { id in it.entryIds }.maxByOrNull { it.number }
 
     fun upsertEntry(c: Campaign, entry: Entry, now: Long): Campaign {
-        val stamped = entry.copy(updatedAt = now)
+        val stamped = PartyRest.settled(entry.copy(updatedAt = now))
         val exists = c.entries.any { it.id == entry.id }
         val entries = if (exists) c.entries.map { if (it.id == entry.id) stamped else it } else c.entries + stamped
         return c.copy(entries = entries, updatedAt = now)

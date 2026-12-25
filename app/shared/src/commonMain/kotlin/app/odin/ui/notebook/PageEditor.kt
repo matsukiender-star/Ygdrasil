@@ -60,6 +60,11 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
     val book = ns.view[page.id] == PageView.BOOK
     val roll = { ns.inspect = InspectTab.DICE; ns.rightOpen = true }
 
+    // La caja Encuentro se arma y se pelea desde aquí; en el libro no se edita.
+    val encounter: @Composable (app.odin.core.editor.Segment.Callout, ((String) -> Unit)?) -> Unit = { seg, onBody ->
+        if (seg.kind == app.odin.core.notebook.CalloutKind.ENCOUNTER) app.odin.ui.combat.EncounterFooter(state, c, page, app.odin.ui.editor.calloutToBlock(seg), ::flush, onBody)
+    }
+
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // el título en su fila, a todo lo ancho; en el libro lo muestra la propia vista
         if (!book) YTextField(title, { title = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) flush() }, label = "Título")
@@ -84,14 +89,14 @@ internal fun PageEditor(state: AppState, ns: NotebookState, c: Campaign, page: P
             PageTools(state, ns, c, page, book, ::flush)
         }
         ConflictNotice(state, ns, c, page)
-        if (book) BookView(title, body, c, ns, roll, Modifier.weight(1f))
+        if (book) BookView(title, body, c, ns, roll, Modifier.weight(1f)) { encounter(it, null) }
         else {
             val useNative = state.settings.useNativeEditor
             val web = if (page.mode == PageMode.FREE && !useNative) state.platform.webEditor() else null
             if (page.mode == PageMode.BLOCKS) {
-                app.odin.ui.editor.NativeFreeEditor(state, c, ns, page, body, rev, { body = it }, roll, Modifier.weight(1f).fillMaxWidth(), showBlockHandles = true)
+                app.odin.ui.editor.NativeFreeEditor(state, c, ns, page, body, rev, { body = it }, roll, Modifier.weight(1f).fillMaxWidth(), showBlockHandles = true, calloutFooter = encounter)
             } else if (page.mode == PageMode.FREE && useNative) {
-                app.odin.ui.editor.NativeFreeEditor(state, c, ns, page, body, rev, { body = it }, roll, Modifier.weight(1f).fillMaxWidth())
+                app.odin.ui.editor.NativeFreeEditor(state, c, ns, page, body, rev, { body = it }, roll, Modifier.weight(1f).fillMaxWidth(), calloutFooter = encounter)
             } else if (web != null) WebFreeEditor(web, state, ns, c, page, body, rev, { body = it }, Modifier.weight(1f).fillMaxWidth())
             else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 FreeEditor(body, { body = it }, c, ns)

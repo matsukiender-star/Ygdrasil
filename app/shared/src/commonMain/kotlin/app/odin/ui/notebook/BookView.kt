@@ -25,7 +25,7 @@ import app.odin.ui.kit.Yg
 
 /** Vista de libro: solo lectura, una columna o dos si el ancho pasa de ~760 dp. Es la vista del DM: los secretos se ven, las preguntas no. */
 @Composable
-fun BookView(title: String, body: String, c: Campaign, ns: NotebookState, onRoll: () -> Unit, modifier: Modifier = Modifier) {
+fun BookView(title: String, body: String, c: Campaign, ns: NotebookState, onRoll: () -> Unit, modifier: Modifier = Modifier, calloutFooter: @Composable (app.odin.core.editor.Segment.Callout) -> Unit = {}) {
     val colors = Yg.c
     val items = remember(body) {
         Blocks.parse(body).filter { b -> !(b is Block.Callout && b.kind == CalloutKind.QUESTION) && body.substring(b.start, b.end).isNotBlank() }
@@ -46,7 +46,7 @@ fun BookView(title: String, body: String, c: Campaign, ns: NotebookState, onRoll
             fun one(list: List<Pair<Block, String>>): @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     list.forEach { (_, raw) ->
-                        app.odin.ui.editor.ReadOnlyDocumentView(raw, c, ns::openMention, onRoll, book = true)
+                        app.odin.ui.editor.ReadOnlyDocumentView(raw, c, ns::openMention, onRoll, book = true, calloutFooter = calloutFooter)
                     }
                 }
             }

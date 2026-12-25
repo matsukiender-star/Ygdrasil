@@ -4,7 +4,7 @@ import app.odin.core.Campaign
 import app.odin.core.Entry
 import app.odin.core.GameSystem
 import app.odin.core.Proficiency
-import app.odin.core.totalLevel
+import app.odin.core.playerLevel
 
 /** Grado de entrenamiento de 5e como id de la plantilla. */
 private fun Proficiency.gradeId() = when (this) {
@@ -25,7 +25,7 @@ fun SystemTemplate.readSheet(e: Entry): Pair<Map<String, Double>, Map<String, St
     // Lo genérico primero: lo que la ficha tenga en `sheet` (otros sistemas); lo de 5e de abajo lo pisa.
     for ((k, v) in e.sheet) v.toDoubleOrNull()?.let { inputs[k.removePrefix("sheet.")] = it }
     val p = e.player
-    inputs["nivel"] = (p?.totalLevel() ?: 0).toDouble()
+    inputs["nivel"] = (if (p != null) e.playerLevel() else 0).toDouble()
     p?.proficiencyBonus?.let { inputs["bc"] = it.toDouble() }
     for (a in atributos) {
         val key = a.guardar.removePrefix("stats.abilities.")

@@ -25,6 +25,8 @@ import java.nio.file.StandardCopyOption
 import java.time.Duration
 
 class DesktopPlatform : Platform {
+    override val multiWindow = true
+
     override fun pickOpenFile(title: String, extensions: List<String>, onPicked: (String?) -> Unit) = onPicked(pickOpen(title, extensions))
 
     override fun pickSaveFile(title: String, defaultName: String, onPicked: (String?) -> Unit) = onPicked(pickSave(title, defaultName))

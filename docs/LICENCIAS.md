@@ -9,7 +9,7 @@ La procedencia de cada librería, fuente, imagen y texto está en `THIRD_PARTY.m
 ## Verde: se empaqueta
 - Código MIT, Apache-2.0, BSD, ISC, MPL-2.0, LGPL y GPL-3.0 (con su aviso, anotado en `THIRD_PARTY.md`).
 - SRD 5.1 de D&D (CC-BY-4.0). Es el que usa la app hoy (`core/SrdItems.kt`).
-- SRD 5.2.1 (CC-BY-4.0), cuando se agregue 5e 2024. Si se usa la traducción al español, confirmar antes que sea oficial y con la misma licencia.
+- SRD 5.2.1 (CC-BY-4.0): hoy solo el presupuesto de encuentros (`core/combat/Encounters.kt`), con números y textos propios; el resto, cuando se agregue 5e 2024. Si se usa la traducción al español, confirmar antes que sea oficial y con la misma licencia.
 - Basic Roleplaying: Universal Game Engine (ORC), base del motor percentil.
 - Pathfinder 2e Remaster y Starfinder 2e (ORC). El material de Pathfinder anterior al Remaster va con OGL 1.0a y no se usa.
 - Fate Core (CC-BY). Fudge y OpenD6 se publicaron con OGL 1.0a: confirmar licencia y versión antes de usarlos.

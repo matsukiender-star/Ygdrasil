@@ -52,7 +52,6 @@ enum class Tab(val label: String) {
     TIME("Calendario"),
     TIMELINE("Línea de tiempo"),
     SESSIONS("Sesiones"),
-    COMBAT("Combate"),
     LIBRARY("Biblioteca"),
     NOTEBOOK("Libreta"),
 }
@@ -437,7 +436,6 @@ class AppState(
         fullPlayerSheetId != null && tab == Tab.PLAYERS -> true.also { fullPlayerSheetId = null }
         tab == Tab.NOTEBOOK && notebook.closeInspect() -> true
         openEntryId != null -> true.also { openEntryId = null }
-        sessionUi.mesaActive && combatUi.inMesa -> true.also { combatUi.inMesa = false }
         sessionUi.mesaActive -> sessionUi.exitMesa()
         campaignInfoOpen -> true.also { campaignInfoOpen = false }
         else -> false

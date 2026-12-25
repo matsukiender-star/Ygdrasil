@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Casino
+import app.odin.core.PartyRest
 import app.odin.core.DiceFormula
 import app.odin.ui.kit.YTooltip
 import androidx.compose.ui.unit.dp
@@ -91,7 +92,7 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
     if (s.source == "nivel20") YText("Importada desde .json", style = Yg.type.small, color = colors.muted)
     val unit = state.settings.distance
     if (unit != app.odin.core.DistanceUnit.FEET && "pie" in s.speed) YText("${term("speed")}: ${unit.convertText(s.speed)}", style = Yg.type.small, color = colors.muted)
-    if (hpOpen) HpDialog(e.name, s, onSave = { set(it) }, onDismiss = { hpOpen = false })
+    if (hpOpen) HpDialog(e.name, s, e.player, onSave = { hp, saves -> save(PartyRest.withHp(e, hp, saves)) }, onDismiss = { hpOpen = false })
 }
 
 @Composable

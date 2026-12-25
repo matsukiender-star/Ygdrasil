@@ -91,6 +91,9 @@ class SessionUi(private val app: AppState) {
         return scenes to steps
     }
 
+    /** El bloque en el que va la Mesa; null fuera de ella. */
+    fun currentBlockId(c: Campaign): String? = if (mesaActive) playable(c).getOrNull(cur)?.id else null
+
     fun playable(c: Campaign): List<MesaStep> = build(c).second.filter { it.playable }
 
     fun startSession(sessionId: String) {
@@ -99,7 +102,12 @@ class SessionUi(private val app: AppState) {
         start(sessionId, sessionPages(c, s).map { it.id })
     }
 
-    fun startPage(page: Page) = start(page.sessionId, listOf(page.id))
+    /** Dirige una sola página; con [blockId] arranca en ese bloque. */
+    fun startPage(page: Page, blockId: String? = null) {
+        start(page.sessionId, listOf(page.id))
+        val i = if (blockId == null) -1 else app.campaign?.let { c -> playable(c).indexOfFirst { it.id == blockId } } ?: -1
+        if (i >= 0) cur = i
+    }
 
     private fun start(sessionId: String?, pageIds: List<String>) {
         mesaSessionId = sessionId; mesaPageIds = pageIds; localMarks = emptyMap(); localImages = emptyList(); enemies = emptyList()
@@ -107,7 +115,7 @@ class SessionUi(private val app: AppState) {
         app.campaign?.let { c -> cur = playable(c).indexOfFirst { it.id !in marks(c) }.coerceAtLeast(0) }
     }
 
-    fun exitMesa(): Boolean = mesaActive.also { mesaActive = false; enemies = emptyList(); app.combatUi.inMesa = false }
+    fun exitMesa(): Boolean = mesaActive.also { mesaActive = false; enemies = emptyList() }
 
     /** Imágenes pegadas o adjuntas a la Mesa actual (rutas relativas dentro de la campaña). */
     fun mesaImages(c: Campaign): List<String> =
@@ -167,6 +175,9 @@ class SessionUi(private val app: AppState) {
         else localMarks = if (m == null) localMarks - blockId else localMarks + (blockId to m)
     }
 
+    /** Quita la palomita de un bloque marcado sin querer y regresa a él. */
+    fun reopen(index: Int, step: MesaStep) { setMark(step.id ?: return, null); cur = index }
+
     /** Tira un d20 y guarda el resultado en el bloque `cd`. */
     fun rollCheck(step: MesaStep) {
         val b = step.callout ?: return
@@ -191,6 +202,8 @@ class SessionUi(private val app: AppState) {
         val c = app.campaign ?: return true
         val step = playable(c).getOrNull(cur) ?: return true
         val id = step.id ?: return true
+        // Con la pelea en curso, el bloque sigue vivo: se pasa de turno en vez de darlo por jugado.
+        if (app.combatUi.ofBlock(c, id) != null) { app.combatUi.step(1); return true }
         when (step.callout?.kind) {
             CalloutKind.READ -> setMark(id, BlockMark(BlockState.READ))
             CalloutKind.CHECK -> rollCheck(step)

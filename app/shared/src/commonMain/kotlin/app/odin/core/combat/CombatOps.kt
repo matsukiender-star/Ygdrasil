@@ -3,6 +3,7 @@ package app.odin.core.combat
 import app.odin.core.Campaign
 import app.odin.core.Category
 import app.odin.core.Entry
+import app.odin.core.PartyRest
 import app.odin.core.StatBlock
 import app.odin.core.applyDamage
 import app.odin.core.effectiveHp
@@ -65,11 +66,11 @@ object CombatOps {
         else place(combat, listOf(Combatant(newId("ct"), "Guarida", initiative = LAIR_INITIATIVE, lair = true)))
 
     /** Saca a uno. Si era su turno y no queda nadie de su grupo, le toca al que sigue. */
-    fun remove(combat: Combat, id: String): Combat {
+    fun remove(combat: Combat, id: String, dead: Set<String> = emptySet()): Combat {
         val who = combat.combatants.firstOrNull { it.id == id } ?: return combat
         val rest = combat.combatants.filter { it.id != id }
         val lastOfTurn = combat.turn == who.turnKey && rest.none { it.turnKey == who.turnKey }
-        val moved = if (lastOfTurn) nextTurnExcluding(combat, who.turnKey) else combat
+        val moved = if (lastOfTurn) nextTurnExcluding(combat, who.turnKey, dead) else combat
         return moved.copy(combatants = moved.combatants.filter { it.id != id })
     }
 
@@ -122,18 +123,34 @@ object CombatOps {
         if (combat.combatants.isEmpty()) return combat
         if (combat.round > 0) return combat.copy(status = CombatStatus.ACTIVE)
         val ready = rollMissing(c, combat, rnd = rnd)
-        return beginTurn(ready.copy(round = 1, status = CombatStatus.ACTIVE), ready.combatants.first().turnKey)
+        val dead = deadIn(c, combat)
+        val first = (ready.turns().firstOrNull { canAct(it, dead) } ?: ready.turns().first()).first()
+        return beginTurn(ready.copy(round = 1, status = CombatStatus.ACTIVE), first.turnKey)
+    }
+
+    /** Empieza o retoma [id]. Solo una pelea corre a la vez: la que estaba en curso queda en pausa donde iba. */
+    fun play(c: Campaign, id: String, rnd: Random = Random.Default): Campaign {
+        val cb = c.combats.firstOrNull { it.id == id } ?: return c
+        val others = c.combats.filter { it.id != id }.map { if (it.status == CombatStatus.ACTIVE) pause(it) else it }
+        // Va al final de la lista: con varias en pausa, a los jugadores se les enseña la última que se jugó.
+        return c.copy(combats = others + start(c, cb, rnd))
     }
 
     fun pause(combat: Combat): Combat = combat.copy(status = CombatStatus.PAUSED)
 
     fun finish(combat: Combat): Combat = combat.copy(status = CombatStatus.FINISHED, turn = null)
 
-    /** Pasa al siguiente. Se salta a las criaturas caídas, pero no a los PJ: a 0 PG tiran sus salvaciones de muerte. */
-    fun nextTurn(combat: Combat): Combat = nextTurnExcluding(combat, null)
+    /** Los PJ que ya murieron (tres salvaciones falladas), por id de combatiente. */
+    fun deadIn(c: Campaign, combat: Combat): Set<String> {
+        val dead = c.entries.filter { it.player?.deathSaves?.isDead == true }.mapTo(HashSet()) { it.id }
+        return combat.combatants.filter { it.stats == null && it.entryId in dead }.mapTo(HashSet()) { it.id }
+    }
+
+    /** Pasa al siguiente. Se salta a las criaturas caídas y a los [dead], pero no a un PJ a 0 PG: tira su salvación de muerte. */
+    fun nextTurn(combat: Combat, dead: Set<String> = emptySet()): Combat = nextTurnExcluding(combat, null, dead)
 
     /** Regresa un turno, por si se picó de más. No deshace lo que pasó en él. */
-    fun previousTurn(combat: Combat): Combat {
+    fun previousTurn(combat: Combat, dead: Set<String> = emptySet()): Combat {
         val turns = combat.turns()
         val now = turns.indexOfFirst { it.first().turnKey == combat.turn }
         if (now < 0) return combat
@@ -141,25 +158,25 @@ object CombatOps {
             val i = now - step
             if (i < 0 && combat.round <= 1) return combat
             val t = turns[i.mod(turns.size)]
-            if (canAct(t)) return combat.copy(turn = t.first().turnKey, round = if (i < 0) combat.round - 1 else combat.round)
+            if (canAct(t, dead)) return combat.copy(turn = t.first().turnKey, round = if (i < 0) combat.round - 1 else combat.round)
         }
         return combat
     }
 
-    private fun nextTurnExcluding(combat: Combat, gone: String?): Combat {
+    private fun nextTurnExcluding(combat: Combat, gone: String?, dead: Set<String>): Combat {
         val turns = combat.turns()
         val now = turns.indexOfFirst { it.first().turnKey == combat.turn }
         if (now < 0) return combat
         for (step in 1..turns.size) {
             val i = now + step
             val t = turns[i % turns.size]
-            if (t.first().turnKey == gone || !canAct(t)) continue
+            if (t.first().turnKey == gone || !canAct(t, dead)) continue
             return beginTurn(if (i >= turns.size) combat.copy(round = combat.round + 1) else combat, t.first().turnKey)
         }
         return if (gone == null) combat else combat.copy(turn = null)
     }
 
-    private fun canAct(turn: List<Combatant>) = turn.any { it.stats == null || it.stats.effectiveHp() > 0 }
+    private fun canAct(turn: List<Combatant>, dead: Set<String>) = turn.any { it.id !in dead && (it.stats == null || it.stats.effectiveHp() > 0) }
 
     /** Al empezar su turno recupera la reacción y las acciones legendarias. */
     private fun beginTurn(combat: Combat, key: String): Combat = combat.copy(
@@ -180,7 +197,7 @@ object CombatOps {
         val who = c.combats.firstOrNull { it.id == combatId }?.combatants?.firstOrNull { it.id == id } ?: return c
         val next = change(c.statsOf(who) ?: return c)
         val saved = if (who.stats != null) updateOne(c, combatId, id) { it.copy(stats = next) }
-        else c.copy(entries = c.entries.map { if (it.id == who.entryId) it.copy(stats = next) else it })
+        else c.copy(entries = c.entries.map { if (it.id == who.entryId) PartyRest.settled(it.copy(stats = next)) else it })
         return if (next.effectiveHp() > 0 || who.concentration.isEmpty()) saved else updateOne(saved, combatId, id) { it.copy(concentration = "") }
     }
 
@@ -193,7 +210,10 @@ object CombatOps {
         for (id in ids.distinct()) {
             val dealt = if (id in half) amount / 2 else amount
             if (dealt <= 0) continue
-            out = updateStats(out, combatId, id) { it.applyDamage(dealt) }
+            val pj = out.combats.firstOrNull { it.id == combatId }?.combatants?.firstOrNull { it.id == id && it.stats == null }?.entryId
+            // Al PJ se le pega en su ficha, donde un golpe a 0 PG cuenta como salvación fallada; luego se revisa su concentración.
+            if (pj != null) out = out.copy(entries = out.entries.map { if (it.id == pj) PartyRest.hurt(it, dealt) else it })
+            out = updateStats(out, combatId, id) { if (pj != null) it else it.applyDamage(dealt) }
             val who = out.combats.firstOrNull { it.id == combatId }?.combatants?.firstOrNull { it.id == id } ?: continue
             if (who.concentration.isNotEmpty()) checks += ConcentrationCheck(id, who.name, concentrationDc(dealt))
         }

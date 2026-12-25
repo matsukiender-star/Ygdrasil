@@ -1,5 +1,7 @@
 package app.odin.core
 
+import app.odin.core.combat.xpByCr
+
 // Fuera del objeto: `SrdCreatures.all` se arma al cargarlo y ya usa estos patrones; dentro aún serían null.
 private val sizePatterns: List<Pair<Regex, String>> = listOf(
     Regex("""\bdiminut[oa]\b""", RegexOption.IGNORE_CASE) to "Diminuto",
@@ -34,7 +36,6 @@ object SrdCreatures {
         )
     }
 
-    private val xp = mapOf("0" to 10, "1/8" to 25, "1/4" to 50, "1/2" to 100, "1" to 200, "2" to 450, "3" to 700, "4" to 1100, "5" to 1800, "6" to 2300, "10" to 5900)
 
     private fun c(
         name: String, type: String, ac: Int, hp: Int, speed: String, ab: String, cr: String,
@@ -49,7 +50,7 @@ object SrdCreatures {
                 armorClass = ac,
                 hitPoints = hp,
                 speed = speed,
-                level = "VD $cr (${xp[cr] ?: 0} PX)",
+                level = "VD $cr (${xpByCr[cr] ?: 0} PX)",
                 abilities = keys.zip(listOf(str, dex, con, int, wis, cha)).toMap(),
                 savingThrows = saves.split(" ").filter { it.isNotBlank() }.toSet(),
                 skills = skills,
