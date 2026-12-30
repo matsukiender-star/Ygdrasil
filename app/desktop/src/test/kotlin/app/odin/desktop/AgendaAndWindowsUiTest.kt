@@ -36,7 +36,7 @@ class AgendaAndWindowsUiTest {
 
     @Test fun theAgendaOpensTheSessionThatFollows() = runComposeUiTest {
         store.save(Campaign("a", "Cronos", nextSession = "Viernes 9 p. m.", sessions = listOf(SessionLog("s1", 1, status = SessionStatus.PLAYED), SessionLog("s2", 2))))
-        store.save(Campaign("b", "Lumen", sessions = listOf(SessionLog("s7", 7, status = SessionStatus.READY))))
+        store.save(Campaign("b", "Lumen", nextSessionDate = "15/01/2099", sessions = listOf(SessionLog("s7", 7, status = SessionStatus.READY))))
         val s = state()
         setContent { App(s) }
         waitForIdle()

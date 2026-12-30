@@ -19,6 +19,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.odin.core.AgendaItem
 import app.odin.core.agenda
+import app.odin.core.daysAway
+import app.odin.core.parseDay
+import app.odin.core.today
 import app.odin.ui.AppState
 import app.odin.ui.Tab
 import app.odin.ui.kit.*
@@ -56,6 +59,18 @@ private fun AgendaRow(item: AgendaItem, onClick: () -> Unit) {
             YText(item.campaign.name, style = Yg.type.heading, maxLines = 1)
             YText(item.session?.let { "Sesión ${it.number}" } ?: "Sin sesión creada", style = Yg.type.small, color = colors.muted)
         }
-        YText(item.campaign.nextSession.ifBlank { "Sin fecha" }, style = Yg.type.label, color = if (item.campaign.nextSession.isBlank()) colors.muted else colors.accent)
+        val whenText = item.campaign.nextSession
+        Column(horizontalAlignment = Alignment.End) {
+            item.day?.let { YText(daysAway(it, today()), style = Yg.type.label, color = colors.accent) }
+            val detail = listOf(whenText, item.campaign.nextSessionDate.takeIf { item.day != null }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+            YText(detail.ifBlank { "Sin fecha" }, style = Yg.type.small, color = colors.muted)
+        }
     }
+}
+
+/** Fecha opcional de la próxima sesión. Lo que no sea una fecha se deja escribir, pero avisa y la agenda no lo toma en cuenta. */
+@Composable
+internal fun SessionDateField(value: String, onChange: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    YTextField(value, onChange, label = "Fecha (para la agenda)", placeholder = "dd/mm/aaaa")
+    if (value.isNotBlank() && parseDay(value) == null) YText("Escríbela como 15/01/2027.", style = Yg.type.small, color = Yg.c.danger)
 }

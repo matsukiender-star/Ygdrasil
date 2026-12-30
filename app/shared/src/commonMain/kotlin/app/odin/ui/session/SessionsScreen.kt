@@ -83,6 +83,7 @@ fun SessionsScreen(state: AppState, c: Campaign) {
                 }
                 YDivider()
                 YTextField(c.nextSession, { v -> state.update("next") { it.copy(nextSession = v) } }, label = "Próxima sesión")
+                app.odin.ui.shelf.SessionDateField(c.nextSessionDate, { v -> state.update("next-date") { it.copy(nextSessionDate = v) } })
             }
         },
         center = {

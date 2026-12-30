@@ -157,7 +157,7 @@ internal fun CampaignInfo(campaign: Campaign, showPrivate: Boolean) {
     YDivider()
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DetailRow("Próxima sesión", campaign.nextSession.ifBlank { "Pendiente" })
+        DetailRow("Próxima sesión", listOf(campaign.nextSession, campaign.nextSessionDate).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Pendiente" })
         DetailRow("Participantes", campaign.entries.count { it.category == Category.PLAYER }.toString())
         DetailRow("NPC", campaign.entries.count { it.category == Category.CHARACTER }.toString())
         DetailRow("Fichas en total", campaign.entries.size.toString())

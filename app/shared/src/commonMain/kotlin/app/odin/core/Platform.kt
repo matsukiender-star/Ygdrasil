@@ -6,6 +6,12 @@ import app.odin.core.update.PackageKind
 
 expect fun nowMillis(): Long
 
+/** Hoy en la zona horaria del equipo, en días de época. */
+expect fun today(): Long
+
+/** Días de época de una fecha; null si no existe. */
+expect fun epochDay(year: Int, month: Int, day: Int): Long?
+
 /** sha256 en hexadecimal minúsculas. */
 expect fun sha256Hex(bytes: ByteArray): String
 

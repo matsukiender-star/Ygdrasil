@@ -231,6 +231,7 @@ private fun InfoColumn(
             label = "Próxima sesión",
             placeholder = "Ej. Sábado 8 pm",
         )
+        SessionDateField(form.nextSessionDate, { onFormChange(form.copy(nextSessionDate = it)) })
 
         if (!isEdit) {
             YCheckbox(

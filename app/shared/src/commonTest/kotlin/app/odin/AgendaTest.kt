@@ -4,7 +4,9 @@ import app.odin.core.Campaign
 import app.odin.core.CampaignStatus
 import app.odin.core.SessionLog
 import app.odin.core.agenda
+import app.odin.core.daysAway
 import app.odin.core.notebook.SessionStatus
+import app.odin.core.parseDay
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -22,5 +24,22 @@ class AgendaTest {
         )
         assertEquals(listOf("prep", "vacia", "lista"), items.map { it.campaign.id })
         assertEquals(listOf("s3", null, "s2"), items.map { it.session?.id }) // la que sigue es la de número más chico sin jugar
+    }
+
+    @Test fun aRealDateSortsBeforeFreeText() {
+        val items = agenda(
+            listOf(
+                Campaign("texto", "Texto", nextSession = "Viernes"),
+                Campaign("feb", "Febrero", nextSessionDate = "01/02/2027"),
+                Campaign("ene", "Enero", nextSessionDate = "15/1/2027"),
+                Campaign("mal", "Mal escrita", nextSessionDate = "31/02/2027"),
+            ),
+        )
+        assertEquals(listOf("ene", "feb", "texto", "mal"), items.map { it.campaign.id })
+    }
+
+    @Test fun daysAwayReadsNaturally() {
+        val d = parseDay("01/01/2027")!!
+        assertEquals(listOf("Hoy", "Mañana", "Ayer", "En 3 días", "Hace 2 días"), listOf(d, d - 1, d + 1, d - 3, d + 2).map { daysAway(d, it) })
     }
 }

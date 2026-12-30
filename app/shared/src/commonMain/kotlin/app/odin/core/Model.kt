@@ -29,6 +29,8 @@ data class Campaign(
     /** Tema visual de esta campaña (6.13); null = el de los ajustes de la app. */
     val theme: app.odin.ui.kit.CampaignTheme? = null,
     val nextSession: String = "",
+    /** Fecha de la próxima sesión, "dd/mm/aaaa" (opcional; ordena la agenda). El texto libre es [nextSession]. */
+    val nextSessionDate: String = "",
     /** Monedas de la campaña, en orden. Cada ficha guarda cuánto tiene de cada una en [Inventory.money]. */
     val currencies: List<String> = listOf("Oro", "Plata", "Cobre"),
     /** Carátula del libro en la repisa: ruta relativa dentro de la carpeta (`imagenes/…`, PNG 2:3). */
