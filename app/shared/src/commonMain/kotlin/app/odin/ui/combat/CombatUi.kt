@@ -41,7 +41,10 @@ class CombatUi(private val app: AppState) {
     /** Segunda ventana con la pelea para los jugadores (solo en computadora). */
     var playersWindow by mutableStateOf(false)
 
-    fun reset() { openId = null; select(false); inspectId = null; adding = false; playersWindow = false; buildingId = null; rewardingId = null }
+    /** Turnos y PG en una ventana suelta para el DM (solo en computadora). */
+    var turnsWindow by mutableStateOf(false)
+
+    fun reset() { openId = null; turnsWindow = false; select(false); inspectId = null; adding = false; playersWindow = false; buildingId = null; rewardingId = null }
 
     /** El abierto o, si no hay, el que está en curso y luego el más nuevo sin terminar. */
     fun current(c: Campaign): Combat? = c.combats.firstOrNull { it.id == openId }

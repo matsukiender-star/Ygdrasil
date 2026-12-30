@@ -488,6 +488,10 @@ class AppState(
     /** Lo último que se tiró (lo enseña la bandeja de dados) y el historial de la sesión, lo más nuevo primero. */
     var rolls by mutableStateOf<List<DiceRoll>>(emptyList())
     var diceRollerOpen by mutableStateOf(false)
+    /** Dados en su propia ventana (solo en computadora). */
+    var diceWindow by mutableStateOf(false)
+    /** Las ventanas sueltas del DM (dados y turnos) se quedan encima de las demás apps. */
+    var floatOnTop by mutableStateOf(true)
     var rulesOpen by mutableStateOf(false)
     /** Cierra la ventana de dados con su bandeja: si no, la tirada vieja salía otra vez abajo, en la campaña. */
     fun closeDice() { diceRollerOpen = false; rolls = emptyList() }

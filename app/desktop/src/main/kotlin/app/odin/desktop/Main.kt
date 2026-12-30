@@ -12,8 +12,10 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberDialogState
 import androidx.compose.ui.window.rememberWindowState
 import app.odin.data.FolderCampaignStore
 import app.odin.data.SettingsStore
@@ -77,4 +79,18 @@ private fun app() = application {
         title = "Ygdrasil: pantalla de jugadores",
         state = rememberWindowState(width = 900.dp, height = 700.dp),
     ) { app.odin.ui.combat.PlayersWindow(state) }
+    // Sueltas del DM. Son diálogos para que los acomodadores de ventanas (Krohnkite) las dejen flotando: una ventana normal
+    // la meten al mosaico y le quitan «siempre encima». En Hyprland «siempre encima» no hace nada: ahí se fija con una regla del compositor.
+    if (state.diceWindow) DialogWindow(
+        onCloseRequest = { state.diceWindow = false },
+        title = "Ygdrasil: dados",
+        state = rememberDialogState(width = 440.dp, height = 560.dp),
+        alwaysOnTop = state.floatOnTop,
+    ) { app.odin.ui.DiceWindow(state) }
+    if (state.combatUi.turnsWindow && state.campaign != null) DialogWindow(
+        onCloseRequest = { state.combatUi.turnsWindow = false },
+        title = "Ygdrasil: turnos",
+        state = rememberDialogState(width = 360.dp, height = 520.dp),
+        alwaysOnTop = state.floatOnTop,
+    ) { app.odin.ui.TurnsWindow(state) }
 }

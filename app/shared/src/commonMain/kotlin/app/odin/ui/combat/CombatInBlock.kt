@@ -75,6 +75,7 @@ private fun Controls(state: AppState, c: Campaign, cb: Combat) {
                     if (cb.status == CombatStatus.ACTIVE) YMenuItem("Pausar", item { ui.change(f = CombatOps::pause) })
                     if (cb.status != CombatStatus.FINISHED) {
                         if (state.platform.multiWindow) YMenuItem(if (ui.playersWindow) "Cerrar pantalla de jugadores" else "Pantalla de jugadores", item { ui.playersWindow = !ui.playersWindow })
+                        if (state.platform.multiWindow) YMenuItem(if (ui.turnsWindow) "Cerrar ventana de turnos" else "Turnos en otra ventana", item { ui.turnsWindow = !ui.turnsWindow })
                         if (cb.combatants.none { it.lair }) YTooltip("El lugar también pelea: agrega un turno en iniciativa 20 para lo que hace la guarida del jefe (derrumbes, niebla, lava…)") {
                             YMenuItem("Turno de guarida", item { ui.change(f = CombatOps::addLair) })
                         }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.Settings
@@ -50,6 +51,7 @@ fun ShelfScreen(state: AppState) {
     LaunchedEffect(Unit) { state.refresh() }
     var creating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Campaign?>(null) }
+    var agendaOpen by remember { mutableStateOf(false) }
     var trashOpen by remember { mutableStateOf(false) }
     val selected = state.campaigns.firstOrNull { it.id == state.shelfSelectedId } ?: state.campaigns.firstOrNull()
     val c = Yg.c
@@ -74,6 +76,7 @@ fun ShelfScreen(state: AppState) {
                     maxLines = 1,
                 )
             }
+            YTopBarButton("Agenda", onClick = { agendaOpen = true }, icon = Icons.Outlined.EventNote)
             YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
             YTopBarIconButton(Icons.Outlined.Settings, "Configuración") { state.settingsOpen = true }
             YTopBarButton("Mi personaje", onClick = { openPlayerFile(state) }, icon = Icons.Outlined.Person)
@@ -128,6 +131,7 @@ fun ShelfScreen(state: AppState) {
     if (trashOpen) {
         TrashDialog(state = state, onDismiss = { trashOpen = false })
     }
+    if (agendaOpen) AgendaDialog(state) { agendaOpen = false }
     if (state.diceRollerOpen) DiceRollerDialog(state)
     YToast(state.toast)
 }

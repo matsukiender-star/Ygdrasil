@@ -124,7 +124,10 @@ fun DiceRollerDialog(state: AppState) {
     YDialog(
         title = "Tirar dados",
         onDismiss = close,
-        actions = { YButton("Cerrar", onClick = close) },
+        actions = {
+            if (state.platform.multiWindow) YButton("Sacar a una ventana", onClick = { close(); state.diceWindow = true })
+            YButton("Cerrar", onClick = close)
+        },
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
             DiceQuickPanel(state, showTray = true)
