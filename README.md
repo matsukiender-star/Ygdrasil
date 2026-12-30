@@ -10,7 +10,7 @@
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4.20-7f52ff?logo=kotlin&logoColor=white">
   <img alt="Compose Multiplatform" src="https://img.shields.io/badge/Compose_Multiplatform-1.12.1-4285f4?logo=jetpackcompose&logoColor=white">
   <a href="https://github.com/matsukiender-star/Ygdrasil/actions/workflows/compilar.yml"><img alt="Compilar" src="https://github.com/matsukiender-star/Ygdrasil/actions/workflows/compilar.yml/badge.svg"></a>
-  <a href="https://github.com/matsukiender-star/Ygdrasil/releases"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.3.2-c33838"></a>
+  <a href="https://github.com/matsukiender-star/Ygdrasil/releases"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.3.5-c33838"></a>
 </p>
 
 <p align="center">
@@ -42,6 +42,8 @@ Ygdrasil es una sola app para llevar tus campañas de rol sin depender de intern
 
 ## Funciones
 
+- **Libreta como la de Obsidian:** páginas en Markdown que se quedan como archivos `.md` en tu carpeta, con editor por bloques, tablas, plantillas, menciones con `@` y vista de libro.
+- **Modo Mesa:** la sesión escena por escena, con notas rápidas, dados e imágenes a la mano mientras diriges.
 - **Personajes (PJ) con hoja completa:** clases y multiclase, trasfondo, salvaciones y las 18 habilidades, rasgos, conjuros con espacios que se gastan tocándolos, historia con formato y relaciones. Se llena sola [desde un `.json`](docs/wiki/Importar-desde-json.md).
 - **Archivo del jugador (`.ygpj`):** el DM le pasa su personaje al jugador, el jugador lo lleva en su app y lo regresa; antes de guardar se enseña [qué cambió](docs/wiki/Archivo-del-jugador.md).
 - **Relaciones como en StoryCamp:** entre dos fichas, una mutua (línea sólida) y una flecha por cada lado (lo que cada quien siente), con subtipo, intensidad en rombos y ranking por personaje.
@@ -56,15 +58,24 @@ Ygdrasil es una sola app para llevar tus campañas de rol sin depender de intern
 - **A tu gusto:** fondo negro o blanco, tres tamaños, acentos y tonos de fondo, colores por categoría, temas por campaña (Medieval, Steampunk…) y atajos configurables. Contraste mínimo 4.5:1 en todo el texto.
 - **Tus datos son tuyos:** sin internet ni cuentas; cada campaña es una carpeta legible, con respaldo automático al abrirla y exportable en un solo `.ygd`.
 
+### En prueba: la 0.4, dirigir y jugar
+
+La [`v0.4.0-pre`](https://github.com/matsukiender-star/Ygdrasil/releases/tag/v0.4.0-pre) ya se puede probar, pero todavía puede fallar:
+
+- **Combate dentro de la Libreta:** iniciativa, turnos, PG, estados, concentración y daño a varios a la vez.
+- **Constructor de encuentros** con su dificultad según el grupo.
+- **Pantalla de jugadores** en una segunda ventana: a quién le toca y cómo se ve cada quien, sin enseñar los PG.
+- **Panel del grupo** con descansos y salvaciones de muerte.
+
 ## Descarga
 
-Disponible para **Windows**, **Linux** y **Android**. Baja el instalador más reciente desde la página de [releases](https://github.com/matsukiender-star/Ygdrasil/releases).
+Disponible para **Windows**, **Linux** y **Android**. La recomendada es la [**v0.3.5**](https://github.com/matsukiender-star/Ygdrasil/releases/tag/v0.3.5). Las que terminan en `-pre` son de prueba: respalda tus campañas antes de usarlas.
 
 | Sistema | Archivo |
 | --- | --- |
 | Windows | `Ygdrasil-*-windows.exe` |
-| Linux (cualquier distro) | `Ygdrasil-*-linux-x86_64.AppImage` o `.tar.gz` |
-| Linux (Debian / Ubuntu) | `Ygdrasil-*-linux.deb` |
+| Linux (cualquier distro) | `Ygdrasil-*-x86_64.AppImage` o `Ygdrasil-*-linux-x64.tar.gz` |
+| Linux (Debian / Ubuntu) | `ygdrasil_*_amd64.deb` |
 | Android | `Ygdrasil-*-android.apk` |
 
 ## Instalación
@@ -78,7 +89,7 @@ Disponible para **Windows**, **Linux** y **Android**. Baja el instalador más re
 ### Linux
 
 - **AppImage:** dale permiso de ejecución (`chmod +x Ygdrasil-*.AppImage`) y ábrelo directo.
-- **Debian / Ubuntu:** instala el `.deb` con `sudo apt install ./Ygdrasil-*.deb`.
+- **Debian / Ubuntu:** instala el `.deb` con `sudo apt install ./ygdrasil_*_amd64.deb`.
 - **Tarball:** descomprime el `.tar.gz` y ejecuta `Ygdrasil/bin/Ygdrasil`.
 
 ### Android
@@ -110,7 +121,7 @@ La app no entra a ninguna página por su cuenta: solo lee el archivo que tú gua
 | Atajo | Qué hace |
 | --- | --- |
 | `Ctrl+K` | Buscar cualquier ficha |
-| `Ctrl+Z` / `Ctrl+Shift+Z` | Deshacer / Rehacer |
+| `Ctrl+Z` / `Ctrl+Y` | Deshacer / Rehacer |
 | `Ctrl+S` | Guardar ya (también guarda solo) |
 | `Esc` | Cerrar el menú, la ventana, la hoja o la ficha abierta |
 | `@` en notas | Enlazar otra ficha |
@@ -143,15 +154,6 @@ $env:JAVA_HOME="$env:LOCALAPPDATA\Programs\jdk-21"
 - [AGENTS.md](AGENTS.md): reglas para los agentes que trabajan en el repo.
 - [Licencias](docs/LICENCIAS.md): qué contenido y código puede entrar y con qué crédito.
 - [Diseño por etapas](docs/superpowers/specs/2026-11-26-ygdrasil-produccion-design.md) y [planes](docs/superpowers/plans/).
-
-## Publicar una versión
-
-`.github/workflows/compilar.yml` corre las pruebas y genera automáticamente los instaladores para Windows, Linux y Android al subir una etiqueta `v*`:
-
-1. Actualiza `app.version` en `gradle.properties` (por ejemplo `0.2.1`).
-2. Escribe las notas en `notas/v0.2.1.md` (sin `@algo` suelto para evitar menciones en GitHub).
-3. Actualiza el badge de versión arriba en este README.
-4. Crea y sube la etiqueta: `git tag v0.2.1 && git push origin v0.2.1`.
 
 ## Licencia
 

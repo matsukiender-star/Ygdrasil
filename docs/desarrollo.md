@@ -69,7 +69,8 @@ export ANDROID_HOME=~/Android/Sdk
 
 1. `app.version` en `gradle.properties`.
 2. Notas en español en `notas/vX.Y.Z.md`, sin emojis y sin `@algo` suelto (GitHub lo toma como mención).
-3. Merge a `main`, `git tag vX.Y.Z` y `git push origin vX.Y.Z`. Solo con permiso de Matsuki.
+3. Versión recomendada y badge en el `README.md` (en la v0.3.5 se quedó en la 0.3.2).
+4. Merge a `main`, `git tag vX.Y.Z` y `git push origin vX.Y.Z`. Solo con permiso de Matsuki.
 
 ## Contenido de terceros
 
