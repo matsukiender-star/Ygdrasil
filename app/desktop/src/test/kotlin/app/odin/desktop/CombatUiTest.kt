@@ -3,6 +3,8 @@ package app.odin.desktop
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -59,6 +61,16 @@ class CombatUiTest {
         waitForIdle()
     }
 
+    /** El botón «Daño / Cura» de un combatiente: cantidad y qué hacer. */
+    private fun ComposeUiTest.hit(name: String, amount: Int, action: String) {
+        onNode(hasContentDescription("Cambiar PG de $name")).performScrollTo().performClick()
+        waitForIdle()
+        onNode(hasSetTextAction() and androidx.compose.ui.test.isFocused()).performTextInput("$amount")
+        waitForIdle()
+        onAllNodesWithText(action).let { it[it.fetchSemanticsNodes().lastIndex] }.performClick()
+        waitForIdle()
+    }
+
     @Test fun aWholeFightWithTheKeyboard() = runComposeUiTest {
         val s = state()
         setContent { App(s) }
@@ -72,9 +84,9 @@ class CombatUiTest {
         waitForIdle()
         assertEquals("Lobo 1", s.turn())
 
-        enter("Cambiar PG de Nyra", "-5")
+        hit("Nyra", 5, "Daño")
         assertEquals(15, s.hp()["Nyra"])
-        enter("Cambiar PG de Nyra", "+2")
+        hit("Nyra", 2, "Curar")
         assertEquals(17, s.hp()["Nyra"])
         assertEquals(17, s.entry("nyra")!!.stats!!.effectiveHp())
 
@@ -144,6 +156,43 @@ class CombatUiTest {
         onNodeWithText("Siguiente turno").assertDoesNotExist()
     }
 
+    /** Atacar tira todo junto y el daño se le pasa a quien toque con un clic, entero o a la mitad. */
+    @Test fun rolledDamageGoesToTheTargetInOneClick() = runComposeUiTest {
+        val s = state()
+        val wolf = s.entry("wolf")!!
+        s.saveEntry(wolf.copy(stats = wolf.stats!!.copy(attacks = listOf(app.odin.core.Attack("Mordisco", "+4", "1d4+5")))))
+        setContent { App(s) }
+        onNodeWithText("Iniciar combate").performClick()
+        waitForIdle()
+        onNodeWithText("Empezar").performClick()
+        waitForIdle()
+        s.combatUi.inspectId = s.combatUi.current(s.campaign!!)!!.combatants.first { it.name == "Lobo 1" }.id
+        s.toast = null
+        waitForIdle()
+        onNode(hasContentDescription("Atacar con Mordisco")).performScrollTo().performClick()
+        waitForIdle()
+        val rolled = s.combatUi.rolledDamage!!
+        shot("combate-atacar")
+        onNode(hasContentDescription("Aplicar $rolled de daño a Nyra")).performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(20 - rolled, s.hp()["Nyra"])
+        onNode(hasContentDescription("Aplicar la mitad del daño a Nyra")).performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(20 - rolled - rolled / 2, s.hp()["Nyra"])
+
+        // Sin la bandeja a la vista ya no hay daño pendiente que picar por error.
+        s.closeDice()
+        waitForIdle()
+        onNode(hasContentDescription("Cambiar PG de Nyra")).assertExists()
+
+        // Las casillas solo salen al elegir a varios.
+        onNode(hasContentDescription("Marcar a Nyra")).assertDoesNotExist()
+        onNodeWithText("Varios a la vez").performScrollTo().performClick()
+        waitForIdle()
+        onNode(hasContentDescription("Marcar a Nyra")).assertExists()
+        shot("combate-varios")
+    }
+
     @Test fun aFightCanStartAndResumeFromTheNotebook() = runComposeUiTest {
         val s = state()
         s.sessionUi.exitMesa()
@@ -154,6 +203,8 @@ class CombatUiTest {
         waitForIdle()
         assertTrue(s.sessionUi.mesaActive)
         onNodeWithText("Empezar").performClick()
+        waitForIdle()
+        onNode(hasContentDescription("Más opciones del combate")).performScrollTo().performClick()
         waitForIdle()
         onNodeWithText("Pausar").performClick()
         s.sessionUi.exitMesa()
@@ -223,8 +274,8 @@ class CombatUiTest {
         setContent { App(s) }
         onNodeWithText("Iniciar combate").performClick()
         waitForIdle()
-        enter("Cambiar PG de Nyra", "-20")
-        enter("Cambiar PG de Nyra", "-3")
+        hit("Nyra", 20, "Daño")
+        hit("Nyra", 3, "Daño")
         assertEquals(1, s.entry("nyra")!!.player!!.deathSaves.failures)
         onAllNodesWithText("Éxito")[0].performScrollTo().performClick()
         waitForIdle()
@@ -270,9 +321,11 @@ class CombatUiTest {
         setContent { App(s) }
         onNodeWithText("Iniciar combate").performClick()
         waitForIdle()
-        enter("Cambiar PG de Nyra", "-20")
+        hit("Nyra", 20, "Daño")
         // Nyra sale en la pelea y en el panel del grupo; solo el de la pelea abre la ventana de PG.
         onNode(androidx.compose.ui.test.hasText("0/20") and hasClickAction() and !androidx.compose.ui.test.hasText("Nyra")).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText("Temporales y estados").performClick()
         waitForIdle()
         onAllNodes(hasSetTextAction() and hasAnyAncestor(androidx.compose.ui.test.isPopup()))[0].performTextInput("3")
         onNodeWithText("Daño").performClick()
@@ -281,5 +334,168 @@ class CombatUiTest {
         onNodeWithText("Guardar").performClick()
         waitForIdle()
         assertEquals(1, s.entry("nyra")!!.player!!.deathSaves.failures)
+    }
+
+    @Test fun classResourcesAreSpentAtTheTableAndComeBackWithARest() = runComposeUiTest {
+        val s = state()
+        val nyra = s.entry("nyra")!!
+        s.saveEntry(nyra.copy(player = nyra.player!!.copy(resources = listOf(app.odin.core.system.Recurso("rec1", "Ki", "2", listOf("corto", "largo"))))))
+        setContent { App(s) }
+        waitForIdle()
+        shot("mesa-recursos")
+        repeat(3) { onNode(hasContentDescription("Gastar Ki") and hasClickAction()).performScrollTo().performClick(); waitForIdle() }
+        onNodeWithText("Ki 0 de 2").assertExists() // el tercer clic no pasa de cero
+        onNodeWithText("Inspiración").performClick()
+        waitForIdle()
+        assertTrue(s.entry("nyra")!!.player!!.inspired)
+        onNodeWithText("Descanso corto").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText("Ki 2 de 2").assertExists()
+    }
+
+    @Test fun advantageAndTheRulesAreAtHandInMesa() = runComposeUiTest {
+        val s = state()
+        setContent { App(s) }
+        s.roll("Sigilo" to "1d20+3")
+        waitForIdle()
+        val first = s.rolls.single()
+        onNodeWithText("Ventaja").performScrollTo().performClick()
+        waitForIdle()
+        assertTrue(s.rolls.single().total >= first.total)
+        assertEquals(s.rolls.toList(), s.rollLog.toList(), "el historial cambia esa tirada, no agrega otra")
+        mainClock.advanceTimeBy(2000)
+        waitForIdle()
+        shot("mesa-ventaja")
+        s.roll("Daño" to "2d6")
+        waitForIdle()
+        onNodeWithText("Ventaja").assertDoesNotExist()
+
+        onNodeWithText("Reglas").performClick()
+        waitForIdle()
+        shot("reglas")
+        onNode(hasSetTextAction() and androidx.compose.ui.test.hasText("Buscar: cobertura", substring = true).or(hasSetTextAction() and androidx.compose.ui.test.isFocused())).performTextInput("asustado")
+        waitForIdle()
+        onNodeWithText("Asustado").assertExists()
+        onNodeWithText("Mithril").assertDoesNotExist()
+        assertTrue(s.onKey(Key.Escape, ctrl = false, shift = false, alt = false))
+        assertTrue(!s.rulesOpen)
+    }
+
+    @Test fun finishingSharesTheExperienceOfTheFallen() = runComposeUiTest {
+        val s = state()
+        s.update { c -> c.copy(entries = c.entries.map { e ->
+            if (e.id == "nyra") e.copy(player = PlayerProfile(classes = listOf(app.odin.core.ClassLevel("Guerrera", 1)), xp = 260)) else e.copy(stats = e.stats!!.copy(cr = "1/4"))
+        }) }
+        setContent { App(s) }
+        onNodeWithText("Iniciar combate").performClick()
+        onNodeWithText("Empezar").performClick()
+        waitForIdle()
+        hit("Lobo 1", 30, "Daño") // cae uno; el otro huye
+        onNodeWithText("Terminar").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText("Nyra ya alcanza el nivel 2.").assertExists()
+        shot("repartir-px")
+        onNodeWithText("Repartir y terminar").performClick()
+        waitForIdle()
+        assertEquals(310, s.entry("nyra")!!.player!!.xp)
+        assertEquals(app.odin.core.combat.CombatStatus.FINISHED, s.campaign!!.combats.single().status)
+        assertEquals(20, app.odin.core.combat.Rewards.levelFor(355000))
+        assertEquals(1, app.odin.core.combat.Rewards.levelFor(299))
+    }
+
+    @Test fun aResourceIsCreatedInTheSheet() = runComposeUiTest {
+        val s = state()
+        s.sessionUi.exitMesa()
+        s.tab = Tab.PLAYERS
+        s.fullPlayerSheetId = "nyra"
+        setContent { App(s) }
+        waitForIdle()
+        onNodeWithText("Recurso").performScrollTo().performClick()
+        waitForIdle()
+        onNode(hasSetTextAction() and androidx.compose.ui.test.hasText("Furia, Ki…")).performScrollTo().performTextInput("Furia")
+        waitForIdle()
+        shot("hoja-recursos")
+        onNodeWithText("Furia 1 de 1").assertExists()
+        assertEquals(listOf("largo"), s.entry("nyra")!!.player!!.resources.single().recarga)
+    }
+
+    @Test fun anOldRollDoesNotFollowIntoTheCampaign() = runComposeUiTest {
+        val s = state()
+        val c = s.campaign!!
+        setContent { App(s) }
+        s.closeCampaign(); s.diceRollerOpen = true; s.roll("d20" to "1d20")
+        waitForIdle()
+        onNodeWithText("Cerrar").performClick()
+        waitForIdle()
+        s.openCampaign(c)
+        assertTrue(s.rolls.isEmpty() && s.rollLog.size == 1)
+    }
+
+    @Test fun theShelfRollsDiceWithoutACampaign() = runComposeUiTest {
+        val s = state()
+        s.closeCampaign()
+        setContent { App(s) }
+        waitForIdle()
+        onNode(hasContentDescription("Tirar dados") and hasClickAction()).performClick()
+        waitForIdle()
+        onNodeWithText("d20").performClick()
+        waitForIdle()
+        onNodeWithText("Desventaja").performScrollTo().performClick()
+        assertEquals(1, s.rollLog.size)
+        assertEquals(app.odin.core.RollMode.DISADVANTAGE, s.rolls.single().mode)
+    }
+
+    @Test fun mesaStaysAliveWhileLookingElsewhere() = runComposeUiTest {
+        val s = state()
+        setContent { App(s) }
+        waitForIdle()
+        onNode(hasContentDescription("Tramas")).performClick() // un clic desde Mesa (el tablero se anima sin parar y la prueba no acabaría)
+        waitForIdle()
+        assertEquals(Tab.ENTRIES, s.tab)
+        assertTrue(s.sessionUi.mesaActive && !s.sessionUi.mesaShown)
+        onNodeWithText("VOLVER A MESA").performClick() // y un clic de regreso
+        waitForIdle()
+        assertTrue(s.sessionUi.mesaShown)
+
+        // La nota se escribe y se queda a la vista dentro de Mesa.
+        assertTrue(s.onKey(Key.N, ctrl = true, shift = true))
+        waitForIdle()
+        onNode(hasSetTextAction() and androidx.compose.ui.test.isFocused()).performTextInput("el barquero miente")
+        onNode(hasSetTextAction() and androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertEquals("el barquero miente", s.campaign!!.notePad.single().text)
+        s.toast = null
+        onNodeWithText("el barquero miente").performScrollTo()
+        shot("mesa-notas")
+
+        // La barra de PG del grupo abre la calculadora.
+        onNode(hasContentDescription("PG de Nyra")).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText("Curar al máximo").assertExists()
+        shot("grupo-pg")
+    }
+
+    @Test fun codeIsCopiedLiterallyFromMesaWithANotice() = runComposeUiTest {
+        val s = state()
+        val c = s.campaign!!
+        s.openCampaign(c.copy(pages = c.pages.map { it.copy(body = "```\n**Espada** +1\n  daño 1d8\n```\n\n" + it.body) }))
+        s.sessionUi.startPage(s.campaign!!.pages.first())
+        var copied = ""
+        setContent {
+            val base = androidx.compose.ui.platform.LocalClipboardManager.current
+            val spy = object : androidx.compose.ui.platform.ClipboardManager by base { override fun setText(annotatedString: androidx.compose.ui.text.AnnotatedString) { copied = annotatedString.text } }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboardManager provides spy) { App(s) }
+        }
+        waitForIdle()
+        onNodeWithText("Copiar").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals("**Espada** +1\n  daño 1d8", copied)
+        assertEquals("Copiado al portapapeles", s.toast)
+        shot("mesa-codigo")
+    }
+
+    private fun ComposeUiTest.shot(name: String) = System.getProperty("ygd.shots")?.let { dir ->
+        val img = onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().asSkiaBitmap()
+        java.io.File(dir, "$name.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(img).encodeToData()!!.bytes)
     }
 }

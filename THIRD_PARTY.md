@@ -51,4 +51,4 @@ La dificultad por VD contra niveles (`core/combat/Encounters.kt`, capítulo 13 d
 
 ## Contenido de reglas: SRD 5.1
 
-Parte del contenido de reglas (catálogo de armas, armaduras y equipo en `app/shared/src/commonMain/kotlin/app/odin/core/SrdItems.kt`) se basa en el System Reference Document 5.1 de Wizards of the Coast LLC, disponible en https://dnd.wizards.com/resources/systems-reference-document, bajo la licencia Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/legalcode). La traducción al español es propia de Ygdrasil.
+Parte del contenido de reglas (catálogo de armas, armaduras y equipo en `app/shared/src/commonMain/kotlin/app/odin/core/SrdItems.kt`; estados y tablas de consulta en `core/system/Dnd5e2014.kt`, resumidos con textos propios; PX por nivel en `core/combat/Rewards.kt`) se basa en el System Reference Document 5.1 de Wizards of the Coast LLC, disponible en https://dnd.wizards.com/resources/systems-reference-document, bajo la licencia Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/legalcode). La traducción al español es propia de Ygdrasil.

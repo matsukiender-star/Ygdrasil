@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.odin.core.PartyRest
 import app.odin.core.Ability
@@ -42,6 +44,7 @@ import app.odin.core.api.CampaignApi
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
+import app.odin.ui.kit.YTooltip
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.cat
 
@@ -193,6 +196,9 @@ internal fun AbilitiesRead(state: AppState, e: Entry, s: StatBlock) {
     }
 }
 
+/** Cómo acaba la etiqueta de una tirada de daño: con eso la pelea sabe que se le puede pasar a alguien. */
+internal const val DAMAGE_LABEL = ": daño"
+
 @Composable
 internal fun AttacksRead(state: AppState, e: Entry, s: StatBlock) {
     if (s.attacks.isEmpty()) return
@@ -200,8 +206,13 @@ internal fun AttacksRead(state: AppState, e: Entry, s: StatBlock) {
     s.attacks.filter { it.name.isNotBlank() || it.damage.isNotBlank() }.forEach { a ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             YText(a.name.ifBlank { "Ataque" }, style = Yg.type.body)
-            if (DiceFormula.find(a.bonus) != null) RollText(a.bonus, Yg.type.body) { state.roll("${a.name}: ataque" to a.bonus) }
-            if (DiceFormula.find(a.damage) != null) RollText(a.damage, Yg.type.body) { state.roll("${a.name}: daño" to a.damage) }
+            val hits = DiceFormula.find(a.bonus) != null
+            val hurts = DiceFormula.find(a.damage) != null
+            if (hits && hurts) YTooltip("Tira ataque y daño juntos") {
+                YButton("Atacar", { state.roll("${a.name}: ataque" to a.bonus, "${a.name}$DAMAGE_LABEL" to a.damage) }, Modifier.semantics { contentDescription = "Atacar con ${a.name}" })
+            }
+            if (hits) RollText(a.bonus, Yg.type.body) { state.roll("${a.name}: ataque" to a.bonus) }
+            if (hurts) RollText(a.damage, Yg.type.body) { state.roll("${a.name}$DAMAGE_LABEL" to a.damage) }
         }
     }
 }

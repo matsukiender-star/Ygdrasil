@@ -144,11 +144,12 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
             TopBar(state, c)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (state.playerFilePath == null && state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK && state.tab != Tab.SESSIONS && !state.sessionUi.mesaActive) {
+                    if (state.playerFilePath == null && (state.sessionUi.mesaShown || (state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK))) {
                         SideNav(
                             state = state,
                             section = navigationSectionFor(state),
-                            collapsedByDefault = narrow,
+                            // Sesiones y Mesa ya traen sus propios paneles: ahí la navegación empieza plegada.
+                            collapsedByDefault = narrow || state.sessionUi.mesaShown || state.tab == Tab.SESSIONS,
                             onSelect = { section, item -> item.open(state, section) },
                         )
                     }
@@ -156,9 +157,9 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                         state.entry(state.fullPlayerSheetId)?.takeIf { it.category == Category.PLAYER }
                     } else null
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        val shown = if (state.tableView && state.sessionUi.mesaActive) campaign.publicFight() else null
+                        val shown = if (state.tableView && state.sessionUi.mesaShown) campaign.publicFight() else null
                         if (shown != null) app.odin.ui.combat.PlayersFight(shown)
-                        else if (state.sessionUi.mesaActive) app.odin.ui.session.MesaView(state, c) else when (state.tab) {
+                        else if (state.sessionUi.mesaShown) app.odin.ui.session.MesaView(state, c) else when (state.tab) {
                             Tab.BOARD -> BoardScreen(state, c)
                             Tab.PLAYERS -> if (fullSheet != null) {
                                 PlayerSheetScreen(state, c, fullSheet)
@@ -199,7 +200,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                     }
                 }
             }
-            if (!state.tableView && state.playerFilePath == null && state.tab != Tab.NOTEBOOK && !state.sessionUi.mesaActive) {
+            if (!state.tableView && state.playerFilePath == null && state.tab != Tab.NOTEBOOK && !state.sessionUi.mesaShown) {
                 YDivider()
                 BottomBar(state)
             }
@@ -211,8 +212,9 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     state.giveDraft?.let { GiveDialog(state, c, it) }
     state.portraitCropDraft?.let { PortraitCropDialog(state, it) }
     ItemDragGhost(state)
-    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!state.sessionUi.mesaActive && !state.diceRollerOpen && !(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
+    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!state.sessionUi.mesaShown && !state.diceRollerOpen && !(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
     if (state.diceRollerOpen) DiceRollerDialog(state)
+    if (state.rulesOpen) RulesDialog(state, campaign)
     app.odin.ui.session.CloseSessionDialog(state, campaign)
     app.odin.ui.session.QuickNoteOverlay(state)
     state.pendingChanges?.let { ChangesDialog(state, it) }
@@ -233,7 +235,8 @@ private fun TopBar(state: AppState, c: Campaign) {
             Box(Modifier.width(1.dp).height(28.dp).background(YOnBar.copy(alpha = 0.55f)))
             if (state.playerFilePath == null) NavigationMenus(state, Modifier.weight(1f))
             else Spacer(Modifier.weight(1f))
-            if (state.sessionUi.mesaActive || state.tableView) MesaBadge { if (!state.sessionUi.exitMesa()) state.toggleTableView() }
+            if (state.sessionUi.mesaActive && !state.sessionUi.mesaShown) MesaBadge("VOLVER A MESA") { state.sessionUi.showMesa() }
+            else if (state.sessionUi.mesaActive || state.tableView) MesaBadge("MODO MESA") { if (!state.sessionUi.exitMesa()) state.toggleTableView() }
             TopBarActions(state)
         }
     }
@@ -311,7 +314,7 @@ private fun NavigationGroupMenu(group: NavigationGroup, state: AppState) {
         )
         YMenu(open, { open = false }) {
             group.items.forEach { item ->
-                YMenuItem(item.label, { open = false; item.open(state, group.section) }, item.icon, item.isSelected(state, group.section))
+                YMenuItem(item.label, { open = false; item.open(state, group.section) }, item.icon, !state.sessionUi.mesaShown && item.isSelected(state, group.section))
             }
         }
     }
@@ -441,6 +444,7 @@ private fun fanItems(state: AppState): List<FanItem> {
         NavigationSection.TOOLS -> {
             items.add(0, FanItem("Sesión", Icons.Outlined.EventNote, Yg.c.accent) { newSession(state) })
             items += FanItem("Tirar dados", Icons.Outlined.Casino, Yg.c.accent) { state.diceRollerOpen = true }
+            items += FanItem("Reglas", Icons.AutoMirrored.Outlined.MenuBook, Yg.c.accent) { state.rulesOpen = true }
         }
     }
     return items
@@ -459,9 +463,9 @@ internal fun newSession(state: AppState) {
 
 /** Insignia "MODO MESA" de la barra roja (en lugar del aviso flotante). Un clic sale del modo. */
 @Composable
-private fun MesaBadge(onClick: () -> Unit) {
+private fun MesaBadge(label: String, onClick: () -> Unit) {
     Box(
         Modifier.clip(YShape).background(YOnBar.copy(alpha = 0.22f)).border(1.dp, YOnBar, YShape)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
-    ) { YText("MODO MESA", style = Yg.type.label, color = YOnBar, maxLines = 1) }
+    ) { YText(label, style = Yg.type.label, color = YOnBar, maxLines = 1) }
 }

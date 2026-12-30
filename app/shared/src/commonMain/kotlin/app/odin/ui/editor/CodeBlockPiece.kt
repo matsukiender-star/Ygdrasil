@@ -48,6 +48,7 @@ internal fun CodeBlockPiece(
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
+    val clipboard = LocalClipboardManager.current
     if (readOnly) {
         Column(
             modifier
@@ -57,7 +58,10 @@ internal fun CodeBlockPiece(
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (segment.lang.isNotBlank()) YText(segment.lang, style = Yg.type.small, color = colors.muted)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                YText(segment.lang, Modifier.weight(1f), style = Yg.type.small, color = colors.muted)
+                app.odin.ui.kit.YButton("Copiar", { clipboard.setText(AnnotatedString(segment.code)) })
+            }
             BasicText(
                 text = segment.code,
                 style = Yg.type.body.copy(fontFamily = FontFamily.Monospace, color = colors.text),
@@ -66,7 +70,6 @@ internal fun CodeBlockPiece(
         return
     }
 
-    val clipboard = LocalClipboardManager.current
     val langState = remember { TextFieldState(segment.lang) }
     val codeState = remember { TextFieldState(segment.code) }
     LaunchedEffect(segment.code) {

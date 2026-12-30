@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.Settings
@@ -28,6 +29,7 @@ import app.odin.resources.Res
 import app.odin.resources.ygdrasil
 import androidx.compose.ui.graphics.ColorFilter
 import app.odin.ui.AppState
+import app.odin.ui.DiceRollerDialog
 import app.odin.ui.importCampaign
 import app.odin.ui.createCampaign
 import app.odin.ui.kit.YOnBar
@@ -72,6 +74,7 @@ fun ShelfScreen(state: AppState) {
                     maxLines = 1,
                 )
             }
+            YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
             YTopBarIconButton(Icons.Outlined.Settings, "Configuración") { state.settingsOpen = true }
             YTopBarButton("Mi personaje", onClick = { openPlayerFile(state) }, icon = Icons.Outlined.Person)
             YTopBarButton("Importar", onClick = { state.importCampaign() }, icon = Icons.Outlined.Upload)
@@ -125,5 +128,6 @@ fun ShelfScreen(state: AppState) {
     if (trashOpen) {
         TrashDialog(state = state, onDismiss = { trashOpen = false })
     }
+    if (state.diceRollerOpen) DiceRollerDialog(state)
     YToast(state.toast)
 }

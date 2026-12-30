@@ -17,30 +17,38 @@ import app.odin.core.combat.Combat
 import app.odin.core.combat.CombatOps
 import app.odin.core.combat.applyHpText
 import app.odin.core.combat.CombatStatus
+import app.odin.core.combat.Rewards
 import app.odin.core.combat.Combatant
 import app.odin.core.combat.statsOf
 import app.odin.core.effectiveHp
 import app.odin.ui.AppState
+import app.odin.ui.DAMAGE_LABEL
 
 /** Estado del combate que se juega dentro de un bloque Encuentro. Toda escritura pasa por [CombatOps] y se puede deshacer. */
 class CombatUi(private val app: AppState) {
     var openId by mutableStateOf<String?>(null); private set
     /** Marcados para recibir daño o curación juntos. */
     var marked by mutableStateOf<Set<String>>(emptySet()); private set
+    /** Se está eligiendo a varios: solo entonces salen las casillas. */
+    var selecting by mutableStateOf(false); private set
+    fun select(on: Boolean) { selecting = on; marked = emptySet() }
+    /** Lo que se acaba de tirar y todavía está a la vista en la bandeja: el daño por repartir y con cuánto pegó. */
+    val rolledDamage: Int? get() = app.rolls.lastOrNull { it.label.endsWith(DAMAGE_LABEL) }?.total?.takeIf { it > 0 }
+    val rolledAttack: Int? get() = if (rolledDamage == null) null else app.rolls.firstOrNull { it.label.endsWith(": ataque") }?.total
     /** Qué renglón está abierto con sus tiradas; null sigue al que tiene el turno y "" es ninguno. */
     var inspectId by mutableStateOf<String?>(null)
     var adding by mutableStateOf(false)
     /** Segunda ventana con la pelea para los jugadores (solo en computadora). */
     var playersWindow by mutableStateOf(false)
 
-    fun reset() { openId = null; marked = emptySet(); inspectId = null; adding = false; playersWindow = false; buildingId = null }
+    fun reset() { openId = null; select(false); inspectId = null; adding = false; playersWindow = false; buildingId = null; rewardingId = null }
 
     /** El abierto o, si no hay, el que está en curso y luego el más nuevo sin terminar. */
     fun current(c: Campaign): Combat? = c.combats.firstOrNull { it.id == openId }
         ?: c.combats.firstOrNull { it.status == CombatStatus.ACTIVE }
         ?: c.combats.lastOrNull { it.status != CombatStatus.FINISHED }
 
-    fun open(id: String) { openId = id; marked = emptySet(); inspectId = null }
+    fun open(id: String) { openId = id; select(false); inspectId = null }
 
     /** El que se juega en ese bloque, si no ha terminado. */
     fun ofBlock(c: Campaign, blockId: String?): Combat? =
@@ -73,10 +81,19 @@ class CombatUi(private val app: AppState) {
         create(b.title, Blocks.encounterCreatures(b, c), id)
     }
 
-    /** Termina la pelea y deja su bloque como jugado. */
-    fun finish(cb: Combat) {
+    /** Pelea por terminar, con sus PX por repartir. */
+    var rewardingId by mutableStateOf<String?>(null)
+
+    /** Si cayó alguien que da PX, primero se pregunta cómo repartirlos. */
+    fun askToFinish(c: Campaign, cb: Combat) {
+        if (Rewards.earned(cb) > 0 && Rewards.party(c, cb).isNotEmpty()) rewardingId = cb.id else finish(cb)
+    }
+
+    /** Termina la pelea, reparte [xp] entre los PJ y deja su bloque como jugado. */
+    fun finish(cb: Combat, xp: Int = 0) {
+        rewardingId = null
         open(cb.id)
-        change(f = CombatOps::finish)
+        app.update { c -> CombatOps.update(Rewards.share(c, cb, xp), cb.id, CombatOps::finish) }
         app.sessionUi.setMark(cb.blockId ?: return, BlockMark(BlockState.RESOLVED, "${cb.round} ${if (cb.round == 1) "ronda" else "rondas"}"))
     }
 
@@ -137,6 +154,12 @@ class CombatUi(private val app: AppState) {
         notifyChecks(r.checks.map { "${it.name} CD ${it.dc}" })
     }
 
+    /** El daño que se acaba de tirar, a uno solo. */
+    fun applyRolled(who: Combatant, amount: Int) {
+        hit(setOf(who.id), amount, half = false)
+        if (app.campaign?.statsOf(who)?.effectiveHp() == 0) app.notify("${who.name} cae")
+    }
+
     fun heal(amount: Int) {
         val c = app.campaign ?: return
         val id = current(c)?.id ?: return
@@ -150,7 +173,6 @@ class CombatUi(private val app: AppState) {
     }
 
     fun mark(who: Combatant, on: Boolean) { marked = if (on) marked + who.id else marked - who.id }
-    fun clearMarks() { marked = emptySet() }
 
     fun add(entry: Entry, count: Int, grouped: Boolean) {
         val c = app.campaign ?: return

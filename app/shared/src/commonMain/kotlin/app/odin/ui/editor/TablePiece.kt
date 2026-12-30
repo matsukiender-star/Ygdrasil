@@ -43,6 +43,7 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
@@ -86,13 +87,14 @@ internal fun TablePiece(
                 .border(1.dp, colors.line, YShape),
         ) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(colors.surface)) {
-                segment.headers.forEach { header ->
+                segment.headers.forEachIndexed { col, header ->
                     ProsePiece(
                         text = header,
                         readOnly = true,
                         campaign = campaign,
                         onMention = onMention,
                         bold = true,
+                        align = segment.textAlign(col),
                         modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, colors.line).padding(8.dp),
                     )
                 }
@@ -105,6 +107,7 @@ internal fun TablePiece(
                             readOnly = true,
                             campaign = campaign,
                             onMention = onMention,
+                            align = segment.textAlign(col),
                             modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, colors.line).padding(8.dp),
                         )
                     }
@@ -185,6 +188,7 @@ internal fun TablePiece(
                             val nextHeaders = segment.headers.toMutableList().also { it[col] = next }
                             onChange(nextHeaders, segment.alignments, segment.rows)
                         },
+                        align = segment.textAlign(col),
                         modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, colors.line).padding(8.dp),
                     )
                 }
@@ -217,6 +221,7 @@ internal fun TablePiece(
                                 }
                                 onChange(segment.headers, segment.alignments, nextRows)
                             },
+                            align = segment.textAlign(col),
                             modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, colors.line).padding(8.dp),
                         )
                     }
@@ -267,6 +272,12 @@ internal fun TablePiece(
     }
 }
 
+private fun Segment.Table.textAlign(col: Int): TextAlign = when (alignments.getOrNull(col)) {
+    TableAlign.CENTER -> TextAlign.Center
+    TableAlign.RIGHT -> TextAlign.End
+    else -> TextAlign.Start
+}
+
 @Composable
 private fun TableCellField(
     value: String,
@@ -278,6 +289,7 @@ private fun TableCellField(
     onExitDown: () -> Unit,
     onRightClick: (IntOffset) -> Unit,
     onValueChange: (String) -> Unit,
+    align: TextAlign,
     modifier: Modifier,
 ) {
     val colors = Yg.c
@@ -334,6 +346,7 @@ private fun TableCellField(
         textStyle = Yg.type.body.copy(
             color = colors.text,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            textAlign = align,
         ),
         cursorBrush = SolidColor(colors.accent),
         onTextLayout = mentions.onTextLayout,

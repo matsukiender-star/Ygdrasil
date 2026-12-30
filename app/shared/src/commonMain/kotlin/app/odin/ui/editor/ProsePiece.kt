@@ -55,6 +55,23 @@ import app.odin.ui.kit.cat
 /** Rango exacto de la consulta `@...` justo antes del cursor (nunca al final del bloque). */
 internal data class MentionTrigger(val start: Int, val end: Int, val query: String)
 
+/** Dónde está dibujado el texto de un párrafo, para poner junto al cursor los menús `/` y `@`. */
+internal class ProseCaret {
+    var layout by mutableStateOf<TextLayoutResult?>(null)
+
+    /** Los símbolos escondidos cambian las columnas pero no los renglones: se busca el renglón y, en él, la columna. */
+    fun at(text: String, offset: Int): IntOffset {
+        val l = layout ?: return IntOffset.Zero
+        val shown = l.layoutInput.text.text
+        val before = text.take(offset)
+        var start = 0
+        repeat(before.count { it == '\n' }) { start = shown.indexOf('\n', start).let { if (it < 0) start else it + 1 } }
+        val end = shown.indexOf('\n', start).let { if (it < 0) shown.length else it }
+        val r = l.getCursorRect((start + before.length - (before.lastIndexOf('\n') + 1)).coerceAtMost(end))
+        return IntOffset(r.left.toInt(), r.top.toInt())
+    }
+}
+
 /** Rango exacto de un comando `/...` en la línea actual del cursor. */
 internal data class SlashTrigger(val lineStart: Int, val lineEnd: Int, val query: String)
 
@@ -208,6 +225,7 @@ internal fun ProsePiece(
     campaign: Campaign? = null,
     onMention: (String) -> Unit = {},
     bold: Boolean = false,
+    align: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start,
     focusRequester: FocusRequester = remember { FocusRequester() },
     pendingSelection: TextRange? = null,
     onPendingSelectionConsumed: () -> Unit = {},
@@ -226,12 +244,14 @@ internal fun ProsePiece(
     /** Ayuda en gris si el párrafo está vacío: con el cursor encima, o siempre si [hintAlways]. */
     hint: String? = null,
     hintAlways: Boolean = false,
+    caret: ProseCaret? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Yg.c
     val baseStyle = Yg.type.body.copy(
         color = colors.text,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        textAlign = align,
     )
 
     if (readOnly) {
@@ -498,7 +518,7 @@ internal fun ProsePiece(
         textStyle = baseStyle,
         cursorBrush = SolidColor(colors.accent),
         outputTransformation = outputTransform,
-        onTextLayout = { getLayout -> textLayout = getLayout() },
+        onTextLayout = { getLayout -> textLayout = getLayout(); caret?.layout = textLayout },
         decorator = { inner ->
             androidx.compose.foundation.layout.Box {
                 if (hint != null && state.text.isEmpty() && (focused || hintAlways)) {

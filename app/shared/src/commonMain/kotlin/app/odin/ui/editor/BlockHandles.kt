@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusProperties
@@ -147,21 +150,26 @@ internal fun paragraphRanges(raw: String): List<IntRange> {
 
 /** Texto que queda al escribir [typed] en el párrafo vacío pendiente que vive en [at]. */
 internal fun insertNewParagraph(markdown: String, at: Int, typed: String): String =
-    markdown.substring(0, at) + "\n\n" + typed + markdown.substring(at)
+    markdown.substring(0, at).let { before ->
+        val after = markdown.substring(at)
+        // Una tabla o caja puede tener el texto pegado abajo con un solo salto: sin otro más, se juntaría con lo nuevo.
+        val glued = after.length > 1 && after[0] == '\n' && after[1] != '\n'
+        before + "\n\n" + typed + (if (glued) "\n" else "") + after
+    }
 
 /**
- * Fila con manita para arrastrar y botones Subir / Bajar / Borrar (sin robar foco)
+ * Fila con manita para arrastrar y botones Agregar abajo / Subir / Bajar / Borrar (sin robar foco)
  * para el modo Bloques (`showBlockHandles = true`).
  */
 @Composable
 internal fun BlockHandleRow(
-    blockKey: Any,
     active: Boolean,
     dragOffsetY: Float,
     onHeight: (Int) -> Unit,
     onDragStart: () -> Unit,
     onDragBy: (Float) -> Unit,
     onDragEnd: () -> Unit,
+    onAddBelow: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onDelete: () -> Unit,
@@ -171,6 +179,10 @@ internal fun BlockHandleRow(
     val rowSrc = remember { MutableInteractionSource() }
     val rowHovered by rowSrc.collectIsHoveredAsState()
     val noFocus = Modifier.focusProperties { canFocus = false }
+    // El gesto sigue vivo mientras los bloques cambian de lugar, así que lee siempre lo último y nunca se reinicia a medias.
+    val start by rememberUpdatedState(onDragStart)
+    val move by rememberUpdatedState(onDragBy)
+    val end by rememberUpdatedState(onDragEnd)
     Row(
         Modifier
             .fillMaxWidth()
@@ -182,15 +194,15 @@ internal fun BlockHandleRow(
         Box(
             Modifier
                 .padding(top = 4.dp)
-                .pointerInput(blockKey) {
+                .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = { onDragStart() },
+                        onDragStart = { start() },
                         onDrag = { change, amount ->
                             change.consume()
-                            onDragBy(amount.y)
+                            move(amount.y)
                         },
-                        onDragEnd = { onDragEnd() },
-                        onDragCancel = { onDragEnd() },
+                        onDragEnd = { end() },
+                        onDragCancel = { end() },
                     )
                 },
         ) {
@@ -201,11 +213,12 @@ internal fun BlockHandleRow(
         }
         Row(
             noFocus.alpha(if (active || rowHovered) 1f else 0.45f),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            YIconButton(Icons.Outlined.KeyboardArrowUp, "Subir bloque", onMoveUp, noFocus)
-            YIconButton(Icons.Outlined.KeyboardArrowDown, "Bajar bloque", onMoveDown, noFocus)
-            YIconButton(Icons.Outlined.Close, "Borrar bloque", onDelete, noFocus)
+            YIconButton(Icons.Outlined.Add, "Agregar bloque abajo", onAddBelow, noFocus.size(26.dp))
+            YIconButton(Icons.Outlined.KeyboardArrowUp, "Subir bloque", onMoveUp, noFocus.size(26.dp))
+            YIconButton(Icons.Outlined.KeyboardArrowDown, "Bajar bloque", onMoveDown, noFocus.size(26.dp))
+            YIconButton(Icons.Outlined.Close, "Borrar bloque", onDelete, noFocus.size(26.dp))
         }
     }
 }

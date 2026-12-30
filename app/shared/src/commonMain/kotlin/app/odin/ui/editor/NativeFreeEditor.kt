@@ -448,8 +448,10 @@ internal fun NativeFreeEditor(
                                 val lead = ProseBoundary.leadingStripLength(seg.raw, hasPrevSpecial)
                                 val activeSlash = slashState?.takeIf { it.first == idx }?.second
                                 val slashOptions = if (activeSlash != null) filterSlashOptions(activeSlash.query) else emptyList()
+                                val caret = remember { ProseCaret() }
                                 Box {
                                     ProsePiece(
+                                        caret = caret,
                                         text = display,
                                         hint = "Escribe. / para insertar un bloque, @ para mencionar una ficha.",
                                         hintAlways = renderSegments.size == 1,
@@ -569,6 +571,7 @@ internal fun NativeFreeEditor(
                                         SlashMenuPopup(
                                             options = slashOptions,
                                             highlightedIndex = slashHighlight.coerceIn(0, slashOptions.lastIndex),
+                                            anchorOffsetPx = caret.at(display, activeSlash.lineStart),
                                             onPick = { opt -> applySlashOption(idx, activeSlash, opt) },
                                             onDismiss = { slashState = null; slashHighlight = 0 },
                                         )
@@ -578,6 +581,7 @@ internal fun NativeFreeEditor(
                                         MentionSearchPopup(
                                             campaign = campaign,
                                             query = activeTrig.query,
+                                            anchorOffsetPx = caret.at(display, activeTrig.start),
                                             onPick = { entry ->
                                                 val insert = "@[${entry.name}](${entry.id}) "
                                                 val s = activeTrig.start.coerceIn(0, display.length)
@@ -648,6 +652,11 @@ internal fun NativeFreeEditor(
                         active = cursor.segmentIndex == idx,
                         onApply = { md, event -> applyMarkdown(md, userEvent = event) },
                         onDeleteSegment = { deleteSegment(idx) },
+                        onAddBelow = {
+                            pendingEmptyAt = seg.endExclusive
+                            cursor = PieceCursor(idx + 1, 0)
+                            pendingFocusIndex = idx + 1
+                        },
                         content = pieceContent,
                     )
                 } else {

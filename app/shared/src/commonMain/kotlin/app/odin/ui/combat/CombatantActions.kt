@@ -49,11 +49,14 @@ internal fun CombatantActions(state: AppState, c: Campaign, who: Combatant) {
             if (state.entry(who.entryId) != null) YButton("Ver ficha", { state.openEntryId = who.entryId })
         }
         when (section) {
-            Section.STATES -> if (stats != null) FlowRow {
-                c.rules.combate.estados.forEach { s ->
-                    val on = s.nombre in stats.conditions
-                    Seal(s.nombre, if (on) colors.danger else colors.muted, selected = on) { ui.changeStats(who) { it.toggleCondition(s.nombre) } }
+            Section.STATES -> if (stats != null) {
+                FlowRow {
+                    c.rules.combate.estados.forEach { s ->
+                        val on = s.nombre in stats.conditions
+                        Seal(s.nombre, if (on) colors.danger else colors.muted, selected = on) { ui.changeStats(who) { it.toggleCondition(s.nombre) } }
+                    }
                 }
+                c.rules.combate.estados.filter { it.nombre in stats.conditions && it.texto.isNotBlank() }.forEach { YText("${it.nombre}: ${it.texto}", style = Yg.type.small) }
             }
             Section.TRAITS -> if (stats != null) TraitsRead(stats)
             Section.MORE -> {

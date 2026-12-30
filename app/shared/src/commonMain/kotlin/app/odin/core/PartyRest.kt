@@ -3,6 +3,7 @@ package app.odin.core
 import app.odin.core.system.Formula
 import app.odin.core.system.FormulaEnv
 import app.odin.core.system.FormulaFunction
+import app.odin.core.system.Recurso
 import app.odin.core.system.SystemTemplate
 import app.odin.core.system.computeFor
 import app.odin.core.system.rules
@@ -17,8 +18,20 @@ object PartyRest {
 
     // ---- consulta de recursos ----
 
+    const val HIT_DICE = "dados_golpe"
+    const val INSPIRATION = "inspiracion"
+
+    /** Lo que se cuenta con usos en la mesa: los recursos de la plantilla con máximo y los propios del PJ. Dados de golpe e inspiración van aparte. */
+    fun counters(rules: SystemTemplate, entry: Entry): List<Recurso> =
+        (rules.recursos + entry.player?.resources.orEmpty())
+            .filter { it.id != HIT_DICE && it.id != INSPIRATION && it.maximo.isNotBlank() && it.nombre.isNotBlank() }
+
     /** Máximo del recurso [resourceId] según la plantilla o `entry.sheet["<id>.max"]`, o null si no tiene tope. */
     fun resourceMax(rules: SystemTemplate, entry: Entry, resourceId: String): Int? {
+        entry.player?.resources?.firstOrNull { it.id == resourceId }?.let { own ->
+            // El máximo lo escribe la persona: si no se entiende, vale 0 en lugar de tirar la pantalla.
+            return runCatching { floor(evalFormula(rules, entry, own.maximo)).toInt() }.getOrDefault(0).coerceAtLeast(0)
+        }
         val def = rules.recursos.firstOrNull { it.id == resourceId }
         if (def != null && def.maximo.isNotBlank()) {
             return floor(evalFormula(rules, entry, def.maximo)).toInt().coerceAtLeast(0)
@@ -158,7 +171,7 @@ object PartyRest {
         entryId: String,
         rollResult: Int,
         now: Long,
-        resourceId: String = "dados_golpe",
+        resourceId: String = HIT_DICE,
         rules: SystemTemplate = c.rules,
     ): Campaign {
         val afterSpend = spendResource(c, entryId, resourceId, 1, now, rules)
@@ -183,7 +196,7 @@ object PartyRest {
 
         // Combinar recargas declaradas en recursos con las devoluciones explícitas del descanso (las del descanso ganan).
         val recoveries = LinkedHashMap<String, String>()
-        for (r in rules.recursos) {
+        for (r in rules.recursos + player.resources) {
             if (restId in r.recarga) recoveries[r.id] = "todo"
         }
         for (rec in descanso.devuelve) {

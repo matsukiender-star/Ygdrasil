@@ -22,6 +22,7 @@ import app.odin.core.Category
 import app.odin.core.Dice
 import app.odin.core.DiceFormula
 import app.odin.core.DiceRoll
+import app.odin.core.RollMode
 import app.odin.core.Entry
 import app.odin.core.InventoryOps
 import app.odin.core.NpcGenerator
@@ -122,7 +123,11 @@ class AppState(
 
     var campaign by mutableStateOf<Campaign?>(null)
         private set
-    var tab by mutableStateOf(Tab.BOARD)
+    private var _tab by mutableStateOf(Tab.BOARD)
+    /** Ir a cualquier sección deja la Mesa en curso atrás, sin terminarla: se vuelve con «Volver a Mesa» o Ctrl+E. */
+    var tab: Tab
+        get() = _tab
+        set(v) { _tab = v; sessionUi.hideMesa() }
     val notebook = NotebookState(this)
     val nav = NavHistory(this)
     private var _openEntryId by mutableStateOf<String?>(null)
@@ -181,6 +186,7 @@ class AppState(
     fun openCampaign(c: Campaign) {
         campaign = c
         campaignInfoOpen = false
+        closeDice()
         // Un respaldo al abrir: si algo sale mal en la sesión, está la campaña como estaba (se guardan los 10 más nuevos).
         if (playerFilePath == null) {
             val failed = runCatching { repo.backup(c.id) }.onFailure { notify("No se pudo hacer el respaldo: ${it.message}") }.isFailure
@@ -227,6 +233,7 @@ class AppState(
         campaign = null
         playerFilePath = null
         requestedGeneratorKind = null
+        closeDice()
         sessionUi.reset()
         combatUi.reset()
         openEntryId = null
@@ -410,7 +417,7 @@ class AppState(
         ShortcutAction.UNDO -> true.also { undoLast() }
         ShortcutAction.REDO -> true.also { redoLast() }
         ShortcutAction.SAVE -> true.also { notify(if (flush()) "Guardado" else lastError ?: "No se pudo guardar") }
-        ShortcutAction.ROLL -> (campaign != null).also { if (it) diceRollerOpen = true }
+        ShortcutAction.ROLL -> (!settingsOpen).also { if (it) diceRollerOpen = true }
         ShortcutAction.TABLE -> (campaign != null).also { if (it) toggleTableView() }
         ShortcutAction.HELP -> (campaign != null).also { if (it) shortcutsOpen = true }
         ShortcutAction.PREV_BLOCK -> combatUi.step(-1) || sessionUi.move(-1) || (tab == Tab.NOTEBOOK && notebook.moveBlock(-1))
@@ -421,7 +428,7 @@ class AppState(
         ShortcutAction.BOLD, ShortcutAction.ITALIC, ShortcutAction.STRIKETHROUGH -> tab == Tab.NOTEBOOK && notebook.format(action)
         ShortcutAction.BACK -> campaign != null && nav.back()
         ShortcutAction.FORWARD -> campaign != null && nav.forward()
-        ShortcutAction.PASTE_IMAGE -> sessionUi.mesaActive && !sessionUi.quickNoteOpen && !diceRollerOpen && !searchOpen && !settingsOpen && openEntryId == null && sessionUi.pasteMesaImage()
+        ShortcutAction.PASTE_IMAGE -> sessionUi.mesaShown && !sessionUi.quickNoteOpen && !diceRollerOpen && !searchOpen && !settingsOpen && openEntryId == null && sessionUi.pasteMesaImage()
         null -> false
     }
 
@@ -436,7 +443,7 @@ class AppState(
         fullPlayerSheetId != null && tab == Tab.PLAYERS -> true.also { fullPlayerSheetId = null }
         tab == Tab.NOTEBOOK && notebook.closeInspect() -> true
         openEntryId != null -> true.also { openEntryId = null }
-        sessionUi.mesaActive -> sessionUi.exitMesa()
+        sessionUi.mesaShown -> sessionUi.exitMesa()
         campaignInfoOpen -> true.also { campaignInfoOpen = false }
         else -> false
     }
@@ -481,6 +488,9 @@ class AppState(
     /** Lo último que se tiró (lo enseña la bandeja de dados) y el historial de la sesión, lo más nuevo primero. */
     var rolls by mutableStateOf<List<DiceRoll>>(emptyList())
     var diceRollerOpen by mutableStateOf(false)
+    var rulesOpen by mutableStateOf(false)
+    /** Cierra la ventana de dados con su bandeja: si no, la tirada vieja salía otra vez abajo, en la campaña. */
+    fun closeDice() { diceRollerOpen = false; rolls = emptyList() }
     var rollSeq by mutableStateOf(0)
         private set
     val rollLog = mutableStateListOf<DiceRoll>()
@@ -493,6 +503,15 @@ class AppState(
         rollSeq++
         rollLog.addAll(0, rs)
         while (rollLog.size > 100) rollLog.removeAt(rollLog.lastIndex)
+    }
+
+    /** Le pone ventaja o desventaja a lo último que se tiró; en el historial cambia esa misma tirada, no agrega otra. */
+    fun rollWith(mode: RollMode) {
+        val next = rolls.map { it.with(mode) }
+        if (next == rolls) return
+        if (rollLog.take(rolls.size) == rolls) next.forEachIndexed { i, r -> rollLog[i] = r }
+        rolls = next
+        rollSeq++
     }
 
     fun notify(text: String) {

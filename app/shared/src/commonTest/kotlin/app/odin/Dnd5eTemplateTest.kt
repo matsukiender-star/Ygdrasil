@@ -1,5 +1,6 @@
 package app.odin
 
+import app.odin.core.system.rules
 import app.odin.core.Ability
 import app.odin.core.Category
 import app.odin.core.ClassLevel
@@ -55,5 +56,17 @@ class Dnd5eTemplateTest {
         assertEquals("PG", t.term("hp").corto)
         assertEquals("VD", t.term("cr").corto)
         assertEquals(18, t.habilidades.size)
+    }
+
+    @Test
+    fun everyConditionExplainsItselfAndTheReferenceIsSearchable() {
+        val t = app.odin.core.Campaign("c", "C").rules
+        assertEquals(app.odin.core.standardConditions, t.combate.estados.map { it.nombre })
+        assertEquals(emptyList(), t.combate.estados.filter { it.texto.isBlank() }.map { it.nombre })
+        fun find(q: String) = app.odin.ui.rulesFor(t, q).associate { it.titulo to it.renglones.map { r -> r.nombre } }
+        assertEquals(listOf("Caída"), find("caida")["Entorno"]) // sin acento también
+        assertEquals(3, find("COBERTURA").getValue("Cobertura").size) // por el título sale la tabla completa
+        assertEquals(emptyMap(), find("zzz"))
+        assertEquals(t.referencia.size + 1, find("").size)
     }
 }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.odin.ui.session
 
 import androidx.compose.foundation.Image
@@ -7,10 +9,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -74,6 +76,8 @@ fun MesaView(state: AppState, c: Campaign) {
     val curStep = play.getOrNull(ui.cur)
     val session = c.sessions.firstOrNull { it.id == ui.mesaSessionId }
     val listState = rememberLazyListState()
+    // El atajo de nota rápida abre el panel; ahí la casilla toma el cursor.
+    LaunchedEffect(ui.quickNoteOpen) { if (ui.quickNoteOpen) rightOpen = true }
     LaunchedEffect(ui.cur, steps.size) {
         val i = steps.indexOfFirst { it.id != null && it.id == curStep?.id }
         if (i >= 0) listState.animateScrollToItem((i - 1).coerceAtLeast(0))
@@ -128,7 +132,7 @@ private fun Header(
         }
         YText(title, style = Yg.type.heading, modifier = Modifier.weight(1f), maxLines = 1)
         Clock(ui.startedAt)
-        YButton("Nota rápida", { ui.quickNoteOpen = true })
+        YButton("Reglas", { state.rulesOpen = true })
         YButton("Salir de Mesa", { ui.exitMesa() })
         if (LocalWidePanes.current) {
             YIconButton(Icons.Outlined.Info, if (rightOpen) "Plegar panel" else "Mostrar panel", onToggleRight)
@@ -242,9 +246,16 @@ private fun Right(state: AppState, ui: SessionUi, c: Campaign) {
     val images = ui.mesaImages(c)
     Column(Modifier.fillMaxSize().background(colors.surface).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!state.tableView) PartyPanel(state, c)
+        if (!state.tableView) {
+            YText("NOTAS", style = Yg.type.label, color = colors.muted)
+            app.odin.ui.notebook.QuickNotes(state, c)
+            YDivider()
+        }
         YText("DADOS", style = Yg.type.label, color = colors.muted)
-        YButton("Tirar dados", { state.diceRollerOpen = true })
-        DiceTray(state, Modifier.fillMaxWidth().height(160.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            YButton("Tirar dados", { state.diceRollerOpen = true })
+        }
+        DiceTray(state, Modifier.fillMaxWidth())
         YDivider()
         YText("IMÁGENES", style = Yg.type.label, color = colors.muted)
         YButton("Pegar imagen", { ui.pasteMesaImage() }, icon = Icons.Outlined.ContentPaste)

@@ -83,7 +83,7 @@ internal fun filterMentionCandidates(
 }
 
 /** Posiciona el popup justo debajo del cursor (o arriba si no cabe), sin tapar la línea que se escribe. */
-private class BelowCursorProvider(private val cursorOffsetPx: IntOffset, private val maxHeightPx: Int) : PopupPositionProvider {
+internal class BelowCursorProvider(private val cursorOffsetPx: IntOffset, private val maxHeightPx: Int) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,

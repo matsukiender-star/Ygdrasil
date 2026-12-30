@@ -19,12 +19,11 @@ import app.odin.core.nowMillis
 import app.odin.core.system.computeFor
 import app.odin.core.system.rules
 import app.odin.ui.AppState
-import app.odin.ui.HpBar
+import app.odin.ui.PlayerHp
 import app.odin.ui.NumberBox
+import app.odin.ui.ResourceCounters
 import app.odin.ui.kit.*
 import app.odin.ui.termShort
-
-private const val HIT_DICE = "dados_golpe"
 
 /** El grupo a la mano en Mesa: defensas, PG, dados de golpe y descansos para todos. */
 @Composable
@@ -51,17 +50,17 @@ private fun Member(state: AppState, c: Campaign, e: Entry) {
     var spending by remember { mutableStateOf(false) }
     val passive = c.rules.derivados.firstOrNull { it.id == "percepcion_pasiva" }?.let { d -> c.rules.computeFor(e)[d.id]?.toInt()?.let { "${d.nombre} $it" } }
     val spellDc = e.player?.spellcasting?.let { s -> s.saveDc ?: s.classes.firstNotNullOfOrNull { it.saveDc } }?.let { "CD de conjuros $it" }
-    val dice = PartyRest.resourceMax(c.rules, e, HIT_DICE)?.takeIf { it > 0 }
-    val left = PartyRest.resourceRemaining(c.rules, e, HIT_DICE) ?: 0
+    val dice = PartyRest.resourceMax(c.rules, e, PartyRest.HIT_DICE)?.takeIf { it > 0 }
+    val left = PartyRest.resourceRemaining(c.rules, e, PartyRest.HIT_DICE) ?: 0
     Column(Modifier.fillMaxWidth().background(colors.bg, YShape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { state.openEntryId = e.id }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             YText(e.name, Modifier.weight(1f), style = Yg.type.heading, maxLines = 1)
-            YText("${stats.effectiveHp()}/${stats.hitPoints}", style = Yg.type.label)
         }
-        HpBar(stats, height = 6.dp)
+        PlayerHp(state, e)
         YText(listOfNotNull("${termShort("ac")} ${stats.armorClass}", passive, spellDc).joinToString(" · "), style = Yg.type.small, color = colors.muted)
         if (stats.conditions.isNotEmpty()) YText(stats.conditions.joinToString(" · "), style = Yg.type.small, color = colors.danger)
         DeathSavesRow(state, e)
+        ResourceCounters(state, c, e)
         if (dice != null && stats.effectiveHp() in 1 until stats.hitPoints) YButton("Dado de golpe ($left de $dice)", { spending = true }, enabled = left > 0)
     }
     if (spending) HitDieDialog(e.name, { spending = false }) { hp ->

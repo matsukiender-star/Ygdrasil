@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Layers
@@ -33,16 +34,20 @@ data class NavigationItem(
     val tab: Tab? = null,
     val category: Category? = null,
     val catalogAll: Boolean = false,
+    /** Abre una ventana encima en vez de llevar a otra sección. */
+    val action: ((AppState) -> Unit)? = null,
 ) {
     fun isSelected(state: AppState, section: NavigationSection): Boolean = when {
         category != null -> state.tab == Tab.ENTRIES && !state.catalogAll &&
             state.entriesCategory == category && navigationSectionFor(state) == section
+        action != null -> false
         catalogAll -> state.tab == Tab.ENTRIES && state.catalogAll && navigationSectionFor(state) == section
         tab == Tab.ENTRIES -> state.tab == Tab.ENTRIES && state.catalogAll && navigationSectionFor(state) == section
         else -> state.tab == tab
     }
 
     fun open(state: AppState, section: NavigationSection) {
+        action?.let { return it(state) }
         state.navigationSection = section
         when {
             category != null -> {
@@ -113,6 +118,7 @@ internal val navigationGroups = listOf(
             NavigationItem("Calendario", Icons.Outlined.CalendarMonth, tab = Tab.TIME),
             NavigationItem("Línea de tiempo", Icons.Outlined.Timeline, tab = Tab.TIMELINE),
             NavigationItem("Sesiones", Icons.Outlined.EventNote, tab = Tab.SESSIONS),
+            NavigationItem("Reglas", Icons.Outlined.Gavel, action = { it.rulesOpen = true }),
             NavigationItem("Notas", categoryIcons.getValue(Category.NOTE), category = Category.NOTE),
             NavigationItem("Biblioteca", Icons.AutoMirrored.Outlined.MenuBook, tab = Tab.LIBRARY),
             NavigationItem("Generadores", tabIcons.getValue(Tab.GENERATORS), tab = Tab.GENERATORS),

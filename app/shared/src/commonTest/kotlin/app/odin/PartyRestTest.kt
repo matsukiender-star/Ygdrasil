@@ -11,6 +11,7 @@ import app.odin.core.PlayerProfile
 import app.odin.core.Spellcasting
 import app.odin.core.StatBlock
 import app.odin.core.effectiveHp
+import app.odin.core.system.Recurso
 import app.odin.core.system.SystemRegistry
 import app.odin.core.system.rules
 import app.odin.core.withCategory
@@ -48,6 +49,31 @@ class PartyRestTest {
 
     private fun campaign(vararg entries: Entry) = Campaign("c1", "Campaña", entries = entries.toList())
     private fun Entry.hp() = stats!!.effectiveHp()
+
+    @Test
+    fun ownResourcesCountAndRechargeWithTheirRest() {
+        val own = listOf(
+            Recurso("rec1", "Ki", "3", listOf("corto", "largo")),
+            Recurso("rec2", "Furia", "2", listOf("largo")),
+            Recurso("rec3", "Rota", "3 +* x"),
+        )
+        val e = pj(level = 3).let { it.copy(player = it.player!!.copy(resources = own, inspired = true)) }
+        var c = campaign(e)
+        fun left(id: String) = PartyRest.resourceRemaining(c.rules, c.entries.single(), id)
+        assertEquals(listOf("Ki", "Furia", "Rota"), PartyRest.counters(c.rules, e).map { it.nombre })
+        assertEquals(0, left("rec3"))
+        c = PartyRest.spendResource(c, "pj1", "rec1", 2, 1)
+        c = PartyRest.spendResource(c, "pj1", "rec2", 2, 1)
+        assertFailsWith<IllegalArgumentException> { PartyRest.spendResource(c, "pj1", "rec2", 1, 1) }
+        c = PartyRest.rest(c, "pj1", "corto", 2)
+        assertEquals(3, left("rec1"))
+        assertEquals(0, left("rec2"))
+        c = PartyRest.rest(c, "pj1", "largo", 3)
+        assertEquals(2, left("rec2"))
+        assertTrue(c.entries.single().player!!.inspired) // un descanso no quita la inspiración
+        // Se guardan y se leen igual.
+        assertEquals(c.entries.single(), Json.decodeFromString(Entry.serializer(), Json.encodeToString(Entry.serializer(), c.entries.single())))
+    }
 
     @Test
     fun spendAndRestoreResourcesAndInspiration() {

@@ -2,6 +2,8 @@ package app.odin
 
 import app.odin.core.Dice
 import app.odin.core.DiceFormula
+import app.odin.core.DiceRoll
+import app.odin.core.RollMode
 import app.odin.core.DistanceUnit
 import app.odin.core.RollHistory
 import kotlin.random.Random
@@ -20,6 +22,25 @@ class DiceTest {
         assertEquals(DiceFormula(listOf(1 to 20), 2), DiceFormula.parse("+2"))
         assertEquals(DiceFormula(listOf(8 to 6), 0), DiceFormula.parse("8d6"))
         assertEquals("2d6+3", DiceFormula.parse("2d6+3").toString())
+    }
+
+    @Test
+    fun advantageKeepsTheBestAndDisadvantageTheWorstOfTheSameTwoDice() {
+        val plain = DiceRoll("Sigilo", DiceFormula.parse("1d20+3")!!, listOf(20 to 9), 12)
+        val adv = plain.with(RollMode.ADVANTAGE, Random(1))
+        val other = if (adv.dice.single().second == 9) adv.dropped!! else adv.dice.single().second
+        assertEquals(maxOf(9, other) + 3, adv.total)
+        assertEquals(minOf(9, other), adv.dropped)
+        val dis = adv.with(RollMode.DISADVANTAGE)
+        assertEquals(minOf(9, other) + 3, dis.total)
+        assertEquals(adv, dis.with(RollMode.ADVANTAGE))
+        assertEquals(adv, adv.with(RollMode.ADVANTAGE))
+        // El daño y las tiradas de varios d20 no llevan ventaja.
+        val damage = Dice.roll("Daño", DiceFormula.parse("2d6+3")!!)
+        assertEquals(damage, damage.with(RollMode.ADVANTAGE))
+        // De mil, la ventaja nunca queda por debajo del primer dado.
+        val rnd = Random(7)
+        repeat(1000) { val r = Dice.roll("", DiceFormula.parse("1d20")!!, rnd); assertTrue(r.with(RollMode.ADVANTAGE, rnd).total >= r.total) }
     }
 
     @Test

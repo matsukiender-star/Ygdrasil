@@ -120,7 +120,7 @@ private fun RollHistoryRow(roll: DiceRoll) {
 /** Ventana de tirar dados: botones d4–d100, fórmula con Enter, bandeja 3D e historial de la sesión. */
 @Composable
 fun DiceRollerDialog(state: AppState) {
-    val close = { state.diceRollerOpen = false }
+    val close = { state.closeDice() }
     YDialog(
         title = "Tirar dados",
         onDismiss = close,

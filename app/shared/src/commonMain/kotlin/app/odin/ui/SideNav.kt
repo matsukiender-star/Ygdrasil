@@ -63,11 +63,11 @@ internal fun SideNav(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val board = navigationGroups.first { it.section == NavigationSection.CAMPAIGN }.items.first()
-            SideNavItem(board.label, board.icon, board.isSelected(state, NavigationSection.CAMPAIGN), expanded) {
+            SideNavItem(board.label, board.icon, !state.sessionUi.mesaShown && board.isSelected(state, NavigationSection.CAMPAIGN), expanded) {
                 onSelect(NavigationSection.CAMPAIGN, board)
             }
             navigationGroups.first { it.section == section }.items.filterNot { it.tab == Tab.BOARD }.forEach { item ->
-                SideNavItem(item.label, item.icon, item.isSelected(state, section), expanded) { onSelect(section, item) }
+                SideNavItem(item.label, item.icon, !state.sessionUi.mesaShown && item.isSelected(state, section), expanded) { onSelect(section, item) }
             }
         }
     }

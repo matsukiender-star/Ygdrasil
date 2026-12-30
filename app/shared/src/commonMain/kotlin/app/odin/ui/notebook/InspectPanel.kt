@@ -25,6 +25,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,7 @@ fun InspectPanel(state: AppState, ns: NotebookState, c: Campaign) {
                     }
                 }
                 InspectTab.PDF -> PdfPanel(state, ns, c)
-                InspectTab.NOTE -> QuickNotesTab(state, ns, c)
+                InspectTab.NOTE -> QuickNotes(state, c)
                 InspectTab.DICE -> {
                     app.odin.ui.DiceQuickPanel(state, showTray = true)
                 }
@@ -80,13 +81,17 @@ fun InspectPanel(state: AppState, ns: NotebookState, c: Campaign) {
  * campaña hace lo mismo.
  */
 @Composable
-private fun QuickNotesTab(state: AppState, ns: NotebookState, c: Campaign) {
+internal fun QuickNotes(state: AppState, c: Campaign) {
     val colors = Yg.c
     val ui = state.sessionUi
     val session = ui.activeSessionId()?.let { id -> c.sessions.firstOrNull { it.id == id } }
     var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     val save = { ui.addQuickNote(text); text = "" }
     val notes = session?.quickNotes ?: c.notePad
+    val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(ui.quickNoteOpen) {
+        if (ui.mesaShown && ui.quickNoteOpen) { runCatching { focus.requestFocus() }; ui.quickNoteOpen = false }
+    }
     YText(
         if (session != null) "Se guardan en la sesión ${session.number}. Al cerrar el bloque o terminar la Mesa quedan como su ficha Nota."
         else "Se guardan aquí. Al cerrar el bloque (o la campaña) se vuelven una ficha Nota.",
@@ -94,7 +99,7 @@ private fun QuickNotesTab(state: AppState, ns: NotebookState, c: Campaign) {
     )
     app.odin.ui.kit.YTextField(
         text, { text = it },
-        Modifier.fillMaxWidth().onPreviewKeyEvent { ev ->
+        Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { ev ->
             (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter && !ev.isShiftPressed).also { if (it) save() }
         },
         placeholder = "Escribe una nota y pulsa Enter",

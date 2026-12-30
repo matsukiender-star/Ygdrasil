@@ -1,5 +1,6 @@
 package app.odin.core
 
+import app.odin.core.system.Recurso
 import kotlinx.serialization.Serializable
 
 /**
@@ -37,6 +38,10 @@ data class PlayerProfile(
     val actions: List<PlayerAction> = emptyList(),
     /** Unidades gastadas por id de recurso de la plantilla (p. ej. `dados_golpe`, `inspiracion`). */
     val resourcesUsed: Map<String, Int> = emptyMap(),
+    /** Recursos propios del PJ (Furia, Ki…), con la misma forma que los de la plantilla. */
+    val resources: List<Recurso> = emptyList(),
+    /** Tiene inspiración para gastar. Se da en la partida, no se recarga con descansos. */
+    val inspired: Boolean = false,
     /** Salvaciones de muerte actuales. */
     val deathSaves: DeathSaves = DeathSaves(),
 )

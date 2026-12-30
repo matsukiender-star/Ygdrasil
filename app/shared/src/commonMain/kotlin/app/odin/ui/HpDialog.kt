@@ -2,6 +2,8 @@
 
 package app.odin.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,6 +83,20 @@ internal fun HpBar(stats: StatBlock, modifier: Modifier = Modifier, height: Dp =
     Box(modifier.fillMaxWidth().height(height).clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape)) {
         if (ratio > 0f) Box(Modifier.fillMaxWidth(ratio).height(height).background(if (ratio <= 0.25f) colors.danger else colors.accent))
     }
+}
+
+/** Los PG de un PJ («15/20» y su barra): al tocarlos se abre la calculadora. */
+@Composable
+internal fun PlayerHp(state: AppState, e: Entry) {
+    val stats = e.stats ?: return
+    var open by remember { mutableStateOf(false) }
+    app.odin.ui.kit.YTooltip("Daño, curación y estados") {
+        Column(Modifier.fillMaxWidth().clip(YShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { open = true }.semantics { contentDescription = "PG de ${e.name}" }.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            YText("${termShort("hp")} ${stats.effectiveHp()}/${stats.hitPoints}" + if (stats.tempHp > 0) " +${stats.tempHp}" else "", style = Yg.type.label)
+            HpBar(stats)
+        }
+    }
+    if (open) HpDialog(e.name, stats, e.player, onSave = { hp, saves -> state.saveEntry(PartyRest.withHp(e, hp, saves)) }, onDismiss = { open = false })
 }
 
 /** Ventana de PG al estilo Nivel 20: daño, curación, PG temporales, actuales/máximo, estados y notas. */

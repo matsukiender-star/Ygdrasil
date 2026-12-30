@@ -181,6 +181,7 @@ private fun PlayerCombatMain(state: AppState, c: app.odin.core.Campaign, e: Entr
         }
     }
     YButton("Ataque", onClick = { setS(s.copy(attacks = s.attacks + Attack(""))) }, icon = Icons.Outlined.Add)
+    PlayerResourcesSection(state, c, e, save)
     PlayerActionsSection(state, e, save)
     PlayerCompanionsSection(state, c, e, save)
     if (hpOpen) HpDialog(e.name, s, p, onSave = { hp, saves -> save(PartyRest.withHp(e, hp, saves)) }, onDismiss = { hpOpen = false })

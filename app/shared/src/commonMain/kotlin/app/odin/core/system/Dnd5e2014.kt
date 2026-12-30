@@ -110,16 +110,92 @@ internal const val DND5E_2014_JSON = """
     "iniciativa": "1d20 + mod_dex",
     "acciones": ["Acción", "Acción adicional", "Reacción"],
     "estados": [
-      { "id": "agarrado", "nombre": "Agarrado" }, { "id": "asustado", "nombre": "Asustado" },
-      { "id": "aturdido", "nombre": "Aturdido" }, { "id": "cegado", "nombre": "Cegado" },
-      { "id": "derribado", "nombre": "Derribado" }, { "id": "envenenado", "nombre": "Envenenado" },
-      { "id": "hechizado", "nombre": "Hechizado" }, { "id": "incapacitado", "nombre": "Incapacitado" },
-      { "id": "inconsciente", "nombre": "Inconsciente" }, { "id": "invisible", "nombre": "Invisible" },
-      { "id": "paralizado", "nombre": "Paralizado" }, { "id": "petrificado", "nombre": "Petrificado" },
-      { "id": "restringido", "nombre": "Restringido" }, { "id": "sordo", "nombre": "Sordo" },
-      { "id": "agotamiento", "nombre": "Agotamiento", "niveles": 6 }
+      { "id": "agarrado", "nombre": "Agarrado", "texto": "Su velocidad es 0 y nada se la aumenta. Termina si quien lo agarra queda incapacitado o si algo los separa." },
+      { "id": "asustado", "nombre": "Asustado", "texto": "Desventaja en pruebas de característica y ataques mientras vea lo que lo asusta. No puede acercarse a eso por voluntad propia." },
+      { "id": "aturdido", "nombre": "Aturdido", "texto": "Está incapacitado, no se mueve y apenas balbucea. Falla las salvaciones de Fuerza y Destreza. Los ataques contra él tienen ventaja." },
+      { "id": "cegado", "nombre": "Cegado", "texto": "No ve y falla toda prueba que dependa de la vista. Sus ataques tienen desventaja y los que van contra él, ventaja." },
+      { "id": "derribado", "nombre": "Derribado", "texto": "Solo puede arrastrarse, o gastar la mitad de su velocidad en levantarse. Ataca con desventaja. Los ataques contra él tienen ventaja a 5 pies o menos, y desventaja desde más lejos." },
+      { "id": "envenenado", "nombre": "Envenenado", "texto": "Desventaja en ataques y pruebas de característica." },
+      { "id": "hechizado", "nombre": "Hechizado", "texto": "No puede atacar ni dañar a quien lo hechizó, y este tiene ventaja en las pruebas sociales con él." },
+      { "id": "incapacitado", "nombre": "Incapacitado", "texto": "No puede usar acciones ni reacciones." },
+      { "id": "inconsciente", "nombre": "Inconsciente", "texto": "Está incapacitado, no se mueve ni habla y no se entera de nada. Suelta lo que trae y cae derribado. Falla las salvaciones de Fuerza y Destreza. Los ataques contra él tienen ventaja, y si le dan a 5 pies o menos es crítico." },
+      { "id": "invisible", "nombre": "Invisible", "texto": "No se le ve sin magia o un sentido especial, aunque el ruido y las huellas lo delatan. Sus ataques tienen ventaja y los que van contra él, desventaja." },
+      { "id": "paralizado", "nombre": "Paralizado", "texto": "Está incapacitado y no se mueve ni habla. Falla las salvaciones de Fuerza y Destreza. Los ataques contra él tienen ventaja, y si le dan a 5 pies o menos es crítico." },
+      { "id": "petrificado", "nombre": "Petrificado", "texto": "Es de piedra u otra materia: pesa diez veces más y no envejece. Está incapacitado y no se entera de nada. Falla las salvaciones de Fuerza y Destreza, y los ataques contra él tienen ventaja. Resiste todo el daño y es inmune a venenos y enfermedades." },
+      { "id": "restringido", "nombre": "Restringido", "texto": "Su velocidad es 0. Sus ataques tienen desventaja y los que van contra él, ventaja. Desventaja en salvaciones de Destreza." },
+      { "id": "sordo", "nombre": "Sordo", "texto": "No oye y falla toda prueba que dependa del oído." },
+      { "id": "agotamiento", "nombre": "Agotamiento", "niveles": 6, "texto": "Se acumula por niveles. 1: desventaja en pruebas de característica. 2: velocidad a la mitad. 3: desventaja en ataques y salvaciones. 4: PG máximos a la mitad. 5: velocidad 0. 6: muere. Un descanso largo con comida y bebida quita un nivel." }
     ]
   },
+  "referencia": [
+    { "titulo": "Clases de dificultad", "renglones": [
+      { "nombre": "Muy fácil", "texto": "5" },
+      { "nombre": "Fácil", "texto": "10" },
+      { "nombre": "Media", "texto": "15" },
+      { "nombre": "Difícil", "texto": "20" },
+      { "nombre": "Muy difícil", "texto": "25" },
+      { "nombre": "Casi imposible", "texto": "30" }
+    ] },
+    { "titulo": "Acciones en combate", "renglones": [
+      { "nombre": "Atacar", "texto": "Un ataque cuerpo a cuerpo o a distancia, o más si un rasgo lo permite. También sirve para agarrar o empujar." },
+      { "nombre": "Lanzar un conjuro", "texto": "Según el tiempo de lanzamiento. Si fue con acción adicional, ese turno solo queda lanzar trucos de una acción." },
+      { "nombre": "Correr", "texto": "Suma otra vez su velocidad al movimiento de este turno." },
+      { "nombre": "Desengancharse", "texto": "Su movimiento no provoca ataques de oportunidad este turno." },
+      { "nombre": "Esquivar", "texto": "Hasta su siguiente turno, los ataques de quien vea tienen desventaja y sus salvaciones de Destreza, ventaja. Se pierde si queda incapacitado o con velocidad 0." },
+      { "nombre": "Ayudar", "texto": "Le da ventaja a un aliado en su siguiente prueba, o en su siguiente ataque contra alguien a 5 pies de quien ayuda." },
+      { "nombre": "Esconderse", "texto": "Prueba de Destreza (Sigilo) contra la Percepción de los demás." },
+      { "nombre": "Preparar", "texto": "Elige un detonante y qué hará. Cuando pase, lo hace con su reacción." },
+      { "nombre": "Buscar", "texto": "Prueba de Sabiduría (Percepción) o de Inteligencia (Investigación)." },
+      { "nombre": "Usar un objeto", "texto": "El primero del turno es gratis; el segundo gasta la acción." }
+    ] },
+    { "titulo": "Cobertura", "renglones": [
+      { "nombre": "Media", "texto": "+2 a la CA y a las salvaciones de Destreza." },
+      { "nombre": "Tres cuartos", "texto": "+5 a la CA y a las salvaciones de Destreza." },
+      { "nombre": "Total", "texto": "No se le puede elegir como objetivo directo." }
+    ] },
+    { "titulo": "Concentración y muerte", "renglones": [
+      { "nombre": "Mantener la concentración", "texto": "Al recibir daño, salvación de Constitución con CD 10 o la mitad del daño, lo que sea mayor. Una tirada por cada golpe." },
+      { "nombre": "Salvación de muerte", "texto": "A 0 PG, al empezar su turno tira 1d20: con 10 o más es éxito. Tres éxitos lo estabilizan y tres fallos lo matan. Un 1 cuenta como dos fallos y un 20 lo levanta con 1 PG." },
+      { "nombre": "Daño a 0 PG", "texto": "Cuenta como un fallo; si fue crítico, como dos." },
+      { "nombre": "Daño masivo", "texto": "Si lo que sobra al llegar a 0 PG iguala o pasa sus PG máximos, muere." },
+      { "nombre": "Estabilizar a alguien", "texto": "Acción y prueba de Sabiduría (Medicina) con CD 10." }
+    ] },
+    { "titulo": "Luz y visión", "renglones": [
+      { "nombre": "Poco oscurecido", "texto": "Luz tenue, niebla ligera: desventaja en Percepción con la vista." },
+      { "nombre": "Muy oscurecido", "texto": "Oscuridad, niebla densa: quien mira ahí está como cegado." },
+      { "nombre": "Visión en la oscuridad", "texto": "Ve la oscuridad como luz tenue, sin colores, hasta su alcance." }
+    ] },
+    { "titulo": "Entorno", "renglones": [
+      { "nombre": "Caída", "texto": "1d6 contundente por cada 10 pies, hasta 20d6. Cae derribado si recibe daño." },
+      { "nombre": "Aguantar la respiración", "texto": "1 + su modificador de Constitución en minutos (mínimo 30 segundos). Después aguanta rondas iguales a ese modificador (mínimo 1) y cae a 0 PG." },
+      { "nombre": "Terreno difícil", "texto": "Cada pie cuesta un pie más." },
+      { "nombre": "Salto largo", "texto": "Con carrera de 10 pies, tantos pies como su Fuerza; sin carrera, la mitad." },
+      { "nombre": "Salto de altura", "texto": "Con carrera de 10 pies, 3 pies más su modificador de Fuerza; sin carrera, la mitad." }
+    ] },
+    { "titulo": "Trampas y peligros", "renglones": [
+      { "nombre": "Molesto", "texto": "CD 10-11 · ataque +3 a +5. Daño por nivel: 1-4, 1d10; 5-10, 2d10; 11-16, 4d10; 17-20, 10d10." },
+      { "nombre": "Peligroso", "texto": "CD 12-15 · ataque +6 a +8. Daño por nivel: 1-4, 2d10; 5-10, 4d10; 11-16, 10d10; 17-20, 18d10." },
+      { "nombre": "Mortal", "texto": "CD 16-20 · ataque +9 a +12. Daño por nivel: 1-4, 4d10; 5-10, 10d10; 11-16, 18d10; 17-20, 24d10." }
+    ] },
+    { "titulo": "CA de objetos", "renglones": [
+      { "nombre": "Tela, papel, cuerda", "texto": "11" },
+      { "nombre": "Cristal, vidrio, hielo", "texto": "13" },
+      { "nombre": "Madera, hueso", "texto": "15" },
+      { "nombre": "Piedra", "texto": "17" },
+      { "nombre": "Hierro, acero", "texto": "19" },
+      { "nombre": "Mithril", "texto": "21" },
+      { "nombre": "Adamantina", "texto": "23" }
+    ] },
+    { "titulo": "Viaje", "renglones": [
+      { "nombre": "Ritmo rápido", "texto": "30 millas al día. −5 a la Percepción pasiva." },
+      { "nombre": "Ritmo normal", "texto": "24 millas al día." },
+      { "nombre": "Ritmo lento", "texto": "18 millas al día. Pueden ir con sigilo." }
+    ] },
+    { "titulo": "Descansos", "renglones": [
+      { "nombre": "Corto", "texto": "Al menos 1 hora. Pueden gastar dados de golpe para curarse." },
+      { "nombre": "Largo", "texto": "Al menos 8 horas, uno cada 24. Recupera todos los PG y la mitad de sus dados de golpe. Hay que empezarlo con 1 PG o más." }
+    ] }
+  ],
   "hoja_pj": [
     { "titulo": "Características", "campos": [
       { "id": "str", "tipo": "atributo" }, { "id": "dex", "tipo": "atributo" }, { "id": "con", "tipo": "atributo" },

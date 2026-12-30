@@ -52,6 +52,11 @@ class SessionUi(private val app: AppState) {
     var newSessionOpen by mutableStateOf(false)
 
     var mesaActive by mutableStateOf(false); private set
+    private var mesaHidden by mutableStateOf(false)
+    /** La Mesa está en pantalla. Con [mesaActive] y esto en false, la sesión sigue en curso mientras se ve otra sección. */
+    val mesaShown get() = mesaActive && !mesaHidden
+    fun hideMesa() { mesaHidden = true }
+    fun showMesa() { mesaHidden = false }
     var mesaSessionId by mutableStateOf<String?>(null); private set
     private var mesaPageIds by mutableStateOf<List<String>>(emptyList())
     var cur by mutableStateOf(0)
@@ -92,7 +97,7 @@ class SessionUi(private val app: AppState) {
     }
 
     /** El bloque en el que va la Mesa; null fuera de ella. */
-    fun currentBlockId(c: Campaign): String? = if (mesaActive) playable(c).getOrNull(cur)?.id else null
+    fun currentBlockId(c: Campaign): String? = if (mesaShown) playable(c).getOrNull(cur)?.id else null
 
     fun playable(c: Campaign): List<MesaStep> = build(c).second.filter { it.playable }
 
@@ -111,7 +116,7 @@ class SessionUi(private val app: AppState) {
 
     private fun start(sessionId: String?, pageIds: List<String>) {
         mesaSessionId = sessionId; mesaPageIds = pageIds; localMarks = emptyMap(); localImages = emptyList(); enemies = emptyList()
-        startedAt = nowMillis(); mesaActive = true
+        startedAt = nowMillis(); mesaActive = true; mesaHidden = false
         app.campaign?.let { c -> cur = playable(c).indexOfFirst { it.id !in marks(c) }.coerceAtLeast(0) }
     }
 
@@ -151,8 +156,9 @@ class SessionUi(private val app: AppState) {
         else localImages = localImages - relative
     }
 
-    /** Ctrl+E: sale de Mesa, o dirige la sesión abierta o la página abierta de la Libreta. */
+    /** Ctrl+E: vuelve a la Mesa en curso, sale de ella si ya se ve, o dirige la sesión abierta o la página abierta de la Libreta. */
     fun toggle(): Boolean {
+        if (mesaActive && !mesaShown) { showMesa(); return true }
         if (exitMesa()) return true
         when (app.tab) {
             Tab.SESSIONS -> startSession(selectedId ?: return false)
@@ -163,7 +169,7 @@ class SessionUi(private val app: AppState) {
     }
 
     fun move(delta: Int): Boolean {
-        if (!mesaActive) return false
+        if (!mesaShown) return false
         val n = app.campaign?.let { playable(it).size } ?: 0
         cur = (cur + delta).coerceIn(0, (n - 1).coerceAtLeast(0))
         return true
@@ -198,7 +204,7 @@ class SessionUi(private val app: AppState) {
 
     /** Ctrl+Enter: hace lo del bloque actual y pasa al siguiente. */
     fun run(): Boolean {
-        if (!mesaActive) return false
+        if (!mesaShown) return false
         val c = app.campaign ?: return true
         val step = playable(c).getOrNull(cur) ?: return true
         val id = step.id ?: return true

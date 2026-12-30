@@ -368,8 +368,11 @@ internal fun PlayerSummaryCard(state: AppState, e: Entry) {
     ) {
         if (line.isNotBlank()) YText(line, style = Yg.type.body, color = colors.text)
         if (s != null) {
-            YText("${termShort("hp")} ${s.hitPoints} · ${termShort("ac")} ${s.armorClass} · ${term("speed")} ${s.speed}", style = Yg.type.small, color = colors.muted)
+            YText("${termShort("ac")} ${s.armorClass} · ${term("speed")} ${s.speed}", style = Yg.type.small, color = colors.muted)
+            PlayerHp(state, e)
+            if (s.conditions.isNotEmpty()) YText(s.conditions.joinToString(" · "), style = Yg.type.small, color = colors.danger)
         }
+        state.campaign?.let { ResourceCounters(state, it, e) }
         YButton(
             "Abrir hoja completa",
             onClick = { state.openPlayerSheet(e.id) },

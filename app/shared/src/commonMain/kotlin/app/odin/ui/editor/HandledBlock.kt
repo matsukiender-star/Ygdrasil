@@ -13,6 +13,8 @@ internal class BlockDragState {
     var idx by mutableStateOf<Int?>(null)
     var dy by mutableFloatStateOf(0f)
     val heights = mutableStateMapOf<Int, Int>()
+    /** Texto del que salió el último cambio: hasta que se dibuje el nuevo, las alturas son viejas y no se vuelve a mover. */
+    var movedFrom: String? = null
 }
 
 /**
@@ -28,23 +30,24 @@ internal fun HandledBlock(
     active: Boolean,
     onApply: (String, String) -> Unit,
     onDeleteSegment: () -> Unit,
+    onAddBelow: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val seg = segments[idx]
     BlockHandleRow(
-        blockKey = "${seg::class.simpleName}-$idx-${seg.start}",
         active = active,
         dragOffsetY = if (drag.idx == idx) drag.dy else 0f,
         onHeight = { drag.heights[idx] = it },
-        onDragStart = { drag.idx = idx; drag.dy = 0f },
+        onDragStart = { drag.idx = idx; drag.dy = 0f; drag.movedFrom = null },
         onDragBy = { dy ->
             val cur = drag.idx ?: return@BlockHandleRow
             drag.dy += dy
             val neighbor = if (drag.dy > 0) cur + 1 else cur - 1
             val neighborH = (drag.heights[neighbor] ?: 0).toFloat()
-            if (neighbor in segments.indices && neighborH > 0f && kotlin.math.abs(drag.dy) > neighborH / 2f) {
+            if (markdown != drag.movedFrom && neighbor in segments.indices && neighborH > 0f && kotlin.math.abs(drag.dy) > neighborH / 2f) {
                 val delta = if (drag.dy > 0) 1 else -1
                 moveBlockAtOffset(markdown, segments[cur].start, delta)?.let {
+                    drag.movedFrom = markdown
                     onApply(it, "move.block")
                     drag.idx = neighbor
                     drag.dy -= delta * neighborH
@@ -52,6 +55,7 @@ internal fun HandledBlock(
             }
         },
         onDragEnd = { drag.idx = null; drag.dy = 0f },
+        onAddBelow = onAddBelow,
         onMoveUp = { moveBlockAtOffset(markdown, seg.start, -1)?.let { onApply(it, "move.block") } },
         onMoveDown = { moveBlockAtOffset(markdown, seg.start, 1)?.let { onApply(it, "move.block") } },
         onDelete = { deleteBlockAtOffset(markdown, seg.start)?.let { onApply(it, "delete.block") } ?: onDeleteSegment() },

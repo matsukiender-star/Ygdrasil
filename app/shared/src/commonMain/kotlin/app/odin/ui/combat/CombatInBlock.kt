@@ -13,10 +13,15 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.Role
@@ -46,10 +51,9 @@ fun CombatInBlock(state: AppState, c: Campaign, cb: Combat) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         YDivider()
         key(cb.id) { Controls(state, c, cb) }
+        if (ui.selecting) { AreaBar(ui, cb.combatants.count { it.id in ui.marked }); YDivider() }
         if (turns.isEmpty()) YText("No hay nadie. Agrega criaturas o personajes.", color = Yg.c.muted)
         turns.forEach { turn -> key(turn.first().turnKey) { TurnRow(state, c, cb, turns, turn) } }
-        val marked = cb.combatants.count { it.id in ui.marked }
-        if (marked > 0) { YDivider(); AreaBar(ui, marked) }
     }
     if (ui.adding) AddCombatantsDialog(state, c) { ui.adding = false }
 }
@@ -58,11 +62,34 @@ fun CombatInBlock(state: AppState, c: Campaign, cb: Combat) {
 private fun Controls(state: AppState, c: Campaign, cb: Combat) {
     val ui = state.combatUi
     var deleting by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val paused = if (cb.status == CombatStatus.PAUSED) " · EN PAUSA" else ""
             YText(if (cb.round > 0) "RONDA ${cb.round}$paused" else cb.status.label.uppercase(), Modifier.weight(1f), style = Yg.type.heading, color = Yg.c.accent, maxLines = 1)
-            YIconButton(Icons.Outlined.Delete, "Borrar combate", { deleting = true })
+            Box {
+                YIconButton(Icons.Outlined.MoreVert, "Más opciones del combate", { more = true })
+                // Lo de una vez cada tanto vive aquí, para que a la vista quede solo lo de cada turno.
+                YMenu(more, { more = false }) {
+                    fun item(f: () -> Unit) = { more = false; f() }
+                    if (cb.status == CombatStatus.ACTIVE) YMenuItem("Pausar", item { ui.change(f = CombatOps::pause) })
+                    if (cb.status != CombatStatus.FINISHED) {
+                        if (state.platform.multiWindow) YMenuItem(if (ui.playersWindow) "Cerrar pantalla de jugadores" else "Pantalla de jugadores", item { ui.playersWindow = !ui.playersWindow })
+                        if (cb.combatants.none { it.lair }) YTooltip("El lugar también pelea: agrega un turno en iniciativa 20 para lo que hace la guarida del jefe (derrumbes, niebla, lava…)") {
+                            YMenuItem("Turno de guarida", item { ui.change(f = CombatOps::addLair) })
+                        }
+                    }
+                    YMenuItem("Borrar combate", item { deleting = true }, icon = Icons.Outlined.Delete)
+                }
+            }
+        }
+        when (cb.status) {
+            CombatStatus.PREPARING -> YText("Anota la iniciativa de los jugadores, tira la de las criaturas y pica Empezar.", style = Yg.type.small, color = Yg.c.muted)
+            CombatStatus.ACTIVE -> {
+                fun nameOf(turn: String?) = cb.combatants.firstOrNull { it.turnKey == turn }?.name.orEmpty()
+                YText("Le toca a ${nameOf(cb.turn)} · sigue ${nameOf(CombatOps.nextTurn(cb, CombatOps.deadIn(c, cb)).turn)}", style = Yg.type.label)
+            }
+            else -> {}
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (cb.status) {
@@ -74,26 +101,44 @@ private fun Controls(state: AppState, c: Campaign, cb: Combat) {
                 CombatStatus.ACTIVE -> {
                     YButton("Siguiente turno", { ui.turn(1) }, kind = YButtonKind.FILLED)
                     YButton("Turno anterior", { ui.turn(-1) })
-                    YButton("Pausar", { ui.change(f = CombatOps::pause) })
-                    YButton("Terminar", { ui.finish(cb) })
+                    YButton("Terminar", { ui.askToFinish(c, cb) })
                 }
                 CombatStatus.PAUSED -> {
                     YButton("Continuar", { ui.start() }, kind = YButtonKind.FILLED)
-                    YButton("Terminar", { ui.finish(cb) })
+                    YButton("Terminar", { ui.askToFinish(c, cb) })
                 }
                 CombatStatus.FINISHED -> {}
             }
             if (cb.status != CombatStatus.FINISHED) {
                 YButton("Agregar", { ui.adding = true }, icon = Icons.Outlined.Add)
-                if (cb.combatants.none { it.lair }) YButton("Guarida", { ui.change(f = CombatOps::addLair) })
-                if (state.platform.multiWindow) YButton(if (ui.playersWindow) "Cerrar pantalla de jugadores" else "Pantalla de jugadores", { ui.playersWindow = !ui.playersWindow })
+                if (cb.status != CombatStatus.PREPARING) YTooltip("Bola de fuego o cura en grupo: marca a varios y aplica una sola vez") {
+                    YButton("Varios a la vez", { ui.select(!ui.selecting) }, kind = if (ui.selecting) YButtonKind.FILLED else YButtonKind.OUTLINE)
+                }
             }
         }
     }
+    if (ui.rewardingId == cb.id) RewardDialog(ui, c, cb)
     if (deleting) YDialog("Borrar combate", { deleting = false }, actions = {
         YButton("Cancelar", { deleting = false })
         YButton("Borrar", { deleting = false; ui.delete(cb.id) }, kind = YButtonKind.DANGER)
     }) { YText("Se borra \"${cb.name}\". El bloque de la página se queda y se puede deshacer con Ctrl+Z.") }
+}
+
+/** Al terminar: los PX de los caídos, que se pueden cambiar, y quién ya sube de nivel con su parte. */
+@Composable
+private fun RewardDialog(ui: CombatUi, c: Campaign, cb: Combat) {
+    val party = Rewards.party(c, cb)
+    val xp = termShort("xp")
+    var total by remember { mutableStateOf(Rewards.earned(cb)) }
+    val each = total / party.size.coerceAtLeast(1)
+    YDialog("Terminar combate", { ui.rewardingId = null }, actions = {
+        YButton("Terminar sin $xp", { ui.finish(cb) })
+        YButton("Repartir y terminar", { ui.finish(cb, total) }, kind = YButtonKind.FILLED, enabled = each > 0)
+    }) {
+        NumberBox("$xp en total", total, Modifier.width(120.dp), maxDigits = 6) { total = it }
+        YText("$each $xp para cada quien: ${party.joinToString(", ") { it.name }}.")
+        Rewards.levelUps(party, each).forEach { (name, level) -> YText("$name ya alcanza el nivel $level.", style = Yg.type.label, color = Yg.c.accent) }
+    }
 }
 
 /** Un turno: una sola criatura o todo un grupo de esbirros con su encabezado. */
@@ -123,7 +168,7 @@ private fun TurnRow(state: AppState, c: Campaign, cb: Combat, turns: List<List<C
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             turn.forEach { who ->
                 key(who.id) {
-                    CombatantLine(state, c, who, active) { ui.inspectId = if (open(who)) "" else who.id }
+                    CombatantLine(state, c, who, active, open(who)) { ui.inspectId = if (open(who)) "" else who.id }
                     if (open(who)) CombatantActions(state, c, who)
                 }
             }
@@ -132,21 +177,23 @@ private fun TurnRow(state: AppState, c: Campaign, cb: Combat, turns: List<List<C
 }
 
 @Composable
-private fun CombatantLine(state: AppState, c: Campaign, who: Combatant, active: Boolean, onToggle: () -> Unit) {
+private fun CombatantLine(state: AppState, c: Campaign, who: Combatant, active: Boolean, open: Boolean, onToggle: () -> Unit) {
     val ui = state.combatUi
     val colors = Yg.c
     val stats = c.statsOf(who)
     var hpOpen by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(false) }
     val health = stats?.health()
     val pj = c.entries.firstOrNull { it.id == who.entryId && who.stats == null }?.player
     val nameAndMarks: @Composable RowScope.() -> Unit = {
-        if (stats != null) Box(Modifier.semantics { contentDescription = "Marcar a ${who.name}" }) { YCheckbox(who.id in ui.marked, { ui.mark(who, it) }, "") }
+        if (stats != null && ui.selecting) Box(Modifier.semantics { contentDescription = "Marcar a ${who.name}" }) { YCheckbox(who.id in ui.marked, { ui.mark(who, it) }, "") }
         Column(
             Modifier.weight(1f).clickable(role = Role.Button, onClick = onToggle),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 YText(who.name, style = Yg.type.heading, color = if (health == Health.DOWN) colors.muted else colors.text, maxLines = 1)
+                YIcon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (open) "Cerrar sus acciones" else "Ver sus acciones", tint = colors.muted, size = 18.dp)
                 if (who.hidden) YIcon(Icons.Outlined.VisibilityOff, "Oculto para los jugadores", tint = colors.muted, size = 16.dp)
             }
             if (stats != null) HpBar(stats, Modifier.widthIn(max = 260.dp).padding(vertical = 2.dp), height = 6.dp)
@@ -162,18 +209,25 @@ private fun CombatantLine(state: AppState, c: Campaign, who: Combatant, active: 
     }
     val numbers: @Composable RowScope.() -> Unit = {
         if (stats != null) {
-            YText("${termShort("ac")} ${stats.armorClass}", style = Yg.type.small, color = colors.muted, maxLines = 1)
-            YTooltip("Abrir PG y estados") {
+            val attack = ui.rolledAttack
+            val reached = attack != null && attack >= stats.armorClass
+            YText("${termShort("ac")} ${stats.armorClass}" + if (reached) " · le da" else "", style = Yg.type.small, color = if (reached) colors.accent else colors.muted, maxLines = 1)
+            YTooltip("Daño, cura, temporales y estados") {
                 YText(
                     "${stats.effectiveHp()}/${stats.hitPoints}" + if (stats.tempHp > 0) " +${stats.tempHp}" else "",
                     Modifier.widthIn(min = 64.dp).border(1.dp, if (health == Health.HEALTHY) colors.line else colors.danger, YShape)
-                        .clickable(role = Role.Button) { hpOpen = true }.padding(horizontal = 8.dp, vertical = 6.dp),
+                        .clickable(role = Role.Button) { changing = true }.padding(horizontal = 8.dp, vertical = 6.dp),
                     style = Yg.type.label, color = if (health == Health.HEALTHY) colors.text else colors.danger, maxLines = 1,
                 )
             }
-            CommitField("", "-14 / +8", "Cambiar PG de ${who.name}", Modifier.width(92.dp)) { t ->
-                if (!ui.applyText(who, t)) state.notify("Escribe -14 para daño, +8 para curar o 20 para fijar los PG")
-            }
+            // Con daño recién tirado, un clic se lo pasa a quien toque; la calculadora sigue en los PG.
+            val damage = ui.rolledDamage
+            if (damage != null && !ui.selecting) {
+                YButton("−$damage", { ui.applyRolled(who, damage) }, Modifier.semantics { contentDescription = "Aplicar $damage de daño a ${who.name}" }, kind = YButtonKind.DANGER)
+                if (damage > 1) YTooltip("La mitad: resistencia o salvación") {
+                    YButton("½", { ui.applyRolled(who, damage / 2) }, Modifier.semantics { contentDescription = "Aplicar la mitad del daño a ${who.name}" })
+                }
+            } else YButton("Daño / Cura", { changing = true }, Modifier.semantics { contentDescription = "Cambiar PG de ${who.name}" })
         }
     }
     // Con letra muy grande o ventana angosta el nombre no cabe junto a los PG: van en dos renglones.
@@ -186,7 +240,34 @@ private fun CombatantLine(state: AppState, c: Campaign, who: Combatant, active: 
             if (stats != null) Row(line, gap, Alignment.CenterVertically) { numbers() }
         }
     }
+    if (changing && stats != null) ChangeHpDialog(who.name, stats, { changing = false }, { changing = false; hpOpen = true }) { ui.applyText(who, it) }
     if (hpOpen && stats != null) HpDialog(who.name, stats, pj, onSave = { next, saves -> ui.changeStats(who, saves) { next } }, onDismiss = { hpOpen = false })
+}
+
+/** Lo de cada golpe: una cantidad y Daño, Mitad o Curar, que se aplican al momento. Enter es daño. */
+@Composable
+private fun ChangeHpDialog(name: String, stats: app.odin.core.StatBlock, onDismiss: () -> Unit, onMore: () -> Unit, apply: (String) -> Unit) {
+    var amount by remember { mutableStateOf("") }
+    val n = amount.toIntOrNull() ?: 0
+    val focus = remember { FocusRequester() }
+    fun go(text: String) { apply(text); onDismiss() }
+    YDialog(name, onDismiss, actions = { YButton("Temporales y estados", onMore); YButton("Cancelar", onDismiss) }) {
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } } // aquí dentro: afuera la casilla aún no existe
+        YText("${stats.effectiveHp()}/${stats.hitPoints} ${termShort("hp")}", style = Yg.type.heading)
+        HpBar(stats)
+        YTextField(
+            amount, { t -> amount = t.filter(Char::isDigit).take(4) },
+            Modifier.width(140.dp).focusRequester(focus).onPreviewKeyEvent { ev ->
+                (ev.type == KeyEventType.KeyDown && (ev.key == Key.Enter || ev.key == Key.NumPadEnter)).also { if (it && n > 0) go("-$n") }
+            },
+            label = "Cantidad",
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            YButton("Daño", { go("-$n") }, kind = YButtonKind.DANGER, enabled = n > 0)
+            YButton("Mitad", { go("-${n / 2}") }, enabled = n > 1)
+            YButton("Curar", { go("+$n") }, kind = YButtonKind.FILLED, enabled = n > 0)
+        }
+    }
 }
 
 /** Casilla que se aplica con Enter o al salir de ella, no en cada tecla (así "15" no pasa primero por "1"). */
@@ -210,13 +291,14 @@ private fun CommitField(value: String, hint: String, description: String, modifi
 /** Daño o curación a todos los marcados: para bolas de fuego y curas en grupo. */
 @Composable
 private fun AreaBar(ui: CombatUi, count: Int) {
-    var amount by remember { mutableStateOf(0) }
+    val rolled = ui.rolledDamage ?: 0
+    var amount by remember(rolled) { mutableStateOf(rolled) }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        YText("$count ${if (count == 1) "marcado" else "marcados"}", style = Yg.type.label)
+        YText(if (count == 0) "Marca a quiénes" else "$count ${if (count == 1) "marcado" else "marcados"}", style = Yg.type.label)
         NumberBox(null, amount) { amount = it }
-        YButton("Daño", { ui.damage(amount, half = false) }, kind = YButtonKind.DANGER, enabled = amount > 0)
-        YButton("Mitad de daño", { ui.damage(amount, half = true) }, enabled = amount > 1)
-        YButton("Curar", { ui.heal(amount) }, enabled = amount > 0)
-        YButton("Quitar marcas", { ui.clearMarks() })
+        YButton("Daño", { ui.damage(amount, half = false) }, kind = YButtonKind.DANGER, enabled = count > 0 && amount > 0)
+        YButton("Mitad de daño", { ui.damage(amount, half = true) }, enabled = count > 0 && amount > 1)
+        YButton("Curar", { ui.heal(amount) }, enabled = count > 0 && amount > 0)
+        YButton("Listo", { ui.select(false) })
     }
 }

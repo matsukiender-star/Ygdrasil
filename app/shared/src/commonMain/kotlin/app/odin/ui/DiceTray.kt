@@ -43,10 +43,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.odin.core.DiceRoll
 import app.odin.core.DiceShapes
+import app.odin.core.RollMode
+import app.odin.core.system.rules
 import app.odin.core.M3
 import app.odin.core.V3
 import app.odin.ui.kit.EscapeEffect
 import app.odin.ui.kit.YButton
+import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
@@ -150,6 +153,11 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
                 YText(roll.describe(), style = Yg.type.small, color = colors.muted)
             }
         }
+        if (rolls.any { it.canHaveMode } && state.campaign?.rules?.dados?.ventaja != false) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RollMode.entries.forEach { m ->
+                YButton(m.label, { state.rollWith(m) }, kind = if (rolls.any { it.mode == m }) YButtonKind.FILLED else YButtonKind.OUTLINE)
+            }
+        }
         val hidden = rolls.sumOf { it.dice.size } - MAX_SHOWN
         if (hidden > 0) YText("Y $hidden dados más (ya sumados).", style = Yg.type.small, color = colors.muted)
     }
@@ -157,7 +165,7 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
 
 private fun spawn(rolls: List<DiceRoll>, w: Float, h: Float, r: Float, seed: Int): List<TrayDie> {
     val rnd = Random(seed * 7919 + 13)
-    val all = rolls.flatMap { roll -> roll.dice }.take(MAX_SHOWN)
+    val all = rolls.flatMap { roll -> roll.dice + listOfNotNull(roll.dropped?.let { 20 to it }) }.take(MAX_SHOWN)
     val lanes = (all.size.coerceAtLeast(1)).coerceAtMost(4)
     val usableH = (h - 2f * r).coerceAtLeast(1f)
     return all.mapIndexed { i, (sides, value) ->

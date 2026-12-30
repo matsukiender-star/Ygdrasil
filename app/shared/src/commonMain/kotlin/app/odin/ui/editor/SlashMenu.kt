@@ -9,15 +9,21 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -83,26 +89,35 @@ internal fun filterSlashOptions(query: String): List<SlashOption> =
     if (query.isBlank()) editorSlashOptions
     else editorSlashOptions.filter { matchesQuery(it.label, query) }
 
+private val MENU_HEIGHT = 300.dp
+
 @Composable
 internal fun SlashMenuPopup(
     options: List<SlashOption>,
     highlightedIndex: Int,
+    anchorOffsetPx: IntOffset,
     onPick: (SlashOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (options.isEmpty()) return
     val colors = Yg.c
     EscapeEffect(active = true, onDismiss = onDismiss)
+    val scroll = rememberScrollState()
+    val rowPx = with(LocalDensity.current) { 33.dp.toPx() }
+    LaunchedEffect(highlightedIndex) { scroll.scrollTo(((highlightedIndex - 3) * rowPx).toInt().coerceAtLeast(0)) }
     Popup(
+        popupPositionProvider = BelowCursorProvider(anchorOffsetPx, with(LocalDensity.current) { MENU_HEIGHT.roundToPx() }),
         properties = PopupProperties(focusable = false),
         onDismissRequest = onDismiss,
     ) {
         Column(
             Modifier
                 .width(260.dp)
+                .heightIn(max = MENU_HEIGHT)
                 .background(colors.surface, YShape)
                 .border(1.dp, colors.line, YShape)
                 .focusProperties { canFocus = false }
+                .verticalScroll(scroll)
                 .padding(vertical = 4.dp),
         ) {
             options.forEachIndexed { idx, opt ->
@@ -113,7 +128,7 @@ internal fun SlashMenuPopup(
                     Modifier
                         .fillMaxWidth()
                         .focusProperties { canFocus = false }
-                        .background(if (active || hovered) colors.line else Color.Transparent)
+                        .background(if (active) colors.line else if (hovered) colors.bg else Color.Transparent)
                         .hoverable(interaction)
                         .clickable(role = Role.Button) { onPick(opt) }
                         .padding(horizontal = 12.dp, vertical = 7.dp),

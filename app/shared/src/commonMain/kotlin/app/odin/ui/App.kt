@@ -24,7 +24,8 @@ import app.odin.ui.shelf.ShelfScreen
 fun App(state: AppState) {
     YgTheme(state.settings, state.campaign?.theme.takeUnless { state.settingsOpen }) {
         val system = state.campaign?.rules ?: BuiltInSystems.dnd5e2014
-        CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system, LocalMentionCampaign provides state.campaign, app.odin.ui.notebook.LocalImageLoader provides state::pageImage) {
+        CompositionLocalProvider(LocalEscapeStack provides state.escape, LocalSystem provides system, LocalMentionCampaign provides state.campaign,
+            androidx.compose.ui.platform.LocalClipboard provides rememberNotifyingClipboard(state), androidx.compose.ui.platform.LocalClipboardManager provides rememberNotifyingClipboardManager(state), app.odin.ui.notebook.LocalImageLoader provides state::pageImage) {
             Box(Modifier.fillMaxSize().background(Yg.c.bg)) {
                 val c = state.campaign
                 LaunchedEffect(c?.id) {

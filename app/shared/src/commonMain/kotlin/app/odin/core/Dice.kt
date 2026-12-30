@@ -37,19 +37,46 @@ data class DiceFormula(val groups: List<Pair<Int, Int>>, val modifier: Int) {
     }
 }
 
+/** Cómo se tiró el d20: dos dados y se queda el mejor o el peor. */
+enum class RollMode(val label: String) { ADVANTAGE("Ventaja"), DISADVANTAGE("Desventaja") }
+
 /** Una tirada hecha: cada dado (caras y resultado), el modificador y el total. */
-data class DiceRoll(val label: String, val formula: DiceFormula, val dice: List<Pair<Int, Int>>, val total: Int) {
-    fun displayLabel(): String = label.ifBlank { "Tirada" }
+data class DiceRoll(
+    val label: String, val formula: DiceFormula, val dice: List<Pair<Int, Int>>, val total: Int,
+    val mode: RollMode? = null,
+    /** El d20 que no contó por la ventaja o desventaja. */
+    val dropped: Int? = null,
+) {
+    fun displayLabel(): String = label.ifBlank { "Tirada" } + (mode?.let { " (${it.label.lowercase()})" } ?: "")
+
+    /** Solo una tirada con un único d20 puede llevar ventaja. */
+    val canHaveMode: Boolean get() = formula.groups.filter { it.second == 20 }.sumOf { it.first } == 1
+
+    /**
+     * La misma tirada con ventaja o desventaja: se tira el segundo d20 y se queda el que toque. Vale lo mismo que tirar los dos
+     * juntos. Si ya tenía los dos dados no se tiran de nuevo: cambiar de una a otra solo cambia cuál cuenta.
+     */
+    fun with(next: RollMode, rnd: Random = Random.Default): DiceRoll {
+        if (!canHaveMode || next == mode) return this
+        val at = dice.indexOfFirst { it.first == 20 }
+        val kept = dice[at].second
+        val other = dropped ?: rnd.nextInt(1, 21)
+        val best = if (next == RollMode.ADVANTAGE) maxOf(kept, other) else minOf(kept, other)
+        return copy(
+            dice = dice.mapIndexed { i, d -> if (i == at) 20 to best else d },
+            total = total - kept + best, mode = next, dropped = kept + other - best,
+        )
+    }
 
     /** "1d20+2 = [14] + 2" (sin etiqueta ni total final). */
     fun detail(): String {
         val faces = dice.joinToString(" + ") { "[${it.second}]" }
         val mod = if (formula.modifier != 0) " ${if (formula.modifier > 0) "+" else "−"} ${kotlin.math.abs(formula.modifier)}" else ""
-        return "$formula = $faces$mod"
+        return "$formula = $faces$mod" + (dropped?.let { ", sin contar [$it]" } ?: "")
     }
 
     /** "Iniciativa: 1d20+2 = [14] + 2 = 16". */
-    fun describe(): String = "${displayLabel()}: ${detail()} = $total"
+    fun describe(): String = "${displayLabel()}: ${copy(dropped = null).detail()} = $total" + (dropped?.let { ", sin contar [$it]" } ?: "")
 }
 
 /** Historial de tiradas de la sesión, de la más nueva a la más vieja. */

@@ -32,6 +32,7 @@ data class SystemTemplate(
     val recursos: List<Recurso> = emptyList(),
     val descansos: List<Descanso> = emptyList(),
     val combate: ReglaCombate = ReglaCombate(),
+    val referencia: List<TablaReferencia> = emptyList(),
     @SerialName("hoja_pj") val hojaPj: List<Seccion> = emptyList(),
     @SerialName("bloque_criatura") val bloqueCriatura: List<Seccion> = emptyList(),
 )
@@ -114,7 +115,18 @@ data class ReglaCombate(
 )
 
 @Serializable
-data class Estado(val id: String, val nombre: String, val niveles: Int = 0)
+data class Estado(
+    val id: String, val nombre: String, val niveles: Int = 0,
+    /** Qué hace, en corto. Sale al marcarlo en combate y en la referencia de reglas. */
+    val texto: String = "",
+)
+
+/** Una tabla de consulta rápida para dirigir (dificultades, cobertura…). */
+@Serializable
+data class TablaReferencia(val titulo: String, val renglones: List<RenglonReferencia>)
+
+@Serializable
+data class RenglonReferencia(val nombre: String, val texto: String)
 
 /** Una sección de la hoja o del bloque de criatura, con sus campos en orden. */
 @Serializable
