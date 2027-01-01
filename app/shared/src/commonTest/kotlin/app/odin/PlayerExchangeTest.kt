@@ -8,6 +8,7 @@ import app.odin.core.PlayerDiff
 import app.odin.core.PlayerExchange
 import app.odin.core.PlayerProfile
 import app.odin.core.StatBlock
+import app.odin.core.system.Recurso
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -55,5 +56,16 @@ class PlayerExchangeTest {
         assertEquals("—" to "Cuerda ×1", ch["Objeto nuevo"])
         assertTrue("Espada" !in ch)
         assertTrue(PlayerDiff.diff(pj, pj).isEmpty())
+    }
+
+    @Test
+    fun diffShowsResourcesAndInspiration() {
+        val before = pj.copy(player = pj.player!!.copy(resources = listOf(Recurso("furia", "Furia", "2")), resourcesUsed = mapOf("furia" to 1, "dados_golpe" to 1)))
+        val after = pj.copy(player = pj.player!!.copy(resources = listOf(Recurso("furia", "Furia", "3")), resourcesUsed = mapOf("furia" to 2, "dados_golpe" to 1), inspired = true))
+        val ch = PlayerDiff.diff(before, after).associate { it.label to (it.before to it.after) }
+        assertEquals("Furia (2)" to "Furia (3)", ch["Recursos"])
+        assertEquals("1" to "2", ch["Furia: gastados"])
+        assertEquals("No" to "Sí", ch["Inspiración"])
+        assertEquals(3, ch.size) // lo que no cambió no sale
     }
 }

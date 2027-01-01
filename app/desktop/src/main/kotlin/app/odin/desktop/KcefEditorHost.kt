@@ -223,5 +223,27 @@ class KcefEditorHost(private val dataDir: File) : WebEditorHost {
         }
     }
 
+    /** Una página propia de la app (el tablero) a ventana completa. */
+    @Composable
+    fun Page(url: String, modifier: Modifier, covered: Boolean = false, commands: kotlinx.coroutines.flow.Flow<String>? = null) {
+        var open by remember(url) { mutableStateOf<Pair<KCEFClient, KCEFBrowser>?>(null) }
+        var problem by remember(url) { mutableStateOf<String?>(null) }
+        LaunchedEffect(url) {
+            val c = client().getOrElse { problem = it.message ?: "No se pudo abrir el tablero."; return@LaunchedEffect }
+            c.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
+                override fun onBeforePopup(b: CefBrowser, f: CefFrame, url: String, name: String?) = true
+            })
+            runCatching { c.createBrowser(url, CefRendering.DEFAULT, false) }
+                .onSuccess { open = c to it }
+                .onFailure { logError("No se pudo crear la vista del tablero", it); c.dispose(); problem = "No se pudo abrir el tablero: ${it.message}" }
+        }
+        DisposableEffect(url) { onDispose { open?.let { (c, b) -> b.dispose(); c.dispose() } } }
+        val b = open?.second
+        LaunchedEffect(b, commands) { if (b != null) commands?.collect { b.executeJavaScript(it, url, 0) } }
+        // El navegador es nativo y taparía los menús de la app: mientras hay uno encima se esconde.
+        if (b != null && covered) Box(modifier) else if (b != null) SwingPanel(factory = { b.uiComponent }, modifier = modifier, background = Yg.c.bg)
+        else Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) { YText(problem ?: "Abriendo el tablero…", color = if (problem != null) Yg.c.danger else Yg.c.muted) }
+    }
+
     fun dispose() = runCatching { KCEF.disposeBlocking() }
 }

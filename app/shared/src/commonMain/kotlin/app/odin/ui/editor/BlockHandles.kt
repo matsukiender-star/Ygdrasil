@@ -164,6 +164,8 @@ internal fun insertNewParagraph(markdown: String, at: Int, typed: String): Strin
 @Composable
 internal fun BlockHandleRow(
     active: Boolean,
+    /** Bloque vacío que aún no existe en la página: solo se puede cerrar. */
+    pending: Boolean,
     dragOffsetY: Float,
     onHeight: (Int) -> Unit,
     onDragStart: () -> Unit,
@@ -215,9 +217,11 @@ internal fun BlockHandleRow(
             noFocus.alpha(if (active || rowHovered) 1f else 0.45f),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            YIconButton(Icons.Outlined.Add, "Agregar bloque abajo", onAddBelow, noFocus.size(26.dp))
-            YIconButton(Icons.Outlined.KeyboardArrowUp, "Subir bloque", onMoveUp, noFocus.size(26.dp))
-            YIconButton(Icons.Outlined.KeyboardArrowDown, "Bajar bloque", onMoveDown, noFocus.size(26.dp))
+            if (!pending) {
+                YIconButton(Icons.Outlined.Add, "Agregar bloque abajo", onAddBelow, noFocus.size(26.dp))
+                YIconButton(Icons.Outlined.KeyboardArrowUp, "Subir bloque", onMoveUp, noFocus.size(26.dp))
+                YIconButton(Icons.Outlined.KeyboardArrowDown, "Bajar bloque", onMoveDown, noFocus.size(26.dp))
+            }
             YIconButton(Icons.Outlined.Close, "Borrar bloque", onDelete, noFocus.size(26.dp))
         }
     }

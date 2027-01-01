@@ -26,8 +26,10 @@ fun PlayersWindow(state: AppState) {
     YgTheme(state.settings, c.theme) {
         Column(Modifier.fillMaxSize().background(Yg.c.bg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             YText(c.name, style = Yg.type.label, color = Yg.c.muted, maxLines = 1)
+            val image = state.combatUi.shownImage?.let(state::pageImage)
             val fight = c.publicFight()
-            if (fight != null) PlayersFight(fight) else YText("No hay combate en curso.", style = Yg.type.title)
+            if (image != null) androidx.compose.foundation.Image(image, "Imagen para los jugadores", Modifier.fillMaxSize())
+            else if (fight != null) PlayersFight(fight) else YText("No hay combate en curso.", style = Yg.type.title)
         }
     }
 }

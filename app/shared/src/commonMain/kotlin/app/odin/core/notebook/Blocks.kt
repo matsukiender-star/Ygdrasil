@@ -79,6 +79,25 @@ object Blocks {
         return Block.Callout(kind, tag, title, content, id, s, e)
     }
 
+    private val headingLine = Regex("^#{1,6} +(.+)$")
+
+    /** El título con que empieza [text], sin los `#`; null si empieza con otra cosa. */
+    fun heading(text: String): String? = headingLine.matchEntire(text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty())?.groupValues?.get(1)?.trim()
+
+    /** Parte [text] antes de cada título. Un `#` dentro de un bloque de código no cuenta. */
+    fun byHeading(text: String): List<String> {
+        val out = mutableListOf(StringBuilder())
+        var fence: String? = null
+        text.lines().forEach { line ->
+            val t = line.trimStart()
+            if (fence != null) { if (t.startsWith(fence!!)) fence = null }
+            else if (t.startsWith("```") || t.startsWith("~~~")) fence = t.take(3)
+            else if (headingLine.matches(line) && out.last().isNotBlank()) out += StringBuilder()
+            out.last().append(line).append('\n')
+        }
+        return out.map { it.toString() }
+    }
+
     /** Pone `^b-xxxx` a los callouts conocidos sin id y cambia los ids repetidos (el segundo). */
     fun ensureIds(body: String, newId: () -> String): String {
         val callouts = parse(body).filterIsInstance<Block.Callout>()

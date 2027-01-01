@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.em
 import app.odin.core.Campaign
 import app.odin.core.editor.InlineKind
 import app.odin.core.editor.InlineMarkdown
@@ -97,6 +96,8 @@ internal fun buildReadOnlyProseAnnotated(
     text: String,
     accentColor: Color,
     mutedColor: Color,
+    /** Tamaño fijo para los títulos: con `em` se multiplicaba dos veces en los que no van primero. */
+    bodySize: androidx.compose.ui.unit.TextUnit,
     entryColors: Map<String, Color> = emptyMap(),
     onMention: (String) -> Unit = {},
 ): AnnotatedString {
@@ -204,7 +205,7 @@ internal fun buildReadOnlyProseAnnotated(
                 InlineKind.HEADING -> {
                     val level = span.target?.toIntOrNull() ?: 1
                     val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
-                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cs, ce)
+                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = bodySize * scale), cs, ce)
                 }
                 InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = mutedColor), cs, ce)
                 InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = mutedColor), cs, ce)
@@ -257,7 +258,7 @@ internal fun ProsePiece(
     if (readOnly) {
         val entryColors = campaign?.entries?.associate { it.id to Yg.cat(it.category) }.orEmpty()
         val annotated = remember(text, colors.accent, colors.muted, entryColors) {
-            buildReadOnlyProseAnnotated(text, colors.accent, colors.muted, entryColors, onMention)
+            buildReadOnlyProseAnnotated(text, colors.accent, colors.muted, baseStyle.fontSize, entryColors, onMention)
         }
         var roLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
         BasicText(
@@ -335,7 +336,7 @@ internal fun ProsePiece(
                         InlineKind.HEADING -> {
                             val level = span.target?.toIntOrNull() ?: 1
                             val scale = when (level) { 1 -> 1.6f; 2 -> 1.35f; 3 -> 1.2f; else -> 1.1f }
-                            addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = scale.em), cStart, cEnd)
+                            addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = baseStyle.fontSize * scale), cStart, cEnd)
                         }
                         InlineKind.QUOTE -> addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.muted), cStart, cEnd)
                         InlineKind.TASK_DONE -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.muted), cStart, cEnd)

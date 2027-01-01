@@ -108,7 +108,6 @@ internal val navigationGroups = listOf(
             NavigationItem("Lugares", tabIcons.getValue(Tab.PLACES), tab = Tab.PLACES),
             NavigationItem("Tiendas", categoryIcons.getValue(Category.SHOP), category = Category.SHOP),
             NavigationItem("Objetos", Icons.Outlined.Inventory2, category = Category.ITEM),
-            NavigationItem("Facciones", categoryIcons.getValue(Category.FACTION), category = Category.FACTION),
         ),
     ),
     NavigationGroup(
@@ -144,6 +143,7 @@ internal fun navigationSectionFor(state: AppState): NavigationSection = when (st
 }
 
 internal fun navigateToTab(state: AppState, tab: Tab) {
+    state.combatUi.battleShown = false
     val group = navigationGroups.firstOrNull { section ->
         section.items.any { it.tab == tab && (tab != Tab.ENTRIES || it.catalogAll) }
     }

@@ -21,7 +21,7 @@ fun ReadOnlyDocumentView(
     markdown: String,
     campaign: Campaign?,
     onMention: (String) -> Unit,
-    onRoll: () -> Unit = {},
+    onRoll: (() -> Unit)? = null,
     book: Boolean = false,
     framed: Boolean = true,
     calloutFooter: @Composable (Segment.Callout) -> Unit = {},

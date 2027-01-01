@@ -175,6 +175,14 @@ fun Entry.skillTotal(skill: Skill): Int {
     return abilityModifier(score) + (p.skills[skill.key] ?: Proficiency.NONE).multiplier * p.proficiency()
 }
 
+/** Lo que suma en una prueba de [name]: una habilidad, una característica o una salvación. 0 si no se reconoce. */
+fun Entry.checkBonus(name: String): Int {
+    val n = name.foldAccents()
+    Skill.entries.firstOrNull { n == it.label.foldAccents() }?.let { return skillTotal(it) }
+    val ability = Ability.entries.firstOrNull { it.label.foldAccents() in n } ?: return 0
+    return if ("salvacion" in n) saveTotal(ability) else abilityModifier(stats?.abilities?.get(ability.key) ?: 10)
+}
+
 /** Total de salvación: el importado o modificador + competencia si la tiene en la hoja. */
 fun Entry.saveTotal(ability: Ability): Int {
     val p = player ?: PlayerProfile()
@@ -229,3 +237,5 @@ object Tags {
         return tags + (all(c).firstOrNull { it.equals(t, ignoreCase = true) } ?: t)
     }
 }
+
+private fun String.foldAccents() = "áéíóúü".zip("aeiouu").fold(trim().lowercase()) { s, (from, to) -> s.replace(from, to) }

@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.odin.core.Campaign
 import app.odin.core.CampaignOps
+import app.odin.core.Entry
 import app.odin.core.SessionLog
+import app.odin.core.checkBonus
+import app.odin.core.combat.CombatStatus
 import app.odin.core.api.ApiResult
 import app.odin.core.api.CampaignApi
 import app.odin.core.api.Change
@@ -68,6 +71,8 @@ class SessionUi(private val app: AppState) {
     private var localImages by mutableStateOf<List<String>>(emptyList())
 
     var quickNoteOpen by mutableStateOf(false)
+    /** En Mesa las notas se escriben en el panel de la derecha; sin él (poco ancho o vista para la mesa) van en la capa. */
+    var notesInPanel by mutableStateOf(false)
     var quickText by mutableStateOf("")
 
     fun reset() {
@@ -89,8 +94,12 @@ class SessionUi(private val app: AppState) {
             for (b in Blocks.parse(p.body)) {
                 val raw = p.body.substring(b.start, b.end)
                 if (raw.isBlank() || (b is Block.Callout && b.kind == CalloutKind.QUESTION)) continue
-                if (b is Block.Text) raw.lineSequence().firstOrNull { it.startsWith("#") }?.let { scenes += MesaScene(it.trimStart('#').trim(), p.id) }
-                steps += MesaStep(p.id, scenes.lastIndex, b, raw)
+                if (b !is Block.Text) { steps += MesaStep(p.id, scenes.lastIndex, b, raw); continue }
+                // Un tramo de texto puede traer varios títulos: cada uno es su escena.
+                for (part in Blocks.byHeading(raw)) {
+                    Blocks.heading(part)?.let { scenes += MesaScene(it, p.id) }
+                    if (part.isNotBlank()) steps += MesaStep(p.id, scenes.lastIndex, b, part)
+                }
             }
         }
         return scenes to steps
@@ -184,14 +193,19 @@ class SessionUi(private val app: AppState) {
     /** Quita la palomita de un bloque marcado sin querer y regresa a él. */
     fun reopen(index: Int, step: MesaStep) { setMark(step.id ?: return, null); cur = index }
 
-    /** Tira un d20 y guarda el resultado en el bloque `cd`. */
-    fun rollCheck(step: MesaStep) {
+    /** Tira la prueba de un bloque `cd` por cada uno de [who], con su bono, y guarda cómo les fue. Sin nadie, tira un d20 solo. */
+    fun rollCheck(step: MesaStep, who: List<Entry> = emptyList()) {
         val b = step.callout ?: return
         val check = Blocks.check(b)
-        app.roll((b.title.ifBlank { b.tag }) to "1d20")
-        val total = app.rolls.firstOrNull()?.total ?: return
-        val verdict = check?.let { if (total >= it.dc) " · éxito" else " · fallo" }.orEmpty()
-        setMark(b.id ?: return, BlockMark(BlockState.ROLLED, "$total$verdict"))
+        val what = b.title.ifBlank { b.tag }
+        if (who.isEmpty()) app.roll(what to "1d20")
+        else app.roll(*who.map { e -> "${e.name}: $what" to "1d20" + signed(check?.let { e.checkBonus(it.skill) } ?: 0) }.toTypedArray())
+        val rolls = app.rolls
+        if (rolls.isEmpty()) return
+        fun verdict(total: Int) = check?.let { if (total >= it.dc) " éxito" else " fallo" }.orEmpty()
+        val result = if (who.isEmpty()) "d20 sin bono: ${rolls.first().total}"
+        else who.zip(rolls).joinToString(", ") { (e, r) -> "${e.name} ${r.total}${verdict(r.total)}" }
+        setMark(b.id ?: return, BlockMark(BlockState.ROLLED, result))
     }
 
     fun showEnemies(step: MesaStep) {
@@ -206,6 +220,7 @@ class SessionUi(private val app: AppState) {
     fun run(): Boolean {
         if (!mesaShown) return false
         val c = app.campaign ?: return true
+        if (app.combatUi.loose(c)?.status == CombatStatus.ACTIVE) { app.combatUi.step(1); return true }
         val step = playable(c).getOrNull(cur) ?: return true
         val id = step.id ?: return true
         // Con la pelea en curso, el bloque sigue vivo: se pasa de turno en vez de darlo por jugado.
@@ -283,3 +298,5 @@ class SessionUi(private val app: AppState) {
         app.notify("Sesión cerrada")
     }
 }
+
+private fun signed(n: Int) = if (n < 0) "$n" else "+$n"

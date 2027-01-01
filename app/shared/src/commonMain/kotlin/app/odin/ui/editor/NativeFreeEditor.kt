@@ -220,8 +220,19 @@ internal fun NativeFreeEditor(
             .onFailure { state.notify("No se pudo usar el portapapeles: ${it.message ?: it::class.simpleName}") }.isSuccess
     }
 
+    /** Quita el bloque vacío que abrió «+» o Enter Enter y regresa el cursor al final del de arriba. */
+    fun discardPending(idx: Int) {
+        pendingEmptyAt = null
+        val prevIdx = (idx - 1).coerceAtLeast(0)
+        val prevLen = renderSegments[prevIdx].raw.length
+        cursor = PieceCursor(prevIdx, prevLen)
+        pendingSelection = prevIdx to TextRange(prevLen, prevLen)
+        pendingFocusIndex = prevIdx
+    }
+
     fun deleteBlocks(r: IntRange) {
-        val start = renderSegments[r.first].start
+        // El bloque pendiente empieza donde acaba el de arriba: contarlo se llevaría la separación.
+        val start = renderSegments.slice(r).firstOrNull { it.start < it.endExclusive }?.start ?: return
         var end = renderSegments[r.last].endExclusive
         while (end < doc.markdown.length && doc.markdown[end] == '\n') end++
         blocks.range = null
@@ -357,6 +368,7 @@ internal fun NativeFreeEditor(
 
     fun doUndo() {
         history.undo(doc.markdown)?.let { (prevText, prevSel) ->
+            pendingEmptyAt = null
             doc = MarkdownCodec.parse(prevText)
             onBody(prevText)
             if (prevSel != null) pendingSelection = cursor.segmentIndex to TextRange(prevSel.start, prevSel.end)
@@ -366,6 +378,7 @@ internal fun NativeFreeEditor(
 
     fun doRedo() {
         history.redo(doc.markdown)?.let { (nextText, nextSel) ->
+            pendingEmptyAt = null
             doc = MarkdownCodec.parse(nextText)
             onBody(nextText)
             if (nextSel != null) pendingSelection = cursor.segmentIndex to TextRange(nextSel.start, nextSel.end)
@@ -373,7 +386,8 @@ internal fun NativeFreeEditor(
         }
     }
 
-    DisposableEffect(page.id) {
+    // Se registran otra vez al cambiar los bloques: si no, los atajos usarían las posiciones de cuando se abrió la página.
+    DisposableEffect(page.id, renderSegments) {
         ns.formatHandler = { a ->
             when (a) {
                 ShortcutAction.BOLD -> { applyMenuAction(EditorMenuAction.BOLD); true }
@@ -384,7 +398,8 @@ internal fun NativeFreeEditor(
                 else -> false
             }
         }
-        ns.moveBlockHandler = { delta ->
+        ns.moveBlockHandler = move@{ delta ->
+            if (renderSegments.getOrNull(cursor.segmentIndex)?.let { it.start == it.endExclusive } == true) return@move false
             val globalOffset = resolveGlobalCursorOffset(doc, renderSegments, cursor, activeSelection)
             val next = moveBlockAtOffset(doc.markdown, globalOffset, delta)
             if (next != null) {
@@ -492,12 +507,7 @@ internal fun NativeFreeEditor(
                                         },
                                         onBoundaryKey = { key, _ ->
                                             if (isPendingEmpty && key == Key.Backspace) {
-                                                pendingEmptyAt = null
-                                                val prevIdx = (idx - 1).coerceAtLeast(0)
-                                                val prevLen = renderSegments[prevIdx].raw.length
-                                                cursor = PieceCursor(prevIdx, prevLen)
-                                                pendingSelection = prevIdx to TextRange(prevLen, prevLen)
-                                                pendingFocusIndex = prevIdx
+                                                discardPending(idx)
                                                 return@ProsePiece true
                                             }
                                             val res = when (key) {
@@ -657,6 +667,7 @@ internal fun NativeFreeEditor(
                             cursor = PieceCursor(idx + 1, 0)
                             pendingFocusIndex = idx + 1
                         },
+                        onDiscardPending = { discardPending(idx) },
                         content = pieceContent,
                     )
                 } else {

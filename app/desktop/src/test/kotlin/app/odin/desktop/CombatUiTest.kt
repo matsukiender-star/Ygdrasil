@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import app.odin.core.Campaign
 import app.odin.core.Category
 import app.odin.core.Entry
@@ -176,9 +177,11 @@ class CombatUiTest {
         onNode(hasContentDescription("Aplicar $rolled de daño a Nyra")).performScrollTo().performClick()
         waitForIdle()
         assertEquals(20 - rolled, s.hp()["Nyra"])
-        onNode(hasContentDescription("Aplicar la mitad del daño a Nyra")).performScrollTo().performClick()
+        // Ya recibió esta tirada: sus botones se van para que un doble clic no pegue dos veces.
+        onNode(hasContentDescription("Aplicar la mitad del daño a Nyra")).assertDoesNotExist()
+        onNode(hasContentDescription("Aplicar la mitad del daño a Lobo 2")).performScrollTo().performClick()
         waitForIdle()
-        assertEquals(20 - rolled - rolled / 2, s.hp()["Nyra"])
+        assertEquals(11 - rolled / 2, s.hp()["Lobo 2"])
 
         // Sin la bandeja a la vista ya no hay daño pendiente que picar por error.
         s.closeDice()
@@ -443,6 +446,122 @@ class CombatUiTest {
         onNodeWithText("Desventaja").performScrollTo().performClick()
         assertEquals(1, s.rollLog.size)
         assertEquals(app.odin.core.RollMode.DISADVANTAGE, s.rolls.single().mode)
+    }
+
+    /** Una pelea que no estaba en la página: se arma y se juega desde Mesa. */
+    @Test fun anImprovisedFightFromMesa() = runComposeUiTest {
+        val s = state()
+        setContent { App(s) }
+        waitForIdle()
+        onNodeWithText("Combate").performClick()
+        waitForIdle()
+        val c = s.campaign!!
+        val cb = s.combatUi.loose(c)!!
+        assertEquals(listOf("Nyra"), cb.combatants.map { it.name })
+        assertTrue(s.combatUi.adding)
+        s.combatUi.adding = false
+        s.combatUi.add(c.entries.first { it.id == "wolf" }, 1, grouped = false)
+        s.combatUi.start()
+        val first = s.turn()
+        assertTrue(s.onKey(Key.Enter, ctrl = true, shift = false))
+        assertTrue(first != s.turn()) // Ctrl+Enter pasa de turno en ella, no en el bloque de abajo
+        s.combatUi.finish(s.combatUi.loose(s.campaign!!)!!)
+        waitForIdle()
+        assertEquals(null, s.combatUi.loose(s.campaign!!))
+        onNodeWithText("Combate").assertExists()
+    }
+
+    @Test fun mesaListsEveryHeadingAndChecksUseTheSheet() {
+        val s = state()
+        val body = "## 1. Uno\ntexto\n\n## 2. Dos\n```\n# esto es código\n```\n> [!cd 12 percepcion] Pista\n> algo ^b-9\n\n## 3. Tres\nfin"
+        val nyra = s.campaign!!.entries.first { it.id == "nyra" }.let { it.copy(player = it.player!!.copy(skillOverrides = mapOf("percepcion" to 30))) }
+        s.openCampaign(s.campaign!!.copy(entries = listOf(nyra), pages = listOf(Page("pg", "P.md", "P", body = body))))
+        s.sessionUi.startPage(s.campaign!!.pages.first())
+        val (scenes, steps) = s.sessionUi.build(s.campaign!!)
+        assertEquals(listOf("P", "1. Uno", "2. Dos", "3. Tres"), scenes.map { it.title })
+        val check = steps.single { it.playable }
+        assertEquals("2. Dos", scenes[check.scene].title)
+        s.sessionUi.rollCheck(check, listOf(nyra))
+        val total = s.rolls.single().total
+        assertTrue(total in 31..50)
+        assertEquals("Nyra $total éxito", s.sessionUi.marks(s.campaign!!).getValue("b-9").result)
+    }
+
+    @Test fun aTimedConditionEndsByItself() {
+        val s = state()
+        s.combatUi.create("Lobos", listOf(1 to "wolf"))
+        s.combatUi.start()
+        fun nyra() = s.combatUi.current(s.campaign!!)!!.combatants.first { it.name == "Nyra" }
+        fun states() = s.campaign!!.entries.first { it.id == "nyra" }.stats!!.conditions
+        s.combatUi.changeStats(nyra()) { it.copy(conditions = setOf("Aturdido", "Cegado")) }
+        s.combatUi.changeOne(nyra()) { it.copy(timers = mapOf("Aturdido" to 2)) }
+        fun endNyraTurn() { while (s.turn() != "Nyra") s.combatUi.turn(1); s.combatUi.turn(1) }
+        endNyraTurn()
+        assertEquals(mapOf("Aturdido" to 1), nyra().timers)
+        assertEquals(setOf("Aturdido", "Cegado"), states())
+        endNyraTurn()
+        assertEquals(setOf("Cegado"), states())
+        assertEquals("Se le acabó a Nyra: Aturdido", s.toast)
+        s.combatUi.changeOne(nyra()) { it.copy(timers = mapOf("Cegado" to 3)) }
+        s.combatUi.changeStats(nyra()) { it.copy(conditions = emptySet()) }
+        assertEquals(emptyMap(), nyra().timers) // quitarlo a mano también borra su cuenta
+    }
+
+    @Test fun aHitThatDropsACreatureSaysSo() {
+        val s = state()
+        s.combatUi.create("Lobos", listOf(1 to "wolf"))
+        fun wolf() = s.combatUi.current(s.campaign!!)!!.combatants.first { it.stats != null }
+        s.toast = null
+        s.combatUi.applyRolled(wolf(), 4)
+        assertEquals(null, s.toast)
+        s.combatUi.applyRolled(wolf(), 4) // el segundo clic de un doble clic no pega
+        assertEquals(7, s.combatUi.current(s.campaign!!)!!.combatants.first { it.stats != null }.stats!!.effectiveHp())
+        s.roll("Mordida" to "1d6")
+        s.combatUi.applyRolled(wolf(), 50)
+        assertEquals("${wolf().name} cae", s.toast)
+    }
+
+    @Test fun theTurnOfAGroupNamesOneThatIsStillUp() = runComposeUiTest {
+        val s = state()
+        s.campaign!!.let { c -> s.combatUi.create("Lobos", blockId = "b-1"); s.combatUi.add(c.entries.first { it.id == "wolf" }, 2, grouped = true) }
+        s.combatUi.start()
+        fun wolves() = s.combatUi.current(s.campaign!!)!!.combatants.filter { it.stats != null }
+        while (s.combatUi.current(s.campaign!!)!!.turn != wolves().first().turnKey) s.combatUi.turn(1)
+        s.combatUi.applyRolled(wolves().first(), 50)
+        setContent { App(s) }
+        waitForIdle()
+        onNodeWithText("Le toca a ${wolves()[1].name}", substring = true).assertExists()
+    }
+
+    /** Con poco ancho el panel de Mesa es una pestaña aparte: la nota rápida sale encima y no hasta salir de Mesa. */
+    @Test fun aQuickNoteInANarrowMesa() = runDesktopComposeUiTest(width = 700, height = 800) {
+        val s = state()
+        setContent { App(s) }
+        waitForIdle()
+        assertTrue(s.sessionUi.mesaShown)
+        assertTrue(s.onKey(Key.N, ctrl = true, shift = true))
+        waitForIdle()
+        onNode(hasSetTextAction() and androidx.compose.ui.test.isFocused()).performTextInput("el barquero miente")
+        onNode(hasSetTextAction() and androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertEquals("el barquero miente", s.campaign!!.notePad.single().text)
+        assertTrue(!s.sessionUi.quickNoteOpen)
+    }
+
+    @Test fun theDiceWindowKeepsTheRollToItself() = runComposeUiTest {
+        val s = state()
+        s.sessionUi.exitMesa()
+        s.tab = Tab.PLAYERS
+        s.roll("Prueba" to "1d20")
+        setContent { App(s) }
+        waitForIdle()
+        onNodeWithText("Desventaja").assertExists()
+        s.diceWindow = true
+        waitForIdle()
+        onNodeWithText("Desventaja").assertDoesNotExist()
+        s.closeDiceWindow()
+        waitForIdle()
+        onNodeWithText("Desventaja").assertDoesNotExist() // la tirada vieja no regresa abajo
     }
 
     @Test fun mesaStaysAliveWhileLookingElsewhere() = runComposeUiTest {

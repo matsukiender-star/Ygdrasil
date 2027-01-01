@@ -60,7 +60,7 @@ Ygdrasil es una sola app para llevar tus campañas de rol sin depender de intern
 
 ### En prueba: la 0.4, dirigir y jugar
 
-La [`v0.4.0-pre`](https://github.com/matsukiender-star/Ygdrasil/releases/tag/v0.4.0-pre) ya se puede probar, pero todavía puede fallar:
+La [`v0.4.0-pre2`](https://github.com/matsukiender-star/Ygdrasil/releases/tag/v0.4.0-pre2) ya se puede probar, pero todavía puede fallar:
 
 - **Combate dentro de la Libreta:** iniciativa, turnos, PG, estados, concentración y daño a varios a la vez.
 - **Constructor de encuentros** con su dificultad según el grupo.

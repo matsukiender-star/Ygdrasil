@@ -495,6 +495,7 @@ class AppState(
     var rulesOpen by mutableStateOf(false)
     /** Cierra la ventana de dados con su bandeja: si no, la tirada vieja salía otra vez abajo, en la campaña. */
     fun closeDice() { diceRollerOpen = false; rolls = emptyList() }
+    fun closeDiceWindow() { diceWindow = false; closeDice() }
     var rollSeq by mutableStateOf(0)
         private set
     val rollLog = mutableStateListOf<DiceRoll>()

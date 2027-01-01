@@ -23,6 +23,10 @@ enum class BoardLayout(val label: String) {
 data class AppSettings(
     val base: BaseTheme = BaseTheme.DARK,
     val scale: UiScale = UiScale.NORMAL,
+    /** Cómo dejó cada panel de la batalla; el que falte está abierto. */
+    val battlePanels: Map<app.odin.ui.combat.BattlePanel, app.odin.ui.combat.PanelMode> = emptyMap(),
+    /** Ancho en dp de los paneles de la batalla que se hayan estirado. */
+    val battleSizes: Map<app.odin.ui.combat.BattlePanel, Int> = emptyMap(),
     /** Pies, metros o casillas al enseñar distancias. */
     val distance: DistanceUnit = DistanceUnit.FEET,
     /** Color de los dados (ARGB); null = el acento del tema. */

@@ -56,6 +56,14 @@ internal fun CombatantActions(state: AppState, c: Campaign, who: Combatant) {
                         Seal(s.nombre, if (on) colors.danger else colors.muted, selected = on) { ui.changeStats(who) { it.toggleCondition(s.nombre) } }
                     }
                 }
+                FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+                    stats.conditions.forEach { s ->
+                        NumberBox("$s: rondas", who.timers[s] ?: 0, Modifier.width(130.dp), maxDigits = 2) { n ->
+                            ui.changeOne(who, "timer:$s") { it.copy(timers = if (n > 0) it.timers + (s to n) else it.timers - s) }
+                        }
+                    }
+                }
+                if (stats.conditions.isNotEmpty()) YText("Con rondas, el estado se quita solo al terminar su turno. En 0 dura hasta que lo quites.", style = Yg.type.small, color = colors.muted)
                 c.rules.combate.estados.filter { it.nombre in stats.conditions && it.texto.isNotBlank() }.forEach { YText("${it.nombre}: ${it.texto}", style = Yg.type.small) }
             }
             Section.TRAITS -> if (stats != null) TraitsRead(stats)

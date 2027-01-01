@@ -34,6 +34,8 @@ data class Combatant(
     /** Los jugadores todavía no saben que está ahí. */
     val hidden: Boolean = false,
     val note: String = "",
+    /** Rondas que le quedan a cada estado con duración; baja al terminar su turno. */
+    val timers: Map<String, Int> = emptyMap(),
 ) {
     /** A quién le toca: el grupo entero o él solo. */
     val turnKey: String get() = group ?: id

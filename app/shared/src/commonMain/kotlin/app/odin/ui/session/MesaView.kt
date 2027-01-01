@@ -28,11 +28,13 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +43,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
+import app.odin.core.Category
 import app.odin.core.Entry
+import app.odin.core.checkBonus
 import app.odin.core.SessionLog
 import app.odin.core.nowMillis
 import app.odin.core.notebook.BlockMark
@@ -60,9 +64,11 @@ import app.odin.ui.kit.YIcon
 import app.odin.ui.kit.YIconButton
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
+import app.odin.ui.kit.YTooltip
 import app.odin.ui.kit.Yg
 import app.odin.ui.notebook.BlockView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Modo Mesa: escenas a la izquierda, el bloque actual al centro (sin edición) y dados y enemigos a la derecha. */
 @Composable
@@ -78,13 +84,29 @@ fun MesaView(state: AppState, c: Campaign) {
     val listState = rememberLazyListState()
     // El atajo de nota rápida abre el panel; ahí la casilla toma el cursor.
     LaunchedEffect(ui.quickNoteOpen) { if (ui.quickNoteOpen) rightOpen = true }
+    val loose = if (state.tableView) null else state.combatUi.loose(c)
+    val above = if (loose == null) 0 else 1
+    val scope = rememberCoroutineScope()
     LaunchedEffect(ui.cur, steps.size) {
         val i = steps.indexOfFirst { it.id != null && it.id == curStep?.id }
-        if (i >= 0) listState.animateScrollToItem((i - 1).coerceAtLeast(0))
+        if (i >= 0) listState.animateScrollToItem((i - 1).coerceAtLeast(0) + above)
+    }
+    // Al empezarla y al cerrar la ventana de criaturas, a la vista desde sus botones.
+    val looseOpen = loose != null && state.combatUi.current(c)?.id == loose.id
+    LaunchedEffect(loose?.id, state.combatUi.adding) {
+        if (!looseOpen || state.combatUi.adding) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        listState.scrollToItem(0)
     }
     ThreePane(
-        left = { Scenes(ui, scenes, steps, marks, curStep) },
+        left = { Scenes(ui, scenes, steps, marks, curStep) { scene ->
+            // Una escena sin nada que jugar solo se enseña.
+            val i = steps.indexOfFirst { it.scene >= scene }
+            if (i >= 0) scope.launch { listState.animateScrollToItem(i + above) }
+        } },
         center = {
+            val inPanel = LocalWidePanes.current && !state.tableView
+            DisposableEffect(inPanel) { ui.notesInPanel = inPanel; onDispose { ui.notesInPanel = false } }
             Column(Modifier.fillMaxSize()) {
                 Header(
                     state,
@@ -99,6 +121,12 @@ fun MesaView(state: AppState, c: Campaign) {
                 )
                 YDivider()
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (loose != null) item(key = "loose") {
+                        Column(Modifier.fillMaxWidth().background(Yg.c.surface, YShape).border(1.5.dp, Yg.c.accent, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            YText(loose.name, style = Yg.type.heading)
+                            app.odin.ui.combat.CombatInBlock(state, c, loose)
+                        }
+                    }
                     items(steps) { step ->
                         val i = play.indexOfFirst { it.id == step.id }
                         StepView(state, ui, c, step, i, marks[step.id], curStep != null && step.id == curStep.id)
@@ -132,6 +160,9 @@ private fun Header(
         }
         YText(title, style = Yg.type.heading, modifier = Modifier.weight(1f), maxLines = 1)
         Clock(ui.startedAt)
+        if (!state.tableView && state.combatUi.loose(c) == null) YTooltip("Una pelea que no estaba preparada: entra el grupo y eliges criaturas") {
+            YButton("Combate", { state.combatUi.improvise() })
+        }
         YButton("Reglas", { state.rulesOpen = true })
         YButton("Salir de Mesa", { ui.exitMesa() })
         if (LocalWidePanes.current) {
@@ -149,7 +180,7 @@ private fun Clock(start: Long) {
 }
 
 @Composable
-private fun Scenes(ui: SessionUi, scenes: List<MesaScene>, steps: List<MesaStep>, marks: Map<String, BlockMark>, curStep: MesaStep?) {
+private fun Scenes(ui: SessionUi, scenes: List<MesaScene>, steps: List<MesaStep>, marks: Map<String, BlockMark>, curStep: MesaStep?, onShow: (Int) -> Unit) {
     val colors = Yg.c
     val play = steps.filter { it.playable }
     Column(Modifier.fillMaxSize().background(colors.surface).verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -170,7 +201,7 @@ private fun Scenes(ui: SessionUi, scenes: List<MesaScene>, steps: List<MesaStep>
                 Modifier.fillMaxWidth().background(bg, YShape)
                     .clickable(role = Role.Button) {
                         val j = play.indexOfFirst { it.scene == i && it.id !in marks }.takeIf { it >= 0 } ?: play.indexOfFirst { it.scene == i }
-                        if (j >= 0) ui.cur = j
+                        if (j >= 0) ui.cur = j else onShow(i)
                     }.padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 YText(sc.title, color = fg, maxLines = 2)
@@ -184,7 +215,7 @@ private fun Scenes(ui: SessionUi, scenes: List<MesaScene>, steps: List<MesaStep>
 private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep, index: Int, mark: BlockMark?, current: Boolean) {
     val colors = Yg.c
     val onMention = { id: String -> state.openEntryId = id }
-    if (!step.playable) return app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, {}, book = true)
+    if (!step.playable) return app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, book = true)
     val b = step.callout!!
     if (mark != null) {
         // Jugado: una línea con palomita.
@@ -196,7 +227,7 @@ private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep
         }
         Row(Modifier.fillMaxWidth().background(colors.surface, YShape).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             YIcon(Icons.Outlined.Check, "Jugado", tint = colors.muted, size = 18.dp)
-            YText(listOf(what, mark.result.takeIf { it.isNotBlank() }?.let { if (b.kind == CalloutKind.ENCOUNTER) it else "sacó $it" }).filterNotNull().joinToString(" · "), Modifier.weight(1f), color = colors.muted, maxLines = 1)
+            YText(listOf(what, mark.result.takeIf { it.isNotBlank() }?.let { if (b.kind == CalloutKind.CHECK && it.first().isDigit()) "sacó $it" else it }).filterNotNull().joinToString(" · "), Modifier.weight(1f), color = colors.muted, maxLines = 1)
             YButton("Reabrir", { ui.reopen(index, step) })
         }
         return
@@ -206,14 +237,21 @@ private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep
         .padding(12.dp)
     Column(cardMod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (b.kind == CalloutKind.SECRET) Secret(state, c, step, onMention)
-        else app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, {}, book = true, framed = false)
+        else app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, book = true, framed = false)
         // La pelea se juega dentro de su bloque, sin perder el texto de alrededor.
         val fight = state.combatUi.ofBlock(c, b.id)
         if (fight != null) return@Column app.odin.ui.combat.CombatInBlock(state, c, fight)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (b.kind) {
                 CalloutKind.READ -> YButton("Leído", { ui.runAt(index) }, kind = YButtonKind.FILLED)
-                CalloutKind.CHECK -> YButton("Tirar", { ui.cur = index; ui.rollCheck(step); ui.move(1) }, kind = YButtonKind.FILLED)
+                CalloutKind.CHECK -> {
+                    val party = c.entries.filter { it.category == Category.PLAYER && !it.archived && it.player != null }
+                    val skill = Blocks.check(b)?.skill.orEmpty()
+                    fun roll(who: List<Entry>) { ui.cur = index; ui.rollCheck(step, who); ui.move(1) }
+                    party.forEach { e -> YButton("${e.name} ${e.checkBonus(skill).let { if (it < 0) "$it" else "+$it" }}", { roll(listOf(e)) }, kind = YButtonKind.FILLED) }
+                    if (party.size > 1) YButton("Todo el grupo", { roll(party) })
+                    YButton("d20 sin bono", { roll(emptyList()) })
+                }
                 CalloutKind.SECRET -> YButton("Marcar como revelado", { ui.runAt(index) })
                 else -> {
                     YButton("Iniciar combate", { ui.cur = index; state.combatUi.create(b.title, Blocks.encounterCreatures(b, c), b.id) }, kind = YButtonKind.FILLED)
@@ -231,7 +269,7 @@ private fun Secret(state: AppState, c: Campaign, step: MesaStep, onMention: (Str
     val colors = Yg.c
     var held by remember(step.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().pointerInput(step.id) { detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }) }) {
-        if (held) app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, {}, book = true, framed = false)
+        if (held) app.odin.ui.editor.ReadOnlyDocumentView(step.raw, c, onMention, book = true, framed = false)
         else Row(Modifier.fillMaxWidth().background(colors.line, YShape).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             YIcon(Icons.Outlined.Lock, null, size = 18.dp)
             YText("Secreto · Mantener para ver")
@@ -266,10 +304,8 @@ private fun Right(state: AppState, ui: SessionUi, c: Campaign) {
                 MesaImageCard(state, rel, onZoom = { zoomed = rel }, onRemove = { ui.removeMesaImage(rel) })
             }
         }
-        YDivider()
-        YText("ENEMIGOS", style = Yg.type.label, color = colors.muted)
         val list = ui.enemies.mapNotNull { (n, id) -> c.entries.firstOrNull { it.id == id }?.let { n to it } }
-        if (list.isEmpty()) YText("Pulsa \"Abrir enemigos\" en un encuentro.", color = colors.muted)
+        if (list.isNotEmpty()) { YDivider(); YText("ENEMIGOS", style = Yg.type.label, color = colors.muted) }
         list.forEach { (n, e) -> Enemy(state, e, n) }
     }
     zoomed?.let { rel ->
@@ -299,7 +335,11 @@ private fun MesaImageCard(state: AppState, relative: String, onZoom: () -> Unit,
     Column(Modifier.fillMaxWidth().background(colors.bg, YShape).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             YText(name, style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f), maxLines = 1)
-            YIconButton(Icons.Outlined.Close, "Quitar imagen", onClick = onRemove)
+            YIconButton(Icons.Outlined.Close, "Quitar imagen", onClick = { if (state.combatUi.shownImage == relative) state.combatUi.showImage(null); onRemove() })
+        }
+        if (bmp != null && state.platform.multiWindow) {
+            val shown = state.combatUi.shownImage == relative && state.combatUi.playersWindow
+            YButton(if (shown) "Dejar de enseñar" else "Enseñar a los jugadores", { state.combatUi.showImage(if (shown) null else relative) }, kind = if (shown) YButtonKind.FILLED else YButtonKind.OUTLINE)
         }
         if (bmp != null) {
             Image(

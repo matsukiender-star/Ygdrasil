@@ -1,0 +1,30 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Tablero de prueba</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#141414;color:#eee;font:14px system-ui}
+canvas{display:block;touch-action:none}
+button,select,input[type=number],input[type=text],.b{background:#222;color:#eee;border:1px solid #666;border-radius:4px;padding:8px 11px;font:600 14px system-ui}
+button.on{background:#dc7f5f;color:#1b1b1b;border-color:#dc7f5f}input[type=number]{width:62px}input:disabled{opacity:.4}
+.bar{position:fixed;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#top{top:10px;left:10px;max-width:calc(100% - 130px)}
+#tools{top:10px;right:10px;flex-direction:column;align-items:stretch;gap:4px;flex-wrap:nowrap}
+#options{top:58px;left:10px;background:#000b;padding:8px;border-radius:4px;max-width:calc(100% - 150px)}
+#dmg{bottom:88px;left:10px;background:#000c;padding:8px;border-radius:4px}
+#note{position:fixed;bottom:46px;left:10px;background:#000c;padding:6px 10px;border-radius:4px;font-size:16px}#note:empty{display:none}
+#info{position:fixed;bottom:10px;left:10px;background:#000a;padding:6px 10px;border-radius:4px}
+#alert{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#dc7f5f;color:#1b1b1b;font-size:17px;padding:12px 18px}
+#menu{position:fixed;width:280px;background:#1b1b1b;border:1px solid #666;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box}
+#menu label{display:flex;justify-content:space-between;align-items:center;gap:8px}.row{display:flex;gap:6px;flex-wrap:wrap}.small button{padding:4px 7px;font-size:12px}
+[hidden]{display:none!important}</style>
+<div id="top" class="bar"><select id="as" title="Qué ve cada quien"></select><button id="view"></button><button id="night">Noche</button><button id="next">Siguiente turno</button><button id="pull" title="Lleva la cámara de los jugadores a lo que ves tú" hidden>Miren aquí</button><button id="undo" title="Ctrl+Z">Deshacer</button><select id="quality" title="Calidad"><option value="alta">Calidad alta<option value="ligera">Ligera</select><b id="turn"></b></div>
+<div id="tools" class="bar"></div>
+<div id="options" class="bar">
+<select id="shape" data-for="area"><option>esfera<option>cono<option>línea<option>cubo</select>
+<select id="style" data-for="pared puerta ventana cuarto" title="Cómo se dibujan"><option value="bloque">Levantada<option value="trazo">Trazo sobre el mapa</select>
+<select id="boxmode" data-for="terreno zona"><option value="poner">Poner<option value="quitar">Quitar</select><input id="zonename" type="text" data-for="zona" placeholder="Nombre, ej. Trampa" maxlength="40">
+<select id="fogmode" data-for="niebla"><option value="revelar">Revelar<option value="tapar">Tapar</select><button id="fogall" data-for="niebla">Revelar todo</button><button id="fognone" data-for="niebla">Tapar todo</button><label data-for="niebla">Vista <input id="sight" type="number" min="1" max="60"> casillas</label>
+<label class="b" data-for="mapa">Cargar imagen<input id="file" type="file" accept="image/*" hidden></label><label data-for="mapa">Casillas de ancho <input id="map-width" type="number" min="2" max="120" step="0.1"></label><label data-for="mapa">Recorrer <input id="map-x" type="number" step="0.05" title="A lo ancho"> <input id="map-y" type="number" step="0.05" title="A lo alto"></label><label data-for="mapa"><input id="grid" type="checkbox"> Cuadrícula</label><label class="b" data-for="mapa">Traer modelo 3D<input id="model" type="file" accept=".glb" hidden></label></div>
+<div id="dmg" class="bar" hidden>Daño <input id="n" type="number" min="1" value="8"> <button id="full">Completo</button> <button id="half">Mitad</button></div>
+<button id="alert" title="Cerrar" hidden></button><div id="menu" hidden></div><div id="note"></div><div id="info"></div>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module" src="main.js"></script></html>

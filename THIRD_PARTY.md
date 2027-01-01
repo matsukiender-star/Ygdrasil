@@ -49,6 +49,10 @@ El presupuesto de PX por encuentro y los PX por valor de desafío (`core/combat/
 
 La dificultad por VD contra niveles (`core/combat/Encounters.kt`, capítulo 13 del A5ESRD, con textos propios): This work includes material taken from the A5E System Reference Document (A5ESRD) by EN Publishing and available at A5ESRD.com, based on Level Up: Advanced 5th Edition, available at www.levelup5e.com. The A5ESRD is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
+## Tablero de batalla: Three.js
+
+`app/desktop/src/main/resources/tablero/` incluye [Three.js](https://github.com/mrdoob/three.js) 0.188 (`three.module.js`, `three.core.js`, `MapControls.js`, `OrbitControls.js`, `loaders/GLTFLoader.js` y `utils/`), con licencia MIT, Copyright © 2010-2026 three.js authors. El texto va en `LICENCIA-three.txt`. El resto de esa carpeta es de Ygdrasil.
+
 ## Contenido de reglas: SRD 5.1
 
 Parte del contenido de reglas (catálogo de armas, armaduras y equipo en `app/shared/src/commonMain/kotlin/app/odin/core/SrdItems.kt`; estados y tablas de consulta en `core/system/Dnd5e2014.kt`, resumidos con textos propios; PX por nivel en `core/combat/Rewards.kt`) se basa en el System Reference Document 5.1 de Wizards of the Coast LLC, disponible en https://dnd.wizards.com/resources/systems-reference-document, bajo la licencia Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/legalcode). La traducción al español es propia de Ygdrasil.

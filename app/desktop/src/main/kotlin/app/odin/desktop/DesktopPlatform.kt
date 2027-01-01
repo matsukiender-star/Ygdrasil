@@ -164,6 +164,9 @@ class DesktopPlatform : Platform {
     /** Chromium para el editor Libre; sus archivos van junto a los datos de la app. */
     val editorHost = KcefEditorHost(app.odin.data.FolderCampaignStore.defaultRoot().parentFile)
     override fun webEditor() = editorHost
+    /** Lo pone Main: necesita el estado de la app. */
+    var boardHost: app.odin.ui.combat.BoardHost? = null
+    override fun board() = boardHost
 
     override fun loadImage(path: String): ImageBitmap? {
         val f = File(path)

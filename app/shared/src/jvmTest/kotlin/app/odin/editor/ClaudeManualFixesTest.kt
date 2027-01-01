@@ -73,6 +73,7 @@ class ClaudeManualFixesTest {
             text = "# Título\n- uno\n- [ ] tarea\n- [x] hecha\n**negrita** @[Kael](e1)",
             accentColor = Color.Red,
             mutedColor = Color.Gray,
+            bodySize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
         )
         val rendered = annotated.text
         assertFalse(rendered.contains("# Título"))

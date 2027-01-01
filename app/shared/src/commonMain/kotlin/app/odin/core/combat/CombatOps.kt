@@ -184,6 +184,19 @@ object CombatOps {
         combatants = combat.combatants.map { if (it.turnKey == key) it.copy(reactionUsed = false, legendaryUsed = 0) else it },
     )
 
+    /** Al que acaba su turno le baja una ronda a sus estados con duración. Regresa también los que se le quitaron ("Kael: Aturdido"). */
+    fun endTurn(c: Campaign, combatId: String): Pair<Campaign, List<String>> {
+        val cb = c.combats.firstOrNull { it.id == combatId && it.status == CombatStatus.ACTIVE } ?: return c to emptyList()
+        val over = mutableListOf<String>()
+        val out = cb.combatants.filter { it.turnKey == cb.turn && it.timers.isNotEmpty() }.fold(c) { acc, who ->
+            val gone = who.timers.filterValues { it <= 1 }.keys
+            over += gone.map { "${who.name}: $it" }
+            val ticked = updateOne(acc, combatId, who.id) { it.copy(timers = who.timers.filterValues { n -> n > 1 }.mapValues { (_, n) -> n - 1 }) }
+            if (gone.isEmpty()) ticked else updateStats(ticked, combatId, who.id) { it.copy(conditions = it.conditions - gone) }
+        }
+        return out to over
+    }
+
     // ---------- PG y estados (en la campaña, porque los de un PJ viven en su ficha) ----------
 
     fun update(c: Campaign, combatId: String, change: (Combat) -> Combat): Campaign =
@@ -198,7 +211,9 @@ object CombatOps {
         val next = change(c.statsOf(who) ?: return c)
         val saved = if (who.stats != null) updateOne(c, combatId, id) { it.copy(stats = next) }
         else c.copy(entries = c.entries.map { if (it.id == who.entryId) PartyRest.settled(it.copy(stats = next)) else it })
-        return if (next.effectiveHp() > 0 || who.concentration.isEmpty()) saved else updateOne(saved, combatId, id) { it.copy(concentration = "") }
+        return updateOne(saved, combatId, id) {
+            it.copy(concentration = if (next.effectiveHp() > 0) it.concentration else "", timers = it.timers.filterKeys { s -> s in next.conditions })
+        }
     }
 
     fun concentrationDc(damage: Int): Int = maxOf(10, damage / 2)

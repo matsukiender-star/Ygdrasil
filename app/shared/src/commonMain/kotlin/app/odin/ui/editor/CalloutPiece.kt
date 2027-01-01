@@ -84,7 +84,7 @@ internal fun CalloutPiece(
     selected: Boolean = false,
     bodyFocusRequester: FocusRequester? = null,
     onChange: (title: String, body: String) -> Unit = { _, _ -> },
-    onRoll: () -> Unit = {},
+    onRoll: (() -> Unit)? = null,
     onDelete: () -> Unit = {},
     /** Flecha ↑ en el título o ↓ en el último renglón del cuerpo: salir al bloque vecino. */
     onExitUp: (() -> Unit)? = null,
@@ -115,9 +115,9 @@ internal fun CalloutPiece(
     }
 
     if (readOnly) {
-        val displayTitle = if (segment.kind == CalloutKind.CHECK && segment.title.isBlank()) {
-            Blocks.check(block)?.let { "${it.dc} ${it.skill}" } ?: segment.title
-        } else segment.title
+        // Qué se tira y contra cuánto: sin esto, en la mesa no se sabe qué pedir.
+        val check = Blocks.check(block)?.let { "CD ${it.dc} ${it.skill}" }
+        val displayTitle = segment.title.takeUnless { check != null && check.endsWith(it.trim()) }.orEmpty()
         Column(containerMod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -127,13 +127,13 @@ internal fun CalloutPiece(
                 if (segment.kind == CalloutKind.SECRET) {
                     YIcon(Icons.Outlined.Lock, "Secreto", tint = accent, size = 16.dp)
                 }
-                YText(label.uppercase(), style = Yg.type.small, color = accent)
+                YText((check ?: label).uppercase(), style = Yg.type.small, color = accent)
                 if (displayTitle.isNotBlank()) {
                     YText(displayTitle, style = Yg.type.heading, color = colors.text, modifier = Modifier.weight(1f))
                 } else {
                     Box(Modifier.weight(1f))
                 }
-                if (segment.kind == CalloutKind.CHECK) {
+                if (segment.kind == CalloutKind.CHECK && onRoll != null) {
                     Box(
                         Modifier
                             .focusProperties { canFocus = false }
@@ -240,7 +240,7 @@ internal fun CalloutPiece(
                     cursorBrush = SolidColor(colors.accent),
                 )
             }
-            if (segment.kind == CalloutKind.CHECK) {
+            if (segment.kind == CalloutKind.CHECK && onRoll != null) {
                 Box(
                     Modifier
                         .focusProperties { canFocus = false }

@@ -90,6 +90,14 @@ object PlayerDiff {
         add("Rasgos", bp?.features?.joinToString { it.name }, ap?.features?.joinToString { it.name })
         add("Conjuros", bp?.spellcasting?.spells?.joinToString { it.name }, ap?.spellcasting?.spells?.joinToString { it.name })
         add("Espacios usados", bp?.spellcasting?.used, ap?.spellcasting?.used)
+        add("Recursos", bp?.resources?.joinToString { "${it.nombre} (${it.maximo})" }, ap?.resources?.joinToString { "${it.nombre} (${it.maximo})" })
+        val names = (bp?.resources.orEmpty() + ap?.resources.orEmpty()).associate { it.id to it.nombre }
+        (bp?.resourcesUsed.orEmpty().keys + ap?.resourcesUsed.orEmpty().keys).forEach { id ->
+            // Los de la plantilla (dados_golpe) no traen su nombre en la ficha.
+            val name = names[id] ?: id.replace('_', ' ').replaceFirstChar { it.uppercase() }
+            add("$name: gastados", bp?.resourcesUsed?.get(id) ?: 0, ap?.resourcesUsed?.get(id) ?: 0)
+        }
+        add("Inspiración", if (bp?.inspired == true) "Sí" else "No", if (ap?.inspired == true) "Sí" else "No")
         add("Acciones", bp?.actions?.joinToString { it.name }, ap?.actions?.joinToString { it.name })
         add("Registro de dinero", before.inventory.ledger.size.let { "$it movimientos" }, after.inventory.ledger.size.let { "$it movimientos" })
         add("Historia", bp?.story?.take(60), ap?.story?.take(60))

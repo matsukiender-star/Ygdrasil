@@ -74,6 +74,8 @@ private fun Controls(state: AppState, c: Campaign, cb: Combat) {
                     fun item(f: () -> Unit) = { more = false; f() }
                     if (cb.status == CombatStatus.ACTIVE) YMenuItem("Pausar", item { ui.change(f = CombatOps::pause) })
                     if (cb.status != CombatStatus.FINISHED) {
+                        if (state.platform.multiWindow) YMenuItem("Abrir la batalla en el mapa", item { ui.open(cb.id); ui.openBattle() })
+                        if (state.platform.multiWindow && ui.boardId == cb.id) YMenuItem(if (ui.boardForPlayers) "Cerrar tablero de jugadores" else "Tablero de batalla para jugadores", item { ui.boardForPlayers = !ui.boardForPlayers })
                         if (state.platform.multiWindow) YMenuItem(if (ui.playersWindow) "Cerrar pantalla de jugadores" else "Pantalla de jugadores", item { ui.playersWindow = !ui.playersWindow })
                         if (state.platform.multiWindow) YMenuItem(if (ui.turnsWindow) "Cerrar ventana de turnos" else "Turnos en otra ventana", item { ui.turnsWindow = !ui.turnsWindow })
                         if (cb.combatants.none { it.lair }) YTooltip("El lugar también pelea: agrega un turno en iniciativa 20 para lo que hace la guarida del jefe (derrumbes, niebla, lava…)") {
@@ -87,7 +89,8 @@ private fun Controls(state: AppState, c: Campaign, cb: Combat) {
         when (cb.status) {
             CombatStatus.PREPARING -> YText("Anota la iniciativa de los jugadores, tira la de las criaturas y pica Empezar.", style = Yg.type.small, color = Yg.c.muted)
             CombatStatus.ACTIVE -> {
-                fun nameOf(turn: String?) = cb.combatants.firstOrNull { it.turnKey == turn }?.name.orEmpty()
+                // De un grupo, el primero que sigue en pie.
+                fun nameOf(turn: String?) = cb.combatants.filter { it.turnKey == turn }.let { t -> t.firstOrNull { it.stats == null || it.stats.effectiveHp() > 0 } ?: t.firstOrNull() }?.name.orEmpty()
                 YText("Le toca a ${nameOf(cb.turn)} · sigue ${nameOf(CombatOps.nextTurn(cb, CombatOps.deadIn(c, cb)).turn)}", style = Yg.type.label)
             }
             else -> {}
@@ -137,6 +140,7 @@ private fun RewardDialog(ui: CombatUi, c: Campaign, cb: Combat) {
         YButton("Repartir y terminar", { ui.finish(cb, total) }, kind = YButtonKind.FILLED, enabled = each > 0)
     }) {
         NumberBox("$xp en total", total, Modifier.width(120.dp), maxDigits = 6) { total = it }
+        YText("Cayeron: ${Rewards.fallen(cb).joinToString(", ") { it.name }}. Si alguno era aliado, resta sus $xp.", style = Yg.type.small, color = Yg.c.muted)
         YText("$each $xp para cada quien: ${party.joinToString(", ") { it.name }}.")
         Rewards.levelUps(party, each).forEach { (name, level) -> YText("$name ya alcanza el nivel $level.", style = Yg.type.label, color = Yg.c.accent) }
     }
@@ -178,7 +182,7 @@ private fun TurnRow(state: AppState, c: Campaign, cb: Combat, turns: List<List<C
 }
 
 @Composable
-private fun CombatantLine(state: AppState, c: Campaign, who: Combatant, active: Boolean, open: Boolean, onToggle: () -> Unit) {
+internal fun CombatantLine(state: AppState, c: Campaign, who: Combatant, active: Boolean, open: Boolean, onToggle: () -> Unit) {
     val ui = state.combatUi
     val colors = Yg.c
     val stats = c.statsOf(who)
@@ -203,7 +207,7 @@ private fun CombatantLine(state: AppState, c: Campaign, who: Combatant, active: 
                 who.concentration.takeIf { it.isNotEmpty() }?.let { "Concentración: $it" },
                 "Reacción usada".takeIf { who.reactionUsed },
                 "Legendarias ${who.legendaryMax - who.legendaryUsed}/${who.legendaryMax}".takeIf { who.legendaryMax > 0 },
-            ) + stats?.conditions.orEmpty()
+            ) + stats?.conditions.orEmpty().map { s -> who.timers[s]?.let { "$s ($it)" } ?: s }
             if (marks.isNotEmpty()) YText(marks.joinToString(" · "), style = Yg.type.small, color = if (health == Health.HEALTHY) colors.muted else colors.danger, maxLines = 2)
             else if (active && who.lair) YText("Acciones de guarida", style = Yg.type.small, color = colors.muted)
         }
@@ -223,7 +227,7 @@ private fun CombatantLine(state: AppState, c: Campaign, who: Combatant, active: 
             }
             // Con daño recién tirado, un clic se lo pasa a quien toque; la calculadora sigue en los PG.
             val damage = ui.rolledDamage
-            if (damage != null && !ui.selecting) {
+            if (damage != null && !ui.selecting && !ui.tookRoll(who)) {
                 YButton("−$damage", { ui.applyRolled(who, damage) }, Modifier.semantics { contentDescription = "Aplicar $damage de daño a ${who.name}" }, kind = YButtonKind.DANGER)
                 if (damage > 1) YTooltip("La mitad: resistencia o salvación") {
                     YButton("½", { ui.applyRolled(who, damage / 2) }, Modifier.semantics { contentDescription = "Aplicar la mitad del daño a ${who.name}" })

@@ -38,7 +38,7 @@ import app.odin.ui.kit.Yg
 @Composable
 fun QuickNoteOverlay(state: AppState) {
     val ui = state.sessionUi
-    if (!ui.quickNoteOpen || ui.mesaShown) return // en Mesa se escribe en su panel
+    if (!ui.quickNoteOpen || ui.notesInPanel) return
     val colors = Yg.c
     EscapeEffect(true) { ui.quickNoteOpen = false }
     val focus = remember { FocusRequester() }

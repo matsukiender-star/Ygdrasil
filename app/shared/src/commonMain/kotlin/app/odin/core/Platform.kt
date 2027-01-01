@@ -42,6 +42,7 @@ interface Platform {
     /** Lector de PDF en panel; null donde no hay (Android abre el PDF con la app del sistema). */
     fun pdf(): PdfEngine? = null
     /** Editor Libre con CodeMirror en el navegador de la plataforma; null donde no hay (se usa el editor de Compose). */
+    fun board(): app.odin.ui.combat.BoardHost? = null
     fun webEditor(): app.odin.core.notebook.WebEditorHost? = null
     /** Qué paquete corre la app (AppImage, exe, apk...). UNKNOWN = el actualizador queda apagado. */
     fun packageKind(): PackageKind = PackageKind.UNKNOWN

@@ -16,8 +16,11 @@ private val xpForLevel = listOf(
 object Rewards {
     fun levelFor(xp: Int): Int = 1 + xpForLevel.count { xp >= it }
 
-    /** PX de las criaturas que quedaron a 0 PG. Las que no tienen valor de desafío no suman. */
-    fun earned(cb: Combat): Int = cb.combatants.filter { (it.stats ?: return@filter false).effectiveHp() <= 0 }
+    /** Las criaturas y NPC que quedaron a 0 PG. No se sabe de qué lado peleaban: el DM ajusta el total. */
+    fun fallen(cb: Combat): List<Combatant> = cb.combatants.filter { (it.stats ?: return@filter false).effectiveHp() <= 0 }
+
+    /** PX de los que cayeron. Los que no tienen valor de desafío no suman. */
+    fun earned(cb: Combat): Int = fallen(cb)
         .sumOf { xpByCr[SrdCreatures.effectiveCr(Entry(it.id, Category.CREATURE, it.name, stats = it.stats))] ?: 0 }
 
     /** Los PJ que pelearon. Los muertos también cuentan: el DM decide si les toca. */

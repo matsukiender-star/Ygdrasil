@@ -1,5 +1,7 @@
 package app.odin.desktop
 
+import app.odin.ui.combat.setPanel
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,12 +47,22 @@ private fun app() = application {
         val settings = SettingsStore(File(FolderCampaignStore.defaultRoot().parentFile, "ajustes.json"))
         AppState(store, platform, scope, settings.load(), settings::save)
     }
+    val board = remember { BoardServer(state) }
+    remember {
+        platform.boardHost = object : app.odin.ui.combat.BoardHost {
+            @androidx.compose.runtime.Composable
+            override fun Map(combatId: String, covered: Boolean, commands: kotlinx.coroutines.flow.Flow<String>, modifier: androidx.compose.ui.Modifier) {
+                val url = remember(combatId) { runCatching { board.open(combatId) + "&panel" } }
+                url.getOrNull()?.let { platform.editorHost.Page(it, modifier, covered, commands) } ?: app.odin.ui.kit.YText("No se pudo abrir el mapa: ${url.exceptionOrNull()?.message}")
+            }
+        }
+    }
     val mcpWindow = remember { arrayOfNulls<java.awt.Window>(1) }
     val mcp = remember {
         DesktopMcpServer(state) { mcpWindow[0] }.also { state.mcp.host = it; it.apply(state.settings.mcp) }
     }
     Window(
-        onCloseRequest = { state.requestExit { mcp.stop(); platform.editorHost.dispose(); exitApplication() } },
+        onCloseRequest = { state.requestExit { mcp.stop(); board.stop(); platform.editorHost.dispose(); exitApplication() } },
         title = "Ygdrasil: organizador de campañas",
         state = rememberWindowState(width = 1500.dp, height = 920.dp),
         icon = remember { Thread.currentThread().contextClassLoader.getResourceAsStream("ygdrasil.png")?.use { BitmapPainter(it.readAllBytes().decodeToImageBitmap()) } },
@@ -79,10 +91,22 @@ private fun app() = application {
         title = "Ygdrasil: pantalla de jugadores",
         state = rememberWindowState(width = 900.dp, height = 700.dp),
     ) { app.odin.ui.combat.PlayersWindow(state) }
+    state.combatUi.boardId?.takeIf { id -> state.campaign?.combats?.any { it.id == id } == true }?.let { id ->
+        app.odin.ui.combat.BattlePanel.entries.filter { state.settings.battlePanels[it] == app.odin.ui.combat.PanelMode.OUT }.forEach { p ->
+            androidx.compose.runtime.key(p) {
+                val big = p == app.odin.ui.combat.BattlePanel.MAP
+                if (state.combatUi.battleShown) Window(
+                    onCloseRequest = { state.setPanel(p, app.odin.ui.combat.PanelMode.OPEN) }, title = "Ygdrasil: ${p.label.lowercase()}",
+                    state = rememberWindowState(width = if (big) 1280.dp else 620.dp, height = if (p == app.odin.ui.combat.BattlePanel.TOOLS) 220.dp else 800.dp),
+                ) { app.odin.ui.combat.BattlePanelWindow(state, p) }
+            }
+        }
+        if (state.combatUi.boardForPlayers) BoardWindow(state, platform, "Ygdrasil: tablero de jugadores", { board.open(id) + "&jugadores" }) { state.combatUi.boardForPlayers = false }
+    }
     // Sueltas del DM. Son diálogos para que los acomodadores de ventanas (Krohnkite) las dejen flotando: una ventana normal
     // la meten al mosaico y le quitan «siempre encima». En Hyprland «siempre encima» no hace nada: ahí se fija con una regla del compositor.
     if (state.diceWindow) DialogWindow(
-        onCloseRequest = { state.diceWindow = false },
+        onCloseRequest = { state.closeDiceWindow() },
         title = "Ygdrasil: dados",
         state = rememberDialogState(width = 440.dp, height = 560.dp),
         alwaysOnTop = state.floatOnTop,
@@ -93,4 +117,16 @@ private fun app() = application {
         state = rememberDialogState(width = 360.dp, height = 520.dp),
         alwaysOnTop = state.floatOnTop,
     ) { app.odin.ui.TurnsWindow(state) }
+}
+
+@androidx.compose.runtime.Composable
+private fun BoardWindow(state: AppState, platform: DesktopPlatform, title: String, address: () -> String, onClose: () -> Unit) = Window(
+    onCloseRequest = onClose, title = title, state = rememberWindowState(width = 1280.dp, height = 800.dp),
+) {
+    val c = state.campaign ?: return@Window
+    app.odin.ui.kit.YgTheme(state.settings, c.theme) { // theme es null si la campaña usa el general
+        val url = remember(state.combatUi.boardId) { runCatching(address) }
+        url.getOrNull()?.let { platform.editorHost.Page(it, androidx.compose.ui.Modifier.fillMaxSize()) }
+            ?: app.odin.ui.kit.YText("No se pudo abrir el tablero: ${url.exceptionOrNull()?.message}")
+    }
 }

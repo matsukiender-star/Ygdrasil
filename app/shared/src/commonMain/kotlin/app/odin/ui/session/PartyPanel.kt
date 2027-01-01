@@ -48,7 +48,8 @@ private fun Member(state: AppState, c: Campaign, e: Entry) {
     val colors = Yg.c
     val stats = e.stats ?: return
     var spending by remember { mutableStateOf(false) }
-    val passive = c.rules.derivados.firstOrNull { it.id == "percepcion_pasiva" }?.let { d -> c.rules.computeFor(e)[d.id]?.toInt()?.let { "${d.nombre} $it" } }
+    val values = c.rules.computeFor(e)
+    val passives = c.rules.derivados.filter { it.id.endsWith("_pasiva") }.mapNotNull { d -> values[d.id]?.toInt()?.let { "${d.nombre.substringBefore(' ')} $it" } }
     val spellDc = e.player?.spellcasting?.let { s -> s.saveDc ?: s.classes.firstNotNullOfOrNull { it.saveDc } }?.let { "CD de conjuros $it" }
     val dice = PartyRest.resourceMax(c.rules, e, PartyRest.HIT_DICE)?.takeIf { it > 0 }
     val left = PartyRest.resourceRemaining(c.rules, e, PartyRest.HIT_DICE) ?: 0
@@ -57,7 +58,8 @@ private fun Member(state: AppState, c: Campaign, e: Entry) {
             YText(e.name, Modifier.weight(1f), style = Yg.type.heading, maxLines = 1)
         }
         PlayerHp(state, e)
-        YText(listOfNotNull("${termShort("ac")} ${stats.armorClass}", passive, spellDc).joinToString(" · "), style = Yg.type.small, color = colors.muted)
+        YText(listOfNotNull("${termShort("ac")} ${stats.armorClass}", spellDc).joinToString(" · "), style = Yg.type.small, color = colors.muted)
+        if (passives.isNotEmpty()) YText("Pasivas: ${passives.joinToString(" · ")}", style = Yg.type.small, color = colors.muted)
         if (stats.conditions.isNotEmpty()) YText(stats.conditions.joinToString(" · "), style = Yg.type.small, color = colors.danger)
         DeathSavesRow(state, e)
         ResourceCounters(state, c, e)

@@ -13,6 +13,7 @@ import app.odin.core.notebook.BlockMark
 import app.odin.core.notebook.BlockState
 import app.odin.core.notebook.Blocks
 import app.odin.core.notebook.Page
+import app.odin.core.combat.BoardAction
 import app.odin.core.combat.Combat
 import app.odin.core.combat.CombatOps
 import app.odin.core.combat.applyHpText
@@ -21,6 +22,8 @@ import app.odin.core.combat.Rewards
 import app.odin.core.combat.Combatant
 import app.odin.core.combat.statsOf
 import app.odin.core.effectiveHp
+import app.odin.core.standardConditions
+import app.odin.core.toggleCondition
 import app.odin.ui.AppState
 import app.odin.ui.DAMAGE_LABEL
 
@@ -41,10 +44,48 @@ class CombatUi(private val app: AppState) {
     /** Segunda ventana con la pelea para los jugadores (solo en computadora). */
     var playersWindow by mutableStateOf(false)
 
+    /** Imagen de la Mesa que ven los jugadores en su ventana, encima de la pelea. */
+    var shownImage by mutableStateOf<String?>(null); private set
+    fun showImage(relative: String?) { shownImage = relative; if (relative != null) playersWindow = true }
+
     /** Turnos y PG en una ventana suelta para el DM (solo en computadora). */
     var turnsWindow by mutableStateOf(false)
 
-    fun reset() { openId = null; turnsWindow = false; select(false); inspectId = null; adding = false; playersWindow = false; buildingId = null; rewardingId = null }
+    /** La pelea que está en la ventana del tablero (solo en computadora). */
+    var boardId by mutableStateOf<String?>(null)
+    /** La pantalla de batalla está a la vista; al salir, la pelea sigue puesta para volver. */
+    var battleShown by mutableStateOf(false)
+    var boardTool by mutableStateOf("mover")
+    val boardCommands = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 16)
+    fun command(js: String) { boardCommands.tryEmit("window.ygdrasil?.$js") }
+
+    /** Abre la batalla en curso o empieza una vacía. */
+    fun openBattle() {
+        val c = app.campaign ?: return
+        val cb = current(c)?.takeIf { it.status != CombatStatus.FINISHED }
+        if (cb != null) open(cb.id) else create("Combate improvisado")
+        boardId = app.campaign?.let(::current)?.id; boardTool = "mover"; battleShown = boardId != null
+    }
+    /** El mismo tablero, como lo ven los jugadores, en otra ventana. */
+    var boardForPlayers by mutableStateOf(false)
+
+    /** Lo que el DM hizo en el tablero; pasa por los mismos caminos que los botones del combate. */
+    fun onBoard(a: BoardAction) {
+        val id = boardId ?: return
+        val c = app.campaign ?: return
+        val cb = c.combats.firstOrNull { it.id == id && it.status != CombatStatus.FINISHED } ?: return
+        if (openId != id) open(id)
+        val who = cb.combatants.filter { it.id in a.ids }
+        when (a.kind) {
+            "hp" -> if (a.amount < 0) hit(who.mapTo(HashSet()) { it.id }, -a.amount, a.half) else who.forEach { w -> changeStats(w) { it.applyHeal(a.amount) } }
+            "mark" -> if (a.text in standardConditions) who.forEach { w -> changeStats(w) { it.toggleCondition(a.text) } }
+            "hidden" -> who.forEach { w -> changeOne(w) { it.copy(hidden = !it.hidden) } }
+            "select" -> inspectId = a.ids.firstOrNull()
+            "next" -> if (cb.status == CombatStatus.ACTIVE) turn(1)
+        }
+    }
+
+    fun reset() { boardId = null; battleShown = false; boardForPlayers = false; openId = null; shownImage = null; turnsWindow = false; select(false); inspectId = null; adding = false; playersWindow = false; buildingId = null; rewardingId = null }
 
     /** El abierto o, si no hay, el que está en curso y luego el más nuevo sin terminar. */
     fun current(c: Campaign): Combat? = c.combats.firstOrNull { it.id == openId }
@@ -56,6 +97,16 @@ class CombatUi(private val app: AppState) {
     /** El que se juega en ese bloque, si no ha terminado. */
     fun ofBlock(c: Campaign, blockId: String?): Combat? =
         blockId?.let { id -> c.combats.lastOrNull { it.blockId == id && it.status != CombatStatus.FINISHED } }
+
+    /** La pelea improvisada, sin bloque Encuentro. Se juega arriba de la página en Mesa. */
+    fun loose(c: Campaign): Combat? = c.combats.lastOrNull { it.blockId == null && it.status != CombatStatus.FINISHED }
+
+    /** Empieza una pelea sin haberla preparado: entra el grupo y se abre la ventana para meter criaturas. */
+    fun improvise() {
+        val c = app.campaign ?: return
+        loose(c)?.let { open(it.id) } ?: create("Combate improvisado")
+        if (!app.tableView) adding = true
+    }
 
     /** Bloque de la Libreta que se está armando. Vive aquí porque el editor se redibuja cuando el bloque recibe su id. */
     var buildingId by mutableStateOf<String?>(null)
@@ -157,10 +208,19 @@ class CombatUi(private val app: AppState) {
         notifyChecks(r.checks.map { "${it.name} CD ${it.dc}" })
     }
 
+    /** Quiénes ya recibieron la tirada que está a la vista: así un doble clic no pega dos veces. */
+    private var taken by mutableStateOf(0 to emptySet<String>())
+    fun tookRoll(who: Combatant) = taken.first == app.rollSeq && who.id in taken.second
+
     /** El daño que se acaba de tirar, a uno solo. */
     fun applyRolled(who: Combatant, amount: Int) {
+        if (tookRoll(who)) return
+        taken = app.rollSeq to (if (taken.first == app.rollSeq) taken.second else emptySet()) + who.id
         hit(setOf(who.id), amount, half = false)
-        if (app.campaign?.statsOf(who)?.effectiveHp() == 0) app.notify("${who.name} cae")
+        val c = app.campaign ?: return
+        // [who] es de antes del golpe: los PG de una criatura van dentro de su combatiente.
+        val now = current(c)?.combatants?.firstOrNull { it.id == who.id } ?: return
+        if (c.statsOf(now)?.effectiveHp() == 0) app.notify("${who.name} cae")
     }
 
     fun heal(amount: Int) {
@@ -192,7 +252,7 @@ class CombatUi(private val app: AppState) {
     /** Alt+↓ y Alt+↑: solo si el bloque actual de la Mesa es el del combate en curso. */
     fun step(delta: Int): Boolean {
         val c = app.campaign ?: return false
-        val cb = ofBlock(c, app.sessionUi.currentBlockId(c))
+        val cb = loose(c)?.takeIf { app.sessionUi.mesaShown && it.status == CombatStatus.ACTIVE } ?: ofBlock(c, app.sessionUi.currentBlockId(c))
         if (app.tableView || cb?.status != CombatStatus.ACTIVE) return false
         openId = cb.id
         turn(delta)
@@ -203,7 +263,12 @@ class CombatUi(private val app: AppState) {
     fun turn(delta: Int) {
         inspectId = null
         val dead = app.campaign?.let(::deadIn).orEmpty()
-        change { if (delta > 0) CombatOps.nextTurn(it, dead) else CombatOps.previousTurn(it, dead) }
+        if (delta < 0) return change { CombatOps.previousTurn(it, dead) }
+        val c = app.campaign ?: return
+        val id = current(c)?.id ?: return
+        val (next, over) = CombatOps.endTurn(c, id)
+        app.update { CombatOps.update(next, id) { cb -> CombatOps.nextTurn(cb, dead) } }
+        if (over.isNotEmpty()) app.notify("Se le acabó a ${over.joinToString(", ")}")
     }
 
     fun remove(who: Combatant) {

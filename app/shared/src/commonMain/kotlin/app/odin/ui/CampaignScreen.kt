@@ -144,7 +144,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
             TopBar(state, c)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (state.playerFilePath == null && (state.sessionUi.mesaShown || (state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK))) {
+                    if (state.playerFilePath == null && !state.combatUi.battleShown && (state.sessionUi.mesaShown || (state.tab != Tab.BOARD && state.tab != Tab.NOTEBOOK))) {
                         SideNav(
                             state = state,
                             section = navigationSectionFor(state),
@@ -159,6 +159,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         val shown = if (state.tableView && state.sessionUi.mesaShown) campaign.publicFight() else null
                         if (shown != null) app.odin.ui.combat.PlayersFight(shown)
+                        else if (state.combatUi.battleShown && !state.tableView) app.odin.ui.combat.BattleScreen(state, c)
                         else if (state.sessionUi.mesaShown) app.odin.ui.session.MesaView(state, c) else when (state.tab) {
                             Tab.BOARD -> BoardScreen(state, c)
                             Tab.PLAYERS -> if (fullSheet != null) {
@@ -200,7 +201,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                     }
                 }
             }
-            if (!state.tableView && state.playerFilePath == null && state.tab != Tab.NOTEBOOK && !state.sessionUi.mesaShown) {
+            if (!state.tableView && state.playerFilePath == null && state.tab != Tab.NOTEBOOK && !state.sessionUi.mesaShown && !state.combatUi.battleShown) {
                 YDivider()
                 BottomBar(state)
             }
@@ -212,7 +213,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     state.giveDraft?.let { GiveDialog(state, c, it) }
     state.portraitCropDraft?.let { PortraitCropDialog(state, it) }
     ItemDragGhost(state)
-    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!state.sessionUi.mesaShown && !state.diceRollerOpen && !(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
+    Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!state.sessionUi.mesaShown && !state.diceRollerOpen && !state.diceWindow && !(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
     if (state.diceRollerOpen) DiceRollerDialog(state)
     if (state.rulesOpen) RulesDialog(state, campaign)
     app.odin.ui.session.CloseSessionDialog(state, campaign)
@@ -237,6 +238,7 @@ private fun TopBar(state: AppState, c: Campaign) {
             else Spacer(Modifier.weight(1f))
             if (state.sessionUi.mesaActive && !state.sessionUi.mesaShown) MesaBadge("VOLVER A MESA") { state.sessionUi.showMesa() }
             else if (state.sessionUi.mesaActive || state.tableView) MesaBadge("MODO MESA") { if (!state.sessionUi.exitMesa()) state.toggleTableView() }
+            if (state.playerFilePath == null && state.platform.multiWindow && !state.tableView && !state.combatUi.battleShown) MesaBadge("BATALLA") { state.combatUi.openBattle() }
             TopBarActions(state)
         }
     }

@@ -588,7 +588,7 @@ fun BoardScreen(state: AppState, c: Campaign) {
         if (c.entries.isEmpty()) {
             // Abajo y en su propia caja, para no encimarse con la campaña del centro del Copo.
             YText(
-                if (skin == Skin.SNOW) "El tablero está vacío. Usa el (+) junto a la campaña o los botones de abajo para crear la primera ficha."
+                if (skin == Skin.SNOW) "El tablero está vacío. Pasa el ratón sobre la campaña y pica el (+), o usa el dado de abajo para crear la primera ficha."
                 else "El tablero está vacío. Crea un NPC, un lugar o una trama con los botones de abajo.",
                 color = colors.text,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp).clip(YShape).background(colors.surface)
