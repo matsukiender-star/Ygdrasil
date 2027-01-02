@@ -132,6 +132,8 @@ data class Entry(
      */
     val sheet: Map<String, String> = emptyMap(),
     val externalUrl: String = "",
+    /** De dónde salió, si vino de otra parte: fuente, autor y licencia. Se ve al pie de la ficha. */
+    val credit: String = "",
     val importedAt: Long = 0,
     val updatedAt: Long = 0,
 )

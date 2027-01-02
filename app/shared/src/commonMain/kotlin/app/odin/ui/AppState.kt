@@ -505,6 +505,9 @@ class AppState(
     /** Las ventanas sueltas del DM (dados y turnos) se quedan encima de las demás apps. */
     var floatOnTop by mutableStateOf(true)
     var rulesOpen by mutableStateOf(false)
+    /** Ventanas de compartir y traer contenido. */
+    var packDraft by mutableStateOf<app.odin.ui.tools.PackDraft?>(null)
+    var packImport by mutableStateOf(false)
     /** Cierra la ventana de dados con su bandeja: si no, la tirada vieja salía otra vez abajo, en la campaña. */
     fun closeDice() { diceRollerOpen = false; rolls = emptyList() }
     fun closeDiceWindow() { diceWindow = false; closeDice() }

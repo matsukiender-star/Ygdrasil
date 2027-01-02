@@ -219,6 +219,10 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     Box(Modifier.fillMaxSize().padding(bottom = 72.dp), contentAlignment = Alignment.BottomCenter) { if (!state.sessionUi.mesaShown && !state.diceRollerOpen && !state.diceWindow && !(state.tab == Tab.NOTEBOOK && state.notebook.rightOpen && state.notebook.inspect == InspectTab.DICE)) DiceTray(state) }
     if (state.diceRollerOpen) DiceRollerDialog(state)
     if (state.rulesOpen) RulesDialog(state, campaign)
+    if (!state.tableView) {
+        state.packDraft?.let { app.odin.ui.tools.SharePackDialog(state, campaign, it) }
+        if (state.packImport) app.odin.ui.tools.ImportPackDialog(state, campaign)
+    }
     state.combatUi.share?.takeIf { state.combatUi.shareOpen }?.let { app.odin.ui.combat.ShareDialog(state, it) { state.combatUi.shareOpen = false } }
     app.odin.ui.session.CloseSessionDialog(state, campaign)
     app.odin.ui.session.QuickNoteOverlay(state)

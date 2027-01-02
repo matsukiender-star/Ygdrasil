@@ -47,7 +47,10 @@ internal fun TablesPanel(state: AppState, c: Campaign) {
         if (missing.isNotEmpty()) YText("No hay ninguna tabla llamada: ${missing.joinToString(", ")}.", style = Yg.type.small, color = Yg.c.danger)
         YText("Con números («1-3 Lobos», «4. Nada») cada renglón dice qué tan seguido sale; sin números, todos salen igual. {2d6} se tira solo y [Otra tabla] tira esa tabla.", style = Yg.type.small, color = muted)
         if (table.fuente.isNotBlank()) YText("Fuente: ${table.fuente} · ${table.licencia} · ${table.autor}", style = Yg.type.small, color = muted)
-        YButton("Borrar tabla", { tools.deleteTable(table.id) })
+        ToolButtons {
+            YButton("Compartir", { state.packDraft = PackDraft(tableIds = setOf(table.id)) })
+            YButton("Borrar tabla", { tools.deleteTable(table.id) })
+        }
     }
 }
 

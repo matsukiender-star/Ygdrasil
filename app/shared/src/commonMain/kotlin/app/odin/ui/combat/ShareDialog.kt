@@ -73,7 +73,7 @@ internal fun ShareDialog(state: AppState, host: ShareHost, onDismiss: () -> Unit
 
 /** Siempre negro sobre blanco y con su margen, sin importar el tema: así lo leen todas las cámaras. */
 @Composable
-private fun QrCode(rows: List<BooleanArray>, description: String, modifier: Modifier) = Canvas(modifier.semantics { contentDescription = description }) {
+internal fun QrCode(rows: List<BooleanArray>, description: String, modifier: Modifier) = Canvas(modifier.semantics { contentDescription = description }) {
     drawRect(Color.White)
     val side = size.minDimension / (rows.size + 2 * QUIET)
     rows.forEachIndexed { y, row -> row.forEachIndexed { x, dark -> if (dark) drawRect(Color.Black, Offset((x + QUIET) * side, (y + QUIET) * side), Size(side + .5f, side + .5f)) } }

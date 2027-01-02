@@ -121,6 +121,7 @@ fun EntryListScreen(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 YText("${selectedIds.size} seleccionadas", style = Yg.type.heading)
                 YButton("Archivar", { confirmBulkArchive = true })
+                YButton("Compartir", { state.packDraft = app.odin.ui.tools.PackDraft(selectedIds) })
                 YButton("Agregar etiqueta", { showTagDialog = true })
                 YButton("Eliminar", { confirmBulkDelete = true }, kind = YButtonKind.DANGER)
                 YButton("Quitar selección", { selectedIds = emptySet(); selectionAnchor = null })
