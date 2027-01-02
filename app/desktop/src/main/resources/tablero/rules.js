@@ -47,16 +47,29 @@ export function outline(from, radius, walls, rays = 360) {
   }
   return pts
 }
-/** Camino más barato a pie desde [from]: cuánto cuesta llegar a cada casilla y por dónde. Terreno difícil = doble. */
-export function reach(from, cols, rows, walls, rough = new Set()) {
-  // ponytail: cola ordenada a mano; alcanza de sobra para 100x100 casillas. No cuenta criaturas estorbando.
+/** Casillas que ocupa una ficha de [size] por lado parada en [x, y] (su esquina de arriba a la izquierda). */
+export const footprint = (x, y, size, cols) => { const out = []; for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) out.push((y + j) * cols + x + i); return out }
+/**
+ * Camino más barato a pie desde [from]: cuánto cuesta llegar a cada lugar y por dónde. Terreno difícil = doble.
+ * Una ficha de [size] por lado tiene que caber entera: ninguna de sus casillas cruza una pared al dar el paso, ni queda una pared entre ellas.
+ */
+export function reach(from, cols, rows, walls, rough = new Set(), size = 1) {
+  // ponytail: cola ordenada a mano; alcanza de sobra para 120x120 casillas. No cuenta criaturas estorbando.
   const solid = walls.filter(w => !(w.door && w.open)), cost = new Map([[from[1] * cols + from[0], 0]]), prev = new Map(), done = new Set(), levels = [[from]]
+  const known = new Map(), shut = (x, y, i, j) => { // ¿hay pared entre una casilla y su vecina? Se recuerda: las grandes preguntan lo mismo muchas veces
+    if (j < 0 || (!j && i < 0)) { x += i; y += j; i = -i; j = -j }
+    const k = (y * cols + x) * 4 + (j ? i + 2 : 0); let v = known.get(k)
+    if (v === undefined) known.set(k, v = solid.some(w => crosses(x + .5, y + .5, x + i + .5, y + j + .5, w))); return v
+  }
+  const fits = (x, y) => { for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) if (i + 1 < size && shut(x + i, y + j, 1, 0) || j + 1 < size && shut(x + i, y + j, 0, 1)) return false; return true }
+  const step = (x, y, i, j) => { for (let b = 0; b < size; b++) for (let a = 0; a < size; a++) if (shut(x + a, y + b, i, j)) return false; return fits(x + i, y + j) }
+  const hard = (x, y, i, j) => footprint(x + i, y + j, size, cols).some(c => { const a = c % cols - x, b = Math.floor(c / cols) - y; return (a < 0 || b < 0 || a >= size || b >= size) && rough.has(c) }) // solo lo que pisa de nuevo
   for (let k = 0; k < levels.length; k++) for (const [x, y] of levels[k] || []) {
     const c = y * cols + x; if (done.has(c)) continue; done.add(c)
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       const nx = x + i, ny = y + j, n = ny * cols + nx
-      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || done.has(n) || solid.some(w => crosses(x + .5, y + .5, nx + .5, ny + .5, w))) continue
-      const next = k + (rough.has(n) ? 2 : 1)
+      if (nx < 0 || ny < 0 || nx + size > cols || ny + size > rows || done.has(n) || !step(x, y, i, j)) continue
+      const next = k + (hard(x, y, i, j) ? 2 : 1)
       if (next * 5 < (cost.get(n) ?? Infinity)) { cost.set(n, next * 5); prev.set(n, c); (levels[next] ||= []).push([nx, ny]) }
     }
   }
