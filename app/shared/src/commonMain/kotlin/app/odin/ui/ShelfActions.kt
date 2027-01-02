@@ -5,8 +5,7 @@ import app.odin.core.system.BuiltInSystems
 import app.odin.core.system.rules
 import app.odin.core.Campaign
 import app.odin.core.CampaignStatus
-import app.odin.core.SampleCampaign
-import app.odin.core.newId
+import app.odin.core.Starters
 import app.odin.core.nowMillis
 
 /** Tope de la descripción corta (la que sale en el listado). */
@@ -31,7 +30,10 @@ data class CampaignForm(
     val privateNotes: String = "",
     val newCover: ByteArray? = null,
     val removeCover: Boolean = false,
-    val withSample: Boolean = false,
+    /** Con qué empieza: el id de un [Starters] o `campana:<id>` para tomar otra como molde. */
+    val start: String = Starters.EMPTY,
+    /** Al tomar otra campaña como molde, llevarse también a sus PJ. */
+    val withPlayers: Boolean = false,
 ) {
     val isValid: Boolean get() = name.isNotBlank()
 
@@ -68,7 +70,11 @@ data class CampaignForm(
 fun AppState.createCampaign(form: CampaignForm): Boolean {
     if (!form.isValid) return false
     val now = nowMillis()
-    val base = if (form.withSample) SampleCampaign.build(form.name.trim(), now) else Campaign(id = newId("camp"), name = form.name.trim(), createdAt = now, updatedAt = now)
+    val name = form.name.trim()
+    val from = form.start.removePrefix(Starters.FROM).takeIf { it != form.start }
+    // De otra campaña: se copia entera (con sus imágenes) y se le quita lo que ya se jugó.
+    val base = if (from == null) Starters.build(form.start, name, now) else runCatching { Starters.asTemplate(repo.importYgd(repo.exportYgd(from)), name, form.withPlayers, now) }
+        .getOrElse { notify("No se pudo copiar la campaña: ${it.message}"); return false }
     return saveShelfCampaign(form.applyTo(base).copy(updatedAt = now), form, oldCover = null)
 }
 

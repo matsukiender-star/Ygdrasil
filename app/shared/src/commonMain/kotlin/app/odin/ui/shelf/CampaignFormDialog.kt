@@ -32,8 +32,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
+import app.odin.core.Starters
 import app.odin.core.CampaignStatus
 import app.odin.core.system.BuiltInSystems
+import app.odin.core.system.rules
 import app.odin.core.computeAspectCrop
 import app.odin.ui.AppState
 import app.odin.ui.CampaignForm
@@ -98,6 +100,7 @@ fun CampaignFormDialog(
                     InfoColumn(
                         form = form,
                         isEdit = isEdit,
+                        campaigns = state.campaigns,
                         existingCover = existingCover,
                         previewCrop = previewCrop,
                         hasCover = hasCover,
@@ -120,6 +123,7 @@ fun CampaignFormDialog(
                     InfoColumn(
                         form = form,
                         isEdit = isEdit,
+                        campaigns = state.campaigns,
                         existingCover = existingCover,
                         previewCrop = previewCrop,
                         hasCover = hasCover,
@@ -159,6 +163,7 @@ fun CampaignFormDialog(
 private fun InfoColumn(
     form: CampaignForm,
     isEdit: Boolean,
+    campaigns: List<Campaign>,
     existingCover: ImageBitmap?,
     previewCrop: CroppedCoverPreview?,
     hasCover: Boolean,
@@ -234,11 +239,13 @@ private fun InfoColumn(
         SessionDateField(form.nextSessionDate, { onFormChange(form.copy(nextSessionDate = it)) })
 
         if (!isEdit) {
-            YCheckbox(
-                checked = form.withSample,
-                onChange = { onFormChange(form.copy(withSample = it)) },
-                label = "Llenarla con la campaña de ejemplo",
-            )
+            val options = Starters.all.map { it.id to it.title } + campaigns.map { Starters.FROM + it.id to "Como «${it.name}»" }
+            YPicker("Empezar con", options.first { it.first == form.start }.second, options, { it.second }, { picked ->
+                val other = campaigns.firstOrNull { Starters.FROM + it.id == picked.first }
+                onFormChange(form.copy(start = picked.first, systemId = other?.rules?.id ?: form.systemId))
+            }, Modifier.fillMaxWidth())
+            YText(Starters.all.firstOrNull { it.id == form.start }?.hint ?: "Copia su mundo, sistema, tablas, sonidos y tema. No se llevan sesiones, peleas ni avances.", style = Yg.type.small, color = c.muted)
+            if (form.start.startsWith(Starters.FROM)) YCheckbox(form.withPlayers, { onFormChange(form.copy(withPlayers = it)) }, "Llevarse también a los PJ")
         }
     }
 }

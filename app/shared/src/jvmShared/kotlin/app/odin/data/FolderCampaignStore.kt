@@ -271,17 +271,20 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
         try {
             unzipChecked(bytes, tmp)
             require(File(tmp, CAMPAIGN_FILE).isFile) { "El archivo no es una campaña de Ygdrasil: falta campana.json" }
+            fun own(path: String) = path.startsWith("$IMAGES/") && YGD_NAME.matches(path)
             val read = readFrom(tmp)
             checkId(read.id)
             // Un .ygd ajeno no puede apuntar fuera de su carpeta: solo enlaces web y archivos que trae adentro.
             var c = read.copy(
+                coverPath = read.coverPath?.takeIf(::own),
+                maps = read.maps.map { if (own(it.image)) it else it.copy(image = "") },
                 library = read.library.filter { l ->
                     if (l.kind == LibraryKind.LINK) l.location.startsWith("https://") || l.location.startsWith("http://")
                     else l.location.startsWith("$LIBRARY/") && YGD_NAME.matches(l.location)
                 },
                 sounds = read.sounds.filter { it.path.startsWith("$SOUNDS/") && YGD_NAME.matches(it.path) },
                 entries = read.entries.map { e ->
-                    if (e.portraitPath == null || (e.portraitPath.startsWith("$IMAGES/") && YGD_NAME.matches(e.portraitPath))) e else e.copy(portraitPath = null)
+                    if (e.portraitPath == null || own(e.portraitPath)) e else e.copy(portraitPath = null)
                 },
             )
             if (folderOf(c.id).exists()) c = c.copy(id = newId("camp"), name = c.name + " (importada)")

@@ -161,6 +161,7 @@ class DesktopPlatform : Platform {
 
     private val soundPlayer = DesktopSoundPlayer()
     override fun sound() = soundPlayer
+    override fun registerLinks() = LinkOpener.register()
     private val pdfPrinter = PdfPrinter()
     override fun printer() = pdfPrinter
     private val pdfEngine = PdfBoxEngine()

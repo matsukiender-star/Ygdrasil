@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.filled.PushPin
@@ -73,6 +75,8 @@ import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YDivider
 import app.odin.ui.kit.YIcon
 import app.odin.ui.kit.YIconButton
+import app.odin.ui.kit.YMenu
+import app.odin.ui.kit.YMenuItem
 import app.odin.ui.kit.YMentionField
 import app.odin.ui.kit.YMentionOption
 import app.odin.ui.kit.YPicker
@@ -87,6 +91,8 @@ import app.odin.ui.kit.cat
 @Composable
 fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
     val save: (Entry) -> Unit = { state.saveEntry(it) }
+    val clip = rememberNotifyingClipboardManager(state)
+    var more by remember(e.id) { mutableStateOf(false) }
     var confirmDelete by remember(e.id) { mutableStateOf(false) }
     val colors = Yg.c
     // Una ficha recién creada ("… sin nombre") abre en edición; las demás, en lectura.
@@ -136,9 +142,15 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
                 if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (pinned) "Quitar de tus botones" else "Fijar en tus botones",
                 { state.update { DmButtons.togglePin(it, e) }; state.notify(if (pinned) "\"${e.name}\" ya no está en tus botones" else "\"${e.name}\" quedó en tus botones, junto a los dados") },
             )
-            YIconButton(Icons.Outlined.Print, "Imprimir o exportar ficha", onClick = { state.exportDraft = app.odin.ui.tools.ExportWhat.OneEntry(e.id) })
-            YIconButton(Icons.Outlined.Share, "Compartir ficha", onClick = { state.packDraft = app.odin.ui.tools.PackDraft(setOf(e.id)) })
-            YIconButton(Icons.Outlined.ContentCopy, "Duplicar ficha", onClick = { duplicateEntry(state, e.id) })
+            Box {
+                YIconButton(Icons.Outlined.MoreHoriz, "Más acciones de la ficha", onClick = { more = true })
+                YMenu(more, { more = false }) {
+                    YMenuItem("Imprimir o exportar", { more = false; state.exportDraft = app.odin.ui.tools.ExportWhat.OneEntry(e.id) }, Icons.Outlined.Print)
+                    YMenuItem("Compartir", { more = false; state.packDraft = app.odin.ui.tools.PackDraft(setOf(e.id)) }, Icons.Outlined.Share)
+                    YMenuItem("Copiar enlace", { more = false; clip.setText(androidx.compose.ui.text.AnnotatedString(state.linkTo(app.odin.core.AppLink.Kind.ENTRY, e.id))) }, Icons.Outlined.Link)
+                    YMenuItem("Duplicar", { more = false; duplicateEntry(state, e.id) }, Icons.Outlined.ContentCopy)
+                }
+            }
             YIconButton(Icons.Outlined.Delete, "Eliminar ficha", onClick = { confirmDelete = true })
             YIconButton(Icons.Outlined.Close, "Cerrar (Esc)", onClick = { state.openEntryId = null })
         }

@@ -27,6 +27,7 @@ import app.odin.core.api.CampaignApi
 import app.odin.core.notebook.Page
 import app.odin.ui.AppState
 import app.odin.ui.api
+import app.odin.ui.linkTo
 import app.odin.ui.kit.LocalWidePanes
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
@@ -49,6 +50,7 @@ internal fun unlinkedNames(c: Campaign, page: Page): Int {
 /** Barra de herramientas de la página: toggles de paneles y menú "Más ▾" con acciones secundarias. [flush] guarda lo escrito antes de actuar. */
 @Composable
 internal fun PageTools(state: AppState, ns: NotebookState, c: Campaign, page: Page, book: Boolean, flush: () -> Unit) {
+    val clip = app.odin.ui.rememberNotifyingClipboardManager(state)
     var cutting by remember(page.id) { mutableStateOf<TextSel?>(null) }
     var menuOpen by remember(page.id) { mutableStateOf(false) }
     val pending = remember(page.body, c.entries) { unlinkedNames(c, page) }
@@ -87,6 +89,11 @@ internal fun PageTools(state: AppState, ns: NotebookState, c: Campaign, page: Pa
                     text = "Exportar o imprimir",
                     onClick = { menuOpen = false; flush(); state.exportDraft = app.odin.ui.tools.ExportWhat.OnePage(page.id) },
                     icon = Icons.Outlined.Print,
+                )
+                YMenuItem(
+                    text = "Copiar enlace",
+                    onClick = { menuOpen = false; clip.setText(androidx.compose.ui.text.AnnotatedString(state.linkTo(app.odin.core.AppLink.Kind.PAGE, page.id))) },
+                    icon = Icons.Outlined.Link,
                 )
                 YMenuItem(
                     text = "Versiones anteriores",

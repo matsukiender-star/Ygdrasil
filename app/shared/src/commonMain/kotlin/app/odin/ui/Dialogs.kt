@@ -61,6 +61,7 @@ fun SearchDialog(state: AppState, c: Campaign) {
     val colors = Yg.c
     val query = q.trim()
     val quickActions = buildList {
+        if (app.odin.core.AppLink.parse(query) != null) add("Ir al enlace" to { state.searchOpen = false; state.openLink(query); Unit })
         if (query.isNotEmpty()) {
             Category.entries.forEach { category ->
                 val label = if (category == Category.PLAYER) "Nuevo personaje" else "Nueva ${category.singular}"

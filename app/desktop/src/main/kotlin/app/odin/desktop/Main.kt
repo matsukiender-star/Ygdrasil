@@ -23,6 +23,7 @@ import app.odin.data.FolderCampaignStore
 import app.odin.data.SettingsStore
 import app.odin.ui.App
 import app.odin.ui.AppState
+import app.odin.ui.openLink
 import java.io.File
 
 /** Clase de la ventana en Linux (WM_CLASS): con ella la barra del escritorio encuentra el ícono en el `.desktop`. */
@@ -34,12 +35,16 @@ private fun setLinuxWindowClass() {
     }
 }
 
-fun main() {
+private val linkFile get() = File(FolderCampaignStore.defaultRoot().parentFile, "enlace")
+
+fun main(args: Array<String>) {
+    val link = args.firstOrNull { app.odin.core.AppLink.parse(it) != null }
+    if (link != null && LinkOpener.send(linkFile, link)) return // ya hay una abierta: que lo abra ella
     setLinuxWindowClass()
-    app()
+    app(link)
 }
 
-private fun app() = application {
+private fun app(link: String?) = application {
     val scope = rememberCoroutineScope()
     val platform = remember { DesktopPlatform() }
     val state = remember {
@@ -73,6 +78,13 @@ private fun app() = application {
         },
     ) {
         mcpWindow[0] = window
+        DisposableEffect(Unit) {
+            val links = runCatching {
+                LinkOpener(linkFile) { l -> java.awt.EventQueue.invokeLater { state.openLink(l); window.isMinimized = false; window.toFront(); window.requestFocus() } }
+            }.getOrNull()
+            link?.let(state::openLink)
+            onDispose { links?.stop() }
+        }
         // Botones laterales del ratón: Atrás y Adelante. Compose no los entrega en Linux, así que se leen de AWT
         // (Linux: 6 y 7; Windows y macOS: 4 y 5).
         DisposableEffect(Unit) {

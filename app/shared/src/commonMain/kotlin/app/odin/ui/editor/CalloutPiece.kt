@@ -114,9 +114,9 @@ internal fun CalloutPiece(
         modifier.fillMaxWidth().padding(4.dp)
     }
 
+    // Qué se tira y contra cuánto: sin esto, en la mesa no se sabe qué pedir.
+    val check = Blocks.check(block)?.let { "CD ${it.dc} ${it.skill}" }
     if (readOnly) {
-        // Qué se tira y contra cuánto: sin esto, en la mesa no se sabe qué pedir.
-        val check = Blocks.check(block)?.let { "CD ${it.dc} ${it.skill}" }
         val displayTitle = segment.title.takeUnless { check != null && check.endsWith(it.trim()) }.orEmpty()
         Column(containerMod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -227,7 +227,7 @@ internal fun CalloutPiece(
             if (segment.kind == CalloutKind.SECRET) {
                 YIcon(Icons.Outlined.Lock, "Secreto", tint = accent, size = 16.dp)
             }
-            YText(label.uppercase(), style = Yg.type.small, color = accent)
+            YText((check ?: label).uppercase(), style = Yg.type.small, color = accent)
             Box(Modifier.weight(1f)) {
                 if (titleState.text.isEmpty()) {
                     YText("Título opcional…", style = Yg.type.small, color = colors.muted)

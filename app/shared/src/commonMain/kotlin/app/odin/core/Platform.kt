@@ -45,6 +45,8 @@ interface Platform {
     fun board(): app.odin.ui.combat.BoardHost? = null
     /** Con qué tocar los sonidos de la campaña; null donde no hay. */
     fun sound(): app.odin.core.sound.SoundPlayer? = null
+    /** Hace que el sistema abra con esta app los enlaces `ygdrasil://`. Devuelve null si quedó, o por qué no se pudo. */
+    fun registerLinks(): String? = "solo se puede en la app instalada en una computadora"
     /** Quién arma los PDF y las imágenes para imprimir; null donde no hay. */
     fun printer(): app.odin.core.export.DocPrinter? = null
     fun webEditor(): app.odin.core.notebook.WebEditorHost? = null
