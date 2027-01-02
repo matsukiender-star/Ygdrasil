@@ -2,6 +2,7 @@
 import { q, state, view, start, setView, save, load, look, redraw, addToken, addProp, setMap } from './scene.js'
 import { pick, sync } from './tools.js'
 import { place } from './rules.js'
+import './select.js'
 
 start(); pick('mover')
 if (q.has('app')) await import('./link.js')

@@ -59,6 +59,8 @@ const note = () => dm.textContent('#note'), shot = async (p, name) => { if (shot
 let bad = 0
 async function test(name, fn) { try { await fn(); console.log('ok   ' + name) } catch (e) { bad++; console.log('MAL  ' + name + '\n     ' + String(e.message).split('\n').slice(0, 12).join('\n     ')) } }
 
+// Abre la lista con el mouse y pica la opción, como en la app: selectOption cambiaría el valor sin abrir nada.
+const choose = async (page, select, value) => { await select.click(); await page.locator(`#list button[data-value="${value}"]`).click() }
 await test('nadie entra encimado, tampoco sobre una ficha grande', async () => {
   const all = await dm.evaluate(() => S.state.tokens.flatMap(S.cellsOf)); assert.equal(new Set(all).size, all.length)
 })
@@ -84,7 +86,7 @@ await test('zona: avisa por cada una que entra', async () => {
   await dm.evaluate(() => { S.state.zones = []; S.redraw() })
 })
 await test('altura: se guarda, se dibuja arriba y en 3D no brinca al agarrarla', async () => {
-  await set(dm, 'k', { x: 20, y: 14 }); await dm.mouse.click(...await px(20, 14), { button: 'right' }); await shot(dm, 'menu'); await dm.locator('#menu label', { hasText: 'Altura' }).locator('select').selectOption('30'); await dm.keyboard.press('Escape')
+  await set(dm, 'k', { x: 20, y: 14 }); await dm.mouse.click(...await px(20, 14), { button: 'right' }); await shot(dm, 'menu'); await choose(dm, dm.locator('#menu label', { hasText: 'Altura' }).locator('select'), '30'); await dm.keyboard.press('Escape')
   assert.equal(await dm.evaluate(() => S.state.tokens.find(t => t.id === 'k').up), 30); await dm.evaluate(() => ygdrasil.press('view')); await dm.waitForTimeout(300); await shot(dm, 'altura-3d')
   const p = await px(20, 14, 3.6), q = [p[0] + 2, p[1] + 1]; await drag(p, q); assert.deepEqual(await at('k'), [20, 14])
   const a = await px(20, 14), b = await px(23, 14); await drag(p, [p[0] + b[0] - a[0], p[1] + b[1] - a[1]]); assert.deepEqual(await at('k'), [23, 14])
@@ -93,7 +95,7 @@ await test('altura: se guarda, se dibuja arriba y en 3D no brinca al agarrarla',
 await test('pared de un solo lado desde el menú: cambia lo que ve el grupo y trae flecha', async () => {
   await set(dm, 'k', { x: 10, y: 5, up: 0 }); await set(dm, 'n', { x: 10, y: 7 }); const sees = x => dm.evaluate(x => { S.state.explored.clear(); S.look(); return S.state.explored.has(6 * 40 + x) }, x)
   await dm.evaluate(() => { S.state.walls = [{ x1: 13, y1: 0, x2: 13, y2: 28 }]; S.redraw() }); assert.equal(await sees(16), false)
-  const pick = async v => { await dm.mouse.click(...await dm.evaluate(() => { const v = S.view.controls.target.clone().set(13, 0, 9.5).project(S.view.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] }), { button: 'right' }); await dm.locator('#menu label', { hasText: 'Tapa la vista' }).locator('select').selectOption(v); await dm.keyboard.press('Escape'); await dm.mouse.click(5, 5) }
+  const pick = async v => { await dm.mouse.click(...await dm.evaluate(() => { const v = S.view.controls.target.clone().set(13, 0, 9.5).project(S.view.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] }), { button: 'right' }); await choose(dm, dm.locator('#menu label', { hasText: 'Tapa la vista' }).locator('select'), v); await dm.keyboard.press('Escape'); await dm.mouse.click(5, 5) }
   await pick('1'); const one = await sees(16); await shot(dm, 'un-lado'); await pick('-1'); const other = await sees(16); assert.notEqual(one, other)
   await dm.evaluate(() => { S.state.walls = []; S.redraw() })
 })

@@ -22,6 +22,7 @@ button.on{background:var(--accent);color:var(--on-accent);border-color:var(--acc
 #alert{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-size:1.2rem;padding:12px 18px;max-width:90%}
 #menu{position:fixed;width:calc(20rem + 20px);max-width:calc(100% - 16px);padding:10px;display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box}
 #menu label{display:flex;justify-content:space-between;align-items:center;gap:8px}#menu select{min-width:0;max-width:65%}.row{display:flex;gap:6px;flex-wrap:wrap}.small button{padding:4px 7px;font-size:.86rem;min-height:0}
+#list{position:fixed;z-index:2;display:flex;flex-direction:column;max-height:calc(100% - 16px);overflow:auto;background:var(--surface);border:1px solid var(--muted);border-radius:4px;box-sizing:border-box}#list button{border:0;border-radius:0;text-align:left;flex:none}
 #shown{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:var(--bg)}
 [hidden]{display:none!important}</style>
 <div id="top" class="bar"><select id="as" title="Qué ve cada quien"></select><button id="view"></button><button id="night">Noche</button><button id="next">Siguiente turno</button><button id="pull" title="Lleva la cámara de los jugadores a lo que ves tú" hidden>Miren aquí</button><button id="undo" title="Ctrl+Z">Deshacer</button><select id="quality" title="Calidad"><option value="alta">Calidad alta<option value="ligera">Ligera</select><b id="turn"></b></div>

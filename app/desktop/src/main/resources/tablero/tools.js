@@ -164,6 +164,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return sync() }
   // Los demás atajos son de la app (Ctrl+K, Alt+↓…); con el mapa enfocado las teclas no le llegan solas.
   if (link.act && (e.ctrlKey || e.altKey || /^F\d+$/.test(e.key)) && !['Control', 'Alt', 'Shift', 'AltGraph'].includes(e.key) && !(e.target.closest('input') && /^[acvxy]$/i.test(e.key))) { e.preventDefault(); return link.act({ kind: 'key', text: e.key, ids: ['ctrl', 'shift', 'alt'].filter(k => e[k + 'Key']) }) }
+  if (e.key === 'Escape' && !$('menu').hidden) { closeMenu(); document.activeElement?.blur(); return }
   if (e.target.closest('input,select') || e.ctrlKey || e.altKey || e.metaKey) return
   if (e.key === 'Escape') { picked.clear(); return pick('mover') }
   const t = isDm() && Object.keys(TOOLS).find(k => TOOLS[k][1] === e.key.toLowerCase()); if (t) pick(t)
