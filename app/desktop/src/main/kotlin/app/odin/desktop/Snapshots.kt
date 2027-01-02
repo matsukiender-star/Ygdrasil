@@ -160,6 +160,8 @@ fun main(args: Array<String>) {
     fun opened() {
         if (state.campaign == null) state.openCampaign(state.campaigns.first { it.id == campaign.id })
         state.searchOpen = false
+        state.combatUi.battleShown = false
+        state.combatUi.shareOpen = false
         state.relationDraft = null
         state.giveDraft = null
         state.fullPlayerSheetId = null
@@ -219,6 +221,23 @@ fun main(args: Array<String>) {
         "51-combate-agregar" to { opened(); combatScene(state); state.combatUi.adding = true },
         "52-combate-por-iniciar" to { opened(); combatScene(state); state.combatUi.delete(state.combatUi.current(state.campaign!!)!!.id) },
         "53-combate-jugadores" to { opened(); combatScene(state); state.toggleTableView() },
+        "57-batalla-mapa" to { opened(); battleScene(state, "mapa") },
+        "58-batalla-niebla" to { opened(); battleScene(state, "niebla") },
+        "59-batalla-zona" to { opened(); battleScene(state, "zona") },
+        "60-celulares" to {
+            opened(); battleScene(state, "mover")
+            val real = PlayerShareServer(state)
+            // Sin abrir nada en la red: solo para dibujar la ventana, siempre con la misma dirección.
+            state.combatUi.share = object : app.odin.ui.combat.ShareHost {
+                override val running = true
+                override fun start(): String? = null
+                override fun stop() {}
+                override val addresses = listOf("192.168.1.10", "10.0.0.4")
+                override fun link(entryId: String, address: String) = "http://$address:40123/muestra-de-una-llave-aqui/"
+                override fun qr(text: String) = real.qr(text)
+            }
+            state.combatUi.shareOpen = true
+        },
         "54-encuentro-libreta" to { opened(); combatScene(state); state.sessionUi.exitMesa(); state.tab = Tab.NOTEBOOK; state.notebook.open("pg-puente") },
         "56-armar-encuentro" to { opened(); combatScene(state); state.sessionUi.exitMesa(); state.tab = Tab.NOTEBOOK; state.notebook.open("pg-puente"); state.combatUi.buildingId = "b-puente" },
         "55-grupo-caido" to {
@@ -360,6 +379,13 @@ private fun sampleCoverPng(topColor: Int, bottomColor: Int, accentColor: Int): B
 }
 
 /** Un combate a media ronda: daño, estados, un empate y un grupo de esbirros. */
+/** La pantalla de batalla con las opciones de [tool]. El mapa es Chromium y aquí no se dibuja. */
+private fun battleScene(state: AppState, tool: String) {
+    combatScene(state)
+    state.combatUi.openBattle()
+    state.combatUi.onBoard(app.odin.core.combat.BoardAction("options", text = """{"tool":"$tool","map":true,"width":24.5,"sight":12,"zonename":""}"""))
+}
+
 private fun combatScene(state: AppState) {
     val ui = state.combatUi
     ui.adding = false
