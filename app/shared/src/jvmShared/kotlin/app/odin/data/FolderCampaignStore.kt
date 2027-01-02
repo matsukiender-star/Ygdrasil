@@ -279,6 +279,7 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
                     if (l.kind == LibraryKind.LINK) l.location.startsWith("https://") || l.location.startsWith("http://")
                     else l.location.startsWith("$LIBRARY/") && YGD_NAME.matches(l.location)
                 },
+                sounds = read.sounds.filter { it.path.startsWith("$SOUNDS/") && YGD_NAME.matches(it.path) },
                 entries = read.entries.map { e ->
                     if (e.portraitPath == null || (e.portraitPath.startsWith("$IMAGES/") && YGD_NAME.matches(e.portraitPath))) e else e.copy(portraitPath = null)
                 },

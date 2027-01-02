@@ -54,6 +54,7 @@ enum class Tab(val label: String) {
     TIMELINE("Línea de tiempo"),
     SESSIONS("Sesiones"),
     LIBRARY("Biblioteca"),
+    SOUNDS("Sonidos"),
     NOTEBOOK("Libreta"),
 }
 
@@ -139,6 +140,7 @@ class AppState(
     val sessionUi = app.odin.ui.session.SessionUi(this)
     val combatUi = app.odin.ui.combat.CombatUi(this)
     val tools = app.odin.ui.tools.DmTools(this)
+    val sounds = app.odin.ui.tools.SoundDesk(this)
 
     var openEntryId: String?
         get() = _openEntryId
@@ -205,6 +207,7 @@ class AppState(
         sessionUi.reset()
         combatUi.reset()
         tools.reset()
+        sounds.stopAll()
         libraryQuery = ""
         openEntryId = null
         fullPlayerSheetId = null
@@ -241,6 +244,8 @@ class AppState(
         closeDice()
         sessionUi.reset()
         combatUi.reset()
+        tools.reset()
+        sounds.stopAll()
         libraryQuery = ""
         openEntryId = null
         fullPlayerSheetId = null

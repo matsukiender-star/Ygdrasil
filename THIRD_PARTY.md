@@ -23,6 +23,7 @@ Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0,
 | MCP Kotlin SDK (`io.modelcontextprotocol:kotlin-sdk-server`) | 0.16.0 | MIT | Servidor MCP local para conectar una IA (solo escritorio) |
 | Ktor server (core, CIO, SSE, websockets, content-negotiation) | 3.5.2 | Apache 2.0 | Servidor HTTP del MCP y del tablero en 127.0.0.1, y de las hojas para los celulares en la red local |
 | QR Code generator (`io.nayuki:qrcodegen`) | 1.8.0 | MIT, Copyright © Project Nayuki | Códigos QR para abrir la hoja en el celular (solo escritorio) |
+| mp3spi, JLayer, Tritonus Share y JOrbis (`com.googlecode.soundlibs`) | 1.9.5.4, 1.0.1.4, 0.3.7.4 y 0.0.17.4 | GNU LGPL 2 o posterior | Leer MP3 y OGG en la mesa de sonido (solo escritorio, sin cambios) |
 | kotlin-logging | 8.0.4 | Apache 2.0 | Registro del SDK de MCP |
 
 ## Herramientas (no van dentro de la app)

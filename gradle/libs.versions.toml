@@ -30,6 +30,8 @@ pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp" }
 ktor-bom = { module = "io.ktor:ktor-bom", version.ref = "ktor" }
 qrcodegen = { module = "io.nayuki:qrcodegen", version.ref = "qrcodegen" }
+mp3spi = { module = "com.googlecode.soundlibs:mp3spi", version = "1.9.5.4" }
+jorbis = { module = "com.googlecode.soundlibs:jorbis", version = "0.0.17.4" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 

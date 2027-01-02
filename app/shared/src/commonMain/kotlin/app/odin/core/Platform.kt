@@ -43,6 +43,8 @@ interface Platform {
     fun pdf(): PdfEngine? = null
     /** Editor Libre con CodeMirror en el navegador de la plataforma; null donde no hay (se usa el editor de Compose). */
     fun board(): app.odin.ui.combat.BoardHost? = null
+    /** Con qué tocar los sonidos de la campaña; null donde no hay. */
+    fun sound(): app.odin.core.sound.SoundPlayer? = null
     fun webEditor(): app.odin.core.notebook.WebEditorHost? = null
     /** Qué paquete corre la app (AppImage, exe, apk...). UNKNOWN = el actualizador queda apagado. */
     fun packageKind(): PackageKind = PackageKind.UNKNOWN

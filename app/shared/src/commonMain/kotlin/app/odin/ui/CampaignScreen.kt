@@ -1,5 +1,6 @@
 package app.odin.ui
 
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.FamilyRestroom
@@ -130,6 +131,7 @@ internal val tabIcons = mapOf(
     Tab.TIME to Icons.Outlined.CalendarMonth,
     Tab.TIMELINE to Icons.Outlined.Timeline,
     Tab.SESSIONS to Icons.Outlined.EventNote,
+    Tab.SOUNDS to Icons.AutoMirrored.Outlined.VolumeUp,
     Tab.LIBRARY to Icons.AutoMirrored.Outlined.MenuBook,
     Tab.NOTEBOOK to Icons.Outlined.EditNote,
 )
@@ -179,6 +181,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                             Tab.TIME -> TimeScreen(state, c, TimeView.CALENDAR)
                             Tab.TIMELINE -> TimeScreen(state, c, TimeView.TIMELINE)
                             Tab.SESSIONS -> TimeScreen(state, c, TimeView.SESSIONS)
+                            Tab.SOUNDS -> app.odin.ui.tools.SoundsScreen(state, c)
                             Tab.LIBRARY -> LibraryScreen(state, c)
                             Tab.NOTEBOOK -> NotebookScreen(state, c)
                         }

@@ -159,6 +159,8 @@ class DesktopPlatform : Platform {
         }
     }.getOrDefault(false)
 
+    private val soundPlayer = DesktopSoundPlayer()
+    override fun sound() = soundPlayer
     private val pdfEngine = PdfBoxEngine()
     override fun pdf() = pdfEngine
     /** Chromium para el editor Libre; sus archivos van junto a los datos de la app. */

@@ -52,6 +52,7 @@ data class Campaign(
     val encounterRules: app.odin.core.combat.EncounterRules? = null,
     /** Tablas al azar de la campaña. Solo para el DM. */
     val tables: List<app.odin.core.table.RandomTable> = emptyList(),
+    val sounds: List<app.odin.core.sound.Sound> = emptyList(),
     val version: Int = 6,
 )
 

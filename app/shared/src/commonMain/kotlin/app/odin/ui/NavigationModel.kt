@@ -120,6 +120,7 @@ internal val navigationGroups = listOf(
             NavigationItem("Reglas", Icons.Outlined.Gavel, action = { it.rulesOpen = true }),
             NavigationItem("Notas", categoryIcons.getValue(Category.NOTE), category = Category.NOTE),
             NavigationItem("Biblioteca", Icons.AutoMirrored.Outlined.MenuBook, tab = Tab.LIBRARY),
+            NavigationItem("Sonidos", tabIcons.getValue(Tab.SOUNDS), tab = Tab.SOUNDS),
             NavigationItem("Generadores", tabIcons.getValue(Tab.GENERATORS), tab = Tab.GENERATORS),
             NavigationItem("Catálogo", tabIcons.getValue(Tab.ENTRIES), tab = Tab.ENTRIES, catalogAll = true),
         ),
@@ -139,7 +140,7 @@ internal fun navigationSectionFor(state: AppState): NavigationSection = when (st
         } ?: NavigationSection.PEOPLE
         else -> NavigationSection.PEOPLE
     }
-    Tab.GENERATORS, Tab.TIME, Tab.TIMELINE, Tab.SESSIONS, Tab.LIBRARY -> NavigationSection.TOOLS
+    Tab.GENERATORS, Tab.TIME, Tab.TIMELINE, Tab.SESSIONS, Tab.LIBRARY, Tab.SOUNDS -> NavigationSection.TOOLS
 }
 
 internal fun navigateToTab(state: AppState, tab: Tab) {

@@ -8,7 +8,7 @@ import app.odin.core.notebook.CalloutKind
 enum class Audience { DM, MESA }
 
 /** Sin las herramientas del DM: sus nombres ya cuentan de más. */
-internal fun Campaign.withoutDmTools(): Campaign = copy(tables = emptyList())
+internal fun Campaign.withoutDmTools(): Campaign = copy(tables = emptyList(), sounds = emptyList())
 
 /** El único filtro de secretos: lo que la mesa no debe ver se quita aquí, no en las pantallas. */
 internal object AudienceFilter {
