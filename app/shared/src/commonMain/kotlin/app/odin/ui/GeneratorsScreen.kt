@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import app.odin.core.Campaign
 import app.odin.core.CampaignGenerators
 import app.odin.core.CampaignOps
 import app.odin.core.GenField
@@ -51,11 +52,12 @@ import app.odin.ui.kit.Yg
  * Cada campo tiene chincheta (fijar) y dado (volver a tirar solo ese campo), y el resultado se guarda como ficha.
  */
 @Composable
-fun GeneratorsScreen(state: AppState) {
+fun GeneratorsScreen(state: AppState, c: Campaign) {
     val colors = Yg.c
     var activeKind by remember(state.requestedGeneratorKind) {
         mutableStateOf(state.requestedGeneratorKind ?: GeneratorKind.TAVERN_SHOP)
     }
+    var tables by remember { mutableStateOf(false) }
     val drafts = remember {
         mutableStateMapOf<GeneratorKind, GenState>().apply {
             GeneratorKind.entries.forEach { put(it, CampaignGenerators.initial(it)) }
@@ -73,21 +75,10 @@ fun GeneratorsScreen(state: AppState) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            GeneratorKind.entries.forEach { kind ->
-                val active = kind == activeKind
-                Row(
-                    Modifier.clip(YShape)
-                        .background(if (active) colors.accent else colors.bg)
-                        .border(1.dp, if (active) colors.accent else colors.line, YShape)
-                        .clickable { activeKind = kind }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    YText(kind.label, style = Yg.type.label, color = if (active) colors.onAccent else colors.text, maxLines = 1)
-                }
-            }
+            if (!state.tableView) Chip("Mis tablas", tables) { tables = true }
+            GeneratorKind.entries.forEach { kind -> Chip(kind.label, !tables && kind == activeKind) { activeKind = kind; tables = false } }
         }
+        if (tables) return@Column app.odin.ui.tools.TablesPanel(state, c)
 
         // Encabezado y acciones principales
         FlowRow(
@@ -155,6 +146,15 @@ fun GeneratorsScreen(state: AppState) {
             )
         }
     }
+}
+
+@Composable
+private fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
+    val colors = Yg.c
+    Row(
+        Modifier.clip(YShape).background(if (active) colors.accent else colors.bg).border(1.dp, if (active) colors.accent else colors.line, YShape)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+    ) { YText(label, style = Yg.type.label, color = if (active) colors.onAccent else colors.text, maxLines = 1) }
 }
 
 @Composable

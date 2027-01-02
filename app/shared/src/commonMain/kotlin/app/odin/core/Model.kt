@@ -50,6 +50,8 @@ data class Campaign(
     val combats: List<app.odin.core.combat.Combat> = emptyList(),
     /** Con qué reglas se mide la dificultad de los encuentros; null = las de su sistema. */
     val encounterRules: app.odin.core.combat.EncounterRules? = null,
+    /** Tablas al azar de la campaña. Solo para el DM. */
+    val tables: List<app.odin.core.table.RandomTable> = emptyList(),
     val version: Int = 6,
 )
 

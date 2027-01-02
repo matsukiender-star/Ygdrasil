@@ -138,6 +138,7 @@ class AppState(
     var requestedGeneratorKind by mutableStateOf<GeneratorKind?>(null)
     val sessionUi = app.odin.ui.session.SessionUi(this)
     val combatUi = app.odin.ui.combat.CombatUi(this)
+    val tools = app.odin.ui.tools.DmTools(this)
 
     var openEntryId: String?
         get() = _openEntryId
@@ -203,6 +204,7 @@ class AppState(
         requestedGeneratorKind = null
         sessionUi.reset()
         combatUi.reset()
+        tools.reset()
         libraryQuery = ""
         openEntryId = null
         fullPlayerSheetId = null

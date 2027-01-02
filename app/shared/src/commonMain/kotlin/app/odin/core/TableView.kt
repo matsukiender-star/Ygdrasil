@@ -1,5 +1,7 @@
 package app.odin.core
 
+import app.odin.core.api.withoutDmTools
+
 /**
  * Vista para la mesa (etapa 7): la campaña como la pueden ver los jugadores en la pantalla proyectada.
  * Las fichas secretas quedan como "???" sin resumen, notas ni retrato; las relaciones secretas y los campos de NPC
@@ -26,6 +28,6 @@ object TableView {
             notePad = emptyList(),
             combats = emptyList(),
             privateNotes = "",
-        )
+        ).withoutDmTools()
     }
 }

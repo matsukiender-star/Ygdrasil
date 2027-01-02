@@ -7,6 +7,9 @@ import app.odin.core.notebook.CalloutKind
 
 enum class Audience { DM, MESA }
 
+/** Sin las herramientas del DM: sus nombres ya cuentan de más. */
+internal fun Campaign.withoutDmTools(): Campaign = copy(tables = emptyList())
+
 /** El único filtro de secretos: lo que la mesa no debe ver se quita aquí, no en las pantallas. */
 internal object AudienceFilter {
     fun mesa(c: Campaign): Campaign {
@@ -22,7 +25,7 @@ internal object AudienceFilter {
             sessions = c.sessions.map { it.copy(quickNotes = emptyList()) },
             notePad = emptyList(),
             combats = emptyList(),
-        )
+        ).withoutDmTools()
     }
 
     /** Quita los bloques `secreto` completos (y su salto de línea). */

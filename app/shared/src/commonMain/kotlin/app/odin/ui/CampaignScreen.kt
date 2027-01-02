@@ -175,7 +175,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                             Tab.PLACES -> EntryListScreen(state, c, listOf(Category.PLACE), showNew = false)
                             Tab.BESTIARY -> BestiaryScreen(state, c)
                             Tab.ENTRIES -> EntryListScreen(state, c, Category.entries.toList(), chooser = !state.catalogAll)
-                            Tab.GENERATORS -> GeneratorsScreen(state)
+                            Tab.GENERATORS -> GeneratorsScreen(state, c)
                             Tab.TIME -> TimeScreen(state, c, TimeView.CALENDAR)
                             Tab.TIMELINE -> TimeScreen(state, c, TimeView.TIMELINE)
                             Tab.SESSIONS -> TimeScreen(state, c, TimeView.SESSIONS)
