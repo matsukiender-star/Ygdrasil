@@ -49,6 +49,7 @@ import app.odin.ui.kit.ygBackground
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DataUsage
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
@@ -136,6 +137,7 @@ internal val tabIcons = mapOf(
     Tab.SOUNDS to Icons.AutoMirrored.Outlined.VolumeUp,
     Tab.THREATS to Icons.Outlined.DataUsage,
     Tab.GLOSSARY to Icons.Outlined.SortByAlpha,
+    Tab.MAPS to Icons.Outlined.Map,
     Tab.LIBRARY to Icons.AutoMirrored.Outlined.MenuBook,
     Tab.NOTEBOOK to Icons.Outlined.EditNote,
 )
@@ -188,6 +190,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                             Tab.SOUNDS -> app.odin.ui.tools.SoundsScreen(state, c)
                             Tab.THREATS -> app.odin.ui.world.ThreatsScreen(state, c)
                             Tab.GLOSSARY -> app.odin.ui.world.GlossaryScreen(state, c)
+                            Tab.MAPS -> app.odin.ui.world.MapsScreen(state, c)
                             Tab.LIBRARY -> LibraryScreen(state, c)
                             Tab.NOTEBOOK -> NotebookScreen(state, c)
                         }

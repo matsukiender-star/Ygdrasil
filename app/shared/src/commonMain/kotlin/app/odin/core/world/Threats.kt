@@ -44,6 +44,7 @@ object Threats {
 
     /** Suelta lo que apuntaba a una ficha borrada. */
     fun without(c: Campaign, entryId: String): Campaign = c.copy(
+        maps = c.maps.map { m -> m.copy(pins = m.pins.map { if (it.entryId == entryId) it.copy(entryId = null) else it }) },
         clocks = c.clocks.map { if (it.entryId == entryId) it.copy(entryId = null) else it },
         mysteries = c.mysteries.map { m -> m.copy(clues = m.clues.map { if (it.entryId == entryId) it.copy(entryId = null) else it }) },
     )

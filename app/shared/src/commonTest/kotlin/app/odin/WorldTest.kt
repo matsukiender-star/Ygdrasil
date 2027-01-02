@@ -82,3 +82,24 @@ class WorldTest {
         assertEquals(listOf("1"), Glossary.of(x, "eter", false).values.flatten().map { it.id })
     }
 }
+
+class MapsTest {
+    private val town = WorldMap("t", "Pueblo", "imagenes/t.png", listOf(MapPin("1", .5f, .5f, mapId = "c0", secret = false, note = "ojo", entryId = "e"), MapPin("2", .1f, .1f, PinKind.TRAP)), route = listOf(MapPoint(0f, 0f), MapPoint(1f, 0f), MapPoint(1f, 1f)), across = 10f, public = true)
+    private val cellar = WorldMap("c0", "Cripta", "imagenes/c.png"); private val lower = WorldMap("c1", "Cripta honda", "imagenes/d.png", floorOf = "c0", floor = -1)
+    private val c = Campaign("c", "x", entries = listOf(Entry("e", Category.PLACE, "Pozo", isPrivate = true)), maps = listOf(town, cellar, lower))
+
+    @Test fun floorsPortalsAndDistance() {
+        assertEquals(listOf("c1", "c0"), Maps.floors(c, cellar).map { it.id }); assertEquals(Maps.floors(c, cellar), Maps.floors(c, lower)); assertTrue(Maps.floors(c, town).isEmpty())
+        assertEquals(listOf("t"), Maps.above(c, lower).map { it.id })
+        assertEquals(15f, Maps.distance(town, .5f)); assertNull(Maps.distance(cellar, 1f))
+        val x = Maps.delete(c, "c0"); assertNull(x.maps[0].pins[0].mapId); assertNull(x.maps[1].floorOf)
+    }
+
+    @Test fun playersGetOnlyWhatIsPublic() {
+        for (v in listOf(CampaignApi.view(c, Audience.MESA), TableView.mask(c))) {
+            val p = v.maps.single().pins.single()
+            assertEquals("1", p.id); assertEquals("", p.note); assertNull(p.mapId, "no delata un mapa escondido"); assertNull(p.entryId)
+        }
+        assertNull(CampaignOps.deleteEntry(c, "e", 1).maps[0].pins[0].entryId)
+    }
+}

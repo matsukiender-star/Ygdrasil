@@ -4,6 +4,7 @@ import app.odin.core.Campaign
 import app.odin.core.notebook.Block
 import app.odin.core.notebook.Blocks
 import app.odin.core.notebook.CalloutKind
+import app.odin.core.world.Maps
 
 enum class Audience { DM, MESA }
 
@@ -11,6 +12,7 @@ enum class Audience { DM, MESA }
 internal fun Campaign.withoutDmTools(): Campaign = copy(
     tables = emptyList(), sounds = emptyList(), buttons = emptyList(), mysteries = emptyList(), infiniteDie = false,
     clocks = clocks.filter { it.public }.map { it.copy(outcome = "") }, timelines = timelines.filter { !it.secret },
+    maps = Maps.public(maps, entries.filter { !it.isPrivate }.mapTo(HashSet()) { it.id }),
 )
 
 /** El único filtro de secretos: lo que la mesa no debe ver se quita aquí, no en las pantallas. */

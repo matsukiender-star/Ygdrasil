@@ -63,6 +63,8 @@ data class Campaign(
     val mysteries: List<app.odin.core.world.Mystery> = emptyList(),
     /** El Dado de Caras Infinitas ya despertó en esta campaña. */
     val infiniteDie: Boolean = false,
+    /** Mapas con pines sobre una imagen. A los jugadores solo les llega lo público. */
+    val maps: List<app.odin.core.world.WorldMap> = emptyList(),
     val version: Int = 6,
 )
 

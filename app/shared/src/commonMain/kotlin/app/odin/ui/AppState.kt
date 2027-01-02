@@ -58,6 +58,7 @@ enum class Tab(val label: String) {
     SOUNDS("Sonidos"),
     THREATS("Relojes y pistas"),
     GLOSSARY("Glosario"),
+    MAPS("Mapas"),
     NOTEBOOK("Libreta"),
 }
 
@@ -510,6 +511,8 @@ class AppState(
     /** Ventanas de compartir y traer contenido. */
     var packDraft by mutableStateOf<app.odin.ui.tools.PackDraft?>(null)
     var packImport by mutableStateOf(false)
+    /** El mapa abierto en la pestaña Mapas. */
+    var mapId by mutableStateOf<String?>(null)
     var infiniteOpen by mutableStateOf(false)
     /** Cierra la ventana de dados con su bandeja: si no, la tirada vieja salía otra vez abajo, en la campaña. */
     fun closeDice() { diceRollerOpen = false; rolls = emptyList() }

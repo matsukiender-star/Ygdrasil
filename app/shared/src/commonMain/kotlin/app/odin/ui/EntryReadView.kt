@@ -86,6 +86,9 @@ fun EntryReadView(state: AppState, c: Campaign, e: Entry) {
             state.campaign?.pages?.lastOrNull()?.let { state.openEntryId = null; state.tab = Tab.NOTEBOOK; state.notebook.open(it.id) }
         })
     }
+    c.maps.firstOrNull { m -> m.pins.any { it.entryId == e.id } }?.let { m ->
+        YButton("Ver en el mapa ${m.name}", { state.mapId = m.id; state.fullPlayerSheetId = null; state.tab = Tab.MAPS })
+    }
     if (e.category == Category.FAMILY) app.odin.ui.world.FamilyTreeSection(state, c, e)
     if (e.credit.isNotBlank()) YText("Crédito: ${e.credit}", style = Yg.type.small, color = Yg.c.muted)
     MentionsRow(state, c, e)
