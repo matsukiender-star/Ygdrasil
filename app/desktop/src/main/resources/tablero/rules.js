@@ -47,6 +47,8 @@ export function outline(from, radius, walls, rays = 360) {
   }
   return pts
 }
+/** Primero de frente y luego en diagonal: entre caminos iguales gana el derecho, no el que zigzaguea. */
+const STEPS = [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]
 /** Casillas que ocupa una ficha de [size] por lado parada en [x, y] (su esquina de arriba a la izquierda). */
 export const footprint = (x, y, size, cols) => { const out = []; for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) out.push((y + j) * cols + x + i); return out }
 /**
@@ -66,7 +68,7 @@ export function reach(from, cols, rows, walls, rough = new Set(), size = 1) {
   const hard = (x, y, i, j) => footprint(x + i, y + j, size, cols).some(c => { const a = c % cols - x, b = Math.floor(c / cols) - y; return (a < 0 || b < 0 || a >= size || b >= size) && rough.has(c) }) // solo lo que pisa de nuevo
   for (let k = 0; k < levels.length; k++) for (const [x, y] of levels[k] || []) {
     const c = y * cols + x; if (done.has(c)) continue; done.add(c)
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    for (const [i, j] of STEPS) {
       const nx = x + i, ny = y + j, n = ny * cols + nx
       if (nx < 0 || ny < 0 || nx + size > cols || ny + size > rows || done.has(n) || !step(x, y, i, j)) continue
       const next = k + (hard(x, y, i, j) ? 2 : 1)

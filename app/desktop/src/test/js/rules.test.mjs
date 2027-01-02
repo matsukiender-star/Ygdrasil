@@ -24,6 +24,9 @@ test('por un hueco de su tamaño sí pasa, y solo por ahí', () => {
   assert.ok(!r.cost.has(at(4, 1))) // quedaría con la pared en medio
   assert.ok(reach([0, 2], C, R, wall(3), new Set(), 3).to(at(6, 3)))
 })
+test('entre caminos iguales va derecho', () => {
+  assert.deepEqual(reach([5, 1], C, R, []).to(at(5, 5)), [1, 2, 3, 4, 5].map(y => at(5, y))); assert.deepEqual(reach([8, 3], C, R, []).to(at(4, 3)), [8, 7, 6, 5, 4].map(x => at(x, 3)))
+})
 test('no se sale del mapa', () => {
   const r = reach([0, 0], C, R, [], new Set(), 3)
   assert.ok(r.cost.has(at(C - 3, R - 3))); assert.ok(!r.cost.has(at(C - 2, 0))); assert.ok(!r.cost.has(at(0, R - 2)))

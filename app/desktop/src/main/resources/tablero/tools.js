@@ -1,18 +1,19 @@
 // Herramientas, menús y atajos del tablero.
 import * as T from 'three'
-import { passes, feet, area, reach, place } from './rules.js'
-import { q, $, state, view, say, isDm, cellsOf, renderer, setMap, wallGroup, paintCells, look, redraw, hits, guide, addProp, dropProp, addToken, touch, showCue, cueView, save, load, mark, undo, setView, setQuality } from './scene.js'
+import { passes, feet, area, reach, place, footprint } from './rules.js'
+import { q, $, state, view, say, isDm, cellsOf, fit, renderer, setMap, wallGroup, paintCells, look, redraw, hits, guide, addProp, dropProp, addToken, touch, showCue, cueView, save, load, mark, undo, setView, setQuality } from './scene.js'
 
 const TOOLS = { mover: ['Mover', 'v'], medir: ['Medir', 'm'], area: ['Área', 'a'], pared: ['Pared', 'w'], puerta: ['Puerta', 'p'], ventana: ['Ventana', 'e'], cuarto: ['Cuarto', 'r'], terreno: ['Terreno', 't'], zona: ['Zona', 'z'], niebla: ['Niebla', 'n'], mapa: ['Mapa', 'g'], senalar: ['Señalar', 's'] }
 const DRAWS = ['pared', 'puerta', 'ventana', 'cuarto'], BOXES = ['terreno', 'zona']
 let MARKS = ['Agarrado', 'Asustado', 'Aturdido', 'Cegado', 'Derribado', 'Envenenado', 'Hechizado', 'Inconsciente', 'Invisible', 'Paralizado', 'Apresado', 'Concentrado']
 /** Dentro de la app, daño, estados, ocultar y turno se le piden al combate. */
 export const link = { act: null, conditions(list) { MARKS = list } }
-const picked = new Set() // fichas que se mueven juntas
+const picked = new Set(), panel = q.has('panel') // fichas que se mueven juntas; con panel, los botones y opciones los pone la app
+export const forget = t => { picked.delete(t) }
 let tool = 'mover', drag = null, painting = false, zoneCells = new Set()
 const el = renderer.domElement, ray = new T.Raycaster(), floor = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3
 const aim = e => ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), view.camera)
-const key = (x, y) => y * state.cols + x, mid = c => [c % state.cols + .5, Math.floor(c / state.cols) + .5]
+const key = (x, y) => y * state.cols + x, mid = (c, size = 1) => [c % state.cols + size / 2, Math.floor(c / state.cols) + size / 2], spread = (cells, size) => new Set([...cells].flatMap(c => footprint(c % state.cols, Math.floor(c / state.cols), size, state.cols)))
 function cell(e) { aim(e); ray.ray.intersectPlane(floor, hit); return [T.MathUtils.clamp(Math.floor(hit.x), 0, state.cols - 1), T.MathUtils.clamp(Math.floor(hit.z), 0, state.rows - 1)] }
 const corner = e => { cell(e); return [T.MathUtils.clamp(Math.round(hit.x), 0, state.cols), T.MathUtils.clamp(Math.round(hit.z), 0, state.rows)] }
 const shown = o => { while (o) { if (!o.visible) return false; o = o.parent } return true }
@@ -23,10 +24,10 @@ const rect = (a, b) => { const out = new Set(); for (let y = Math.min(a[1], b[1]
 const inZone = () => state.tokens.filter(t => t.hp > 0 && t.mesh.visible && cellsOf(t).some(c => zoneCells.has(c)))
 
 export function pick(t) {
-  tool = t; zoneCells = new Set(); guide(); paintCells([]); closeMenu()
+  tool = t; zoneCells = new Set(); picked.clear(); guide(); paintCells([]); closeMenu()
   for (const b of document.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === t)
   for (const o of document.querySelectorAll('[data-for]')) o.hidden = !o.dataset.for.split(' ').includes(t)
-  $('dmg').hidden = true; $('options').hidden = t === 'mover' || t === 'medir'
+  $('dmg').hidden = true; $('options').hidden = panel || ['mover', 'medir', 'senalar'].includes(t)
 }
 el.addEventListener('pointerdown', e => {
   closeMenu(); if (!e.isPrimary || view.ro) return
@@ -37,8 +38,10 @@ el.addEventListener('pointerdown', e => {
     if (t && e.shiftKey && !t.prop) { if (!picked.delete(t)) picked.add(t); view.controls.enabled = false; painting = true; showPicked(); return say(picked.size ? `${picked.size} se mueven juntos` : '') }
     if (!t && picked.size) { picked.clear(); showPicked() }
     if (t && !t.prop && link.act) link.act({ kind: 'select', ids: [t.id] })
-    if (t) { drag = { t, from: [t.x, t.y], ways: t.prop ? null : reach([t.x, t.y], state.cols, state.rows, state.walls, state.rough) }; view.controls.enabled = false
-      if (drag.ways) paintCells([{ cells: [...drag.ways.cost].filter(([, c]) => c <= t.speed).map(([c]) => c), color: 0x3f7fbf }]); return }
+    if (t) { // se agarra de donde está el puntero: una grande no brinca a su esquina, ni una que vuela a la casilla de atrás
+      const team = (picked.has(t) ? [t, ...[...picked].filter(o => o !== t)] : [t]).map(t => ({ t, from: [t.x, t.y], ways: t.prop ? null : reach([t.x, t.y], state.cols, state.rows, state.walls, state.rough, t.size) }))
+      drag = { t, from: cell(e), team }; view.controls.enabled = false; const { ways } = team[0]
+      if (ways) paintCells([{ cells: spread([...ways.cost].filter(([, c]) => c <= t.speed).map(([c]) => c), t.size), color: 0x3f7fbf }]); return }
     const w = wallAt(e); if (!w?.door || w.secret && !w.open && !isDm()) return
     view.controls.enabled = false; painting = true; if (w.locked) return say('Está cerrada con llave')
     mark(); w.open = !w.open; redraw(); say(w.open ? 'Puerta abierta' : 'Puerta cerrada'); return
@@ -57,9 +60,14 @@ addEventListener('pointermove', e => {
   if (BOXES.includes(tool)) { const cells = rect(drag.from, to); return paintCells([{ cells, color: tool === 'zona' ? 0xa855c7 : 0x8a6f2a }]) }
   if (tool === 'area') { zoneCells = area($('shape').value, drag.from, to, state.cols, state.rows, state.walls); paintCells([{ cells: zoneCells, color: 0xdc7f5f }]); $('dmg').hidden = false; const n = inZone(); return say(`${$('shape').value} de ${say2(feet(drag.from, to))}: ${n.map(t => t.name).join(', ') || 'nadie'}`) }
   if (tool === 'medir') { const wall = !passes(drag.from, to, state.walls); guide([mid(key(...drag.from)), mid(key(...to))], wall); return say(say2(feet(drag.from, to)) + (wall ? ' · hay pared en medio' : '')) }
-  const { t, ways } = drag; t.seat(to[0], to[1], .25); if (t.prop) return say(t.name)
-  const c = key(...to), path = drag.path = ways.to(c), cost = ways.cost.get(c), far = cost > t.speed
-  guide(path ? path.map(mid) : [mid(key(...drag.from)), mid(c)], !path || far); say(`${t.name}: ${path ? say2(cost) + (far ? ' · pasa su velocidad' : '') : 'no hay paso a pie'}`)
+  // Las que van juntas guardan su formación: si una topa con la orilla, se detienen todas.
+  const { t, team } = drag, slide = (d, axis, max) => T.MathUtils.clamp(d, Math.max(...team.map(m => -m.from[axis])), Math.min(...team.map(m => max - m.t.size - m.from[axis])))
+  const dx = slide(to[0] - drag.from[0], 0, state.cols), dy = slide(to[1] - drag.from[1], 1, state.rows); drag.by = [dx, dy]
+  for (const m of team) { m.to = [m.from[0] + dx, m.from[1] + dy]; m.t.seat(...m.to, .25); if (m.ways) { m.path = m.ways.to(key(...m.to)); m.cost = m.ways.cost.get(key(...m.to)) } }
+  if (t.prop) return say(t.name)
+  const [{ path, cost, from, to: end }, ...rest] = team, far = cost > t.speed, short = rest.filter(m => !m.path || m.cost > m.t.speed).map(m => m.t.name)
+  guide(path ? path.map(c => mid(c, t.size)) : [mid(key(...from), t.size), mid(key(...end), t.size)], !path || far)
+  say(`${t.name}: ${path ? say2(cost) + (far ? ' · pasa su velocidad' : '') : 'no hay paso a pie'}${short.length ? ` · no alcanzan: ${short.join(', ')}` : ''}`)
 })
 function drop(e) {
   const d = drag; drag = null; view.controls.enabled = true
@@ -67,10 +75,14 @@ function drop(e) {
   if (painting) { painting = false; return }
   if (!d?.from) return
   if (d.t) {
-    const { t } = d, ok = e.type === 'pointerup' && d.to && String(d.to) !== String(d.from); if (ok) { mark(); [t.x, t.y] = d.to; if (picked.has(t)) for (const o of picked) if (o !== t) { o.x = T.MathUtils.clamp(o.x + d.to[0] - d.from[0], 0, state.cols - 1); o.y = T.MathUtils.clamp(o.y + d.to[1] - d.from[1], 0, state.rows - 1); o.seat() } }
-    t.seat(); guide(); showPicked(); if (!ok) return
-    look(); if (t.prop) return
-    const steps = new Set((d.path ?? [key(t.x, t.y)]).slice(d.path ? 1 : 0)), zones = state.zones.filter(z => [...steps].some(c => z.cells.has(c))); if (zones.length) alertDm(`${t.name} entró en ${zones.map(z => '«' + z.name + '»').join(', ')}`)
+    const ok = e.type === 'pointerup' && d.by && (d.by[0] || d.by[1]); if (ok) { mark(); for (const m of d.team) [m.t.x, m.t.y] = m.to }
+    for (const m of d.team) m.t.seat(); guide(); showPicked(); if (!ok) return
+    look(); if (d.t.prop) return
+    const news = []; for (const { t, path, from } of d.team) { // por dónde pasó, sin contar donde ya estaba
+      const old = new Set(footprint(...from, t.size, state.cols)), steps = [...spread(path ?? [key(t.x, t.y)], t.size)].filter(c => !old.has(c)), zones = state.zones.filter(z => steps.some(c => z.cells.has(c)))
+      if (zones.length) news.push(`${t.name} entró en ${zones.map(z => '«' + z.name + '»').join(', ')}`)
+    }
+    if (news.length) alertDm(news.join(' · '))
     return
   }
   if (d.to && DRAWS.includes(tool) && String(d.from) !== String(d.to)) {
@@ -96,7 +108,7 @@ function closeMenu() { $('menu').hidden = true }
 function openMenu(e) {
   if (!isDm()) return
   const t = under(e), w = t ? null : wallAt(e), box = $('menu'); if (!t && !w) return
-  const act = fn => () => { if (fn.app && link.act) return link.act(fn.app()); mark(); fn(); t?.seat(); t?.paint?.(); redraw() }
+  const act = fn => () => { if (fn.app && link.act) return link.act(fn.app()); mark(); fn(); if (t) { fit(t); t.seat(); t.paint?.() } redraw() }
   const button = (text, fn, on) => { const b = document.createElement('button'); b.textContent = text; b.classList.toggle('on', !!on); b.onclick = () => { act(fn)(); closeMenu() }; return b }
   const choose = (text, options, value, set) => { const l = document.createElement('label'), s = document.createElement('select'); l.append(text, s); for (const [v, name] of options) s.add(new Option(name, v, false, String(v) === String(value))); s.onchange = () => act(() => set(s.value))(); return l }
   const row = (...x) => { const d = document.createElement('div'); d.className = 'row'; d.append(...x); return d }, title = s => { const h = document.createElement('b'); h.textContent = s; return h }, sizes = [[1, 'Mediana (1)'], [2, 'Grande (2)'], [3, 'Enorme (3)'], [4, 'Gargantuesca (4)']]
@@ -111,7 +123,7 @@ function openMenu(e) {
   } else {
     const kind = w.door ? 'puerta' : w.window ? 'ventana' : 'pared', set = v => { delete w.door; delete w.window; delete w.open; delete w.locked; delete w.secret; delete w.oneway; if (v === 'puerta') Object.assign(w, { door: true, open: false }); if (v === 'ventana') w.window = true }
     box.replaceChildren(title(kind[0].toUpperCase() + kind.slice(1)), choose('Es', [['pared', 'Pared'], ['puerta', 'Puerta'], ['ventana', 'Ventana']], kind, v => { set(v); setTimeout(closeMenu) }), choose('Se ve', [['', 'Levantada'], ['1', 'Trazo sobre el mapa']], w.flat ? '1' : '', v => { if (v) w.flat = true; else delete w.flat }),
-      ...(kind === 'pared' ? [choose('Tapa la vista', [[0, 'De los dos lados'], [1, 'Solo de un lado'], [-1, 'Solo del otro lado']], w.oneway || 0, v => { if (+v) w.oneway = +v; else delete w.oneway })] : []), ...(w.door ? [row(button(w.locked ? 'Quitar llave' : 'Cerrar con llave', () => { w.locked = !w.locked; if (w.locked) w.open = false }, w.locked), button(w.secret ? 'Ya no es secreta' : 'Hacer secreta', () => { w.secret = !w.secret }, w.secret))] : []), row(button('Borrar', () => { state.walls = state.walls.filter(x => x !== w) })))
+      ...(kind === 'pared' ? [choose('Tapa la vista', [[0, 'De los dos lados'], [1, 'De uno: se ve hacia la flecha'], [-1, 'Del otro: flecha al revés']], w.oneway || 0, v => { if (+v) w.oneway = +v; else delete w.oneway })] : []), ...(w.door ? [row(button(w.locked ? 'Quitar llave' : 'Cerrar con llave', () => { w.locked = !w.locked; if (w.locked) w.open = false }, w.locked), button(w.secret ? 'Ya no es secreta' : 'Hacer secreta', () => { w.secret = !w.secret }, w.secret))] : []), row(button('Borrar', () => { state.walls = state.walls.filter(x => x !== w) })))
   }
   box.hidden = false; box.style.left = Math.min(e.clientX, innerWidth - box.offsetWidth - 8) + 'px'; box.style.top = Math.max(8, Math.min(e.clientY, innerHeight - box.offsetHeight - 8)) + 'px'
 }
@@ -141,16 +153,28 @@ $('next').onclick = () => {
 const loaders = {}
 /** Trae lo que se eligió con el selector de Ygdrasil; el del navegador no siempre abre dentro de la app. */
 export async function takeFile(id) {
-  const res = await fetch('archivo', { cache: 'no-store' }); if (!res.ok) return say('No se pudo leer ese archivo')
+  const res = await fetch('archivo', { cache: 'no-store' }); if (!res.ok) return say(res.status === 413 ? 'Ese archivo pesa más de 40 MB' : 'No se pudo leer ese archivo')
   const r = new FileReader; r.onload = () => loaders[id](r.result, decodeURIComponent(res.headers.get('X-Name') || '')); r.readAsDataURL(await res.blob())
 }
 const pickFile = (id, fn) => { loaders[id] = fn; $(id).onclick = e => { if (link.act) { e.preventDefault(); link.act({ kind: 'pick', text: id }) } }; $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader; r.onload = () => fn(r.result, f.name.replace(/\.[^.]+$/, '')); r.onerror = () => say('No se pudo leer ese archivo'); r.readAsDataURL(f) } }
-pickFile('file', src => { mark(); setMap({ src, width: 30, x: 0, y: 0 }, () => { setView(view.is3d); sync(); say('Ajusta cuántas casillas mide de ancho hasta que la cuadrícula coincida') }) })
+pickFile('file', src => { mark(); setMap({ src, width: 30, x: 0, y: 0 }, ok => { sync(); if (ok === false) return; setView(view.is3d); say('Ajusta cuántas casillas mide de ancho hasta que la cuadrícula coincida') }) })
 pickFile('model', (src, name) => { mark(); addProp({ id: crypto.randomUUID(), name, src, x: Math.floor(view.controls.target.x), y: Math.floor(view.controls.target.z) }) })
 addEventListener('keydown', e => {
   if (view.ro) return
   if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return sync() }
+  // Los demás atajos son de la app (Ctrl+K, Alt+↓…); con el mapa enfocado las teclas no le llegan solas.
+  if (link.act && (e.ctrlKey || e.altKey || /^F\d+$/.test(e.key)) && !['Control', 'Alt', 'Shift', 'AltGraph'].includes(e.key) && !(e.target.closest('input') && /^[acvxy]$/i.test(e.key))) { e.preventDefault(); return link.act({ kind: 'key', text: e.key, ids: ['ctrl', 'shift', 'alt'].filter(k => e[k + 'Key']) }) }
   if (e.target.closest('input,select') || e.ctrlKey || e.altKey || e.metaKey) return
   if (e.key === 'Escape') { picked.clear(); return pick('mover') }
   const t = isDm() && Object.keys(TOOLS).find(k => TOOLS[k][1] === e.key.toLowerCase()); if (t) pick(t)
 })
+
+// ---- Lo que usa la app: sus propios controles en lugar de las barras, y lo que se arrastra desde su lista.
+/** Cómo están las opciones; la app las dibuja con su estilo y las cambia con [setOption]. */
+export const options = () => ({ tool, view3d: view.is3d, night: state.night, grid: state.grid, sight: state.sight, map: !!state.map, width: state.map?.width ?? 0, x: state.map?.x ?? 0, y: state.map?.y ?? 0,
+  shape: $('shape').value, style: $('style').value, boxmode: $('boxmode').value, zonename: $('zonename').value, fogmode: $('fogmode').value })
+export function setOption(id, value) { const o = $(id); if (o.type === 'checkbox') o.checked = value; else o.value = value; o.dispatchEvent(new Event('input')); o.dispatchEvent(new Event('change')) }
+/** Casilla bajo un punto del mapa dado en fracciones (0 a 1), para que dé igual la escala de la pantalla. */
+export const cellAt = (u, v, size = 1) => { const [x, y] = cell({ clientX: u * innerWidth, clientY: v * innerHeight }); return [Math.max(0, Math.min(x, state.cols - size)), Math.max(0, Math.min(y, state.rows - size))] }
+/** Dónde caería lo que se trae de la lista; sin lugar, se quita la marca. */
+export function preview(at, size = 1, name = '') { paintCells(at ? [{ cells: footprint(...at, size, state.cols), color: 0xffc46b }] : []); say(name) }

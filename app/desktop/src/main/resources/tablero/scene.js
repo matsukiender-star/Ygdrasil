@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { MapControls } from './MapControls.js'
 import { GLTFLoader } from './loaders/GLTFLoader.js'
-import { outline, sight } from './rules.js'
+import { footprint, outline, sight } from './rules.js'
 
 export const q = new URLSearchParams(location.search), $ = id => document.getElementById(id)
 // Las fichas llevan los campos de Combatant; lo demás es lo que agrega el tablero. Distancias en pies, posiciones en casillas.
@@ -14,11 +14,15 @@ export const state = {
 export const view = { is3d: false, high: true, as: 'dm', camera: null, controls: null } // as: 'dm', 'grupo' o el id de un personaje
 export const say = s => { $('note').textContent = s }
 export const isDm = () => view.as === 'dm'
-export const cellsOf = t => { const out = []; for (let j = 0; j < t.size; j++) for (let i = 0; i < t.size; i++) out.push((t.y + j) * state.cols + t.x + i); return out }
+export const cellsOf = t => footprint(t.x, t.y, t.size, state.cols)
+/** Deja la ficha u objeto entero dentro del mapa. */
+export const fit = t => { t.x = Math.max(0, Math.min(t.x, state.cols - t.size)); t.y = Math.max(0, Math.min(t.y, state.rows - t.size)) }
 
 export const renderer = new T.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; document.body.prepend(renderer.domElement)
-const scene = new T.Scene(); scene.background = new T.Color(0x141414)
+const scene = new T.Scene()
+/** Alrededor del mapa va el fondo del tema de la app (tema.css). */
+export const backdrop = () => { scene.background = new T.Color(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#141414') }; backdrop()
 const sky = new T.HemisphereLight(0xffffff, 0x665544, 1.8), sun = new T.DirectionalLight(0xffe2c0, 2); sun.shadow.mapSize.set(2048, 2048); scene.add(sky, sun, sun.target)
 function canvasTexture(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h)
@@ -44,28 +48,29 @@ function sizeBoard() {
 function resizeBoard(cols, rows) {
   const old = state.cols, move = set => new Set([...set].map(c => [c % old, Math.floor(c / old)]).filter(([x, y]) => x < cols && y < rows).map(([x, y]) => y * cols + x))
   state.explored = move(state.explored); state.rough = move(state.rough); for (const z of state.zones) z.cells = move(z.cells)
-  state.cols = cols; state.rows = rows; sizeBoard()
+  state.cols = cols; state.rows = rows; sizeBoard(); for (const t of [...state.tokens, ...state.props]) { fit(t); t.seat() } // un mapa más chico no deja a nadie afuera
 }
 let pictureSrc = null, pictureRatio = 1
 /** La imagen ocupa [width] casillas de ancho y se recorre [x, y] hasta que su cuadrícula coincida con la nuestra. */
 export function setMap(map, done) {
-  state.map = map
-  const fit = () => {
+  const before = state.map; state.map = map
+  const show = () => {
     picture.visible = true; const w = state.map.width, h = w * pictureRatio; picture.scale.set(w, h, 1); picture.position.set(state.map.x + w / 2, .01, state.map.y + h / 2)
     const C = Math.min(120, Math.max(5, Math.ceil(w + state.map.x - .01))), R = Math.min(120, Math.max(5, Math.ceil(h + state.map.y - .01))); if (C !== state.cols || R !== state.rows) resizeBoard(C, R)
     redraw(); done?.()
   }
   if (!map) { if (picture) picture.visible = false; return }
   picture ??= flatPlane(1, 1, new T.MeshStandardMaterial(), 0, .01); picture.receiveShadow = true
-  if (map.src === pictureSrc) return fit()
-  new T.TextureLoader().load(map.src, t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; picture.material.map?.dispose(); picture.material.map = t; picture.material.needsUpdate = true; pictureSrc = map.src; pictureRatio = t.image.height / t.image.width; fit() }, undefined, () => { state.map = null; say('No se pudo abrir esa imagen') })
+  if (map.src === pictureSrc) return show()
+  new T.TextureLoader().load(map.src, t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; picture.material.map?.dispose(); picture.material.map = t; picture.material.needsUpdate = true; pictureSrc = map.src; pictureRatio = t.image.height / t.image.width; show() }, undefined, () => { state.map = before?.src === pictureSrc ? before : null; done?.(false); say('No se pudo abrir esa imagen') })
 }
 
 // ---- Paredes
 export const wallGroup = new T.Group(); scene.add(wallGroup)
 const mat = (color, more) => new T.MeshStandardMaterial({ color, ...more }), ghost = m => { const g = m.clone(); g.transparent = true; g.opacity = .22; g.depthWrite = false; return g }
 const mats = { wall: mat(0x8a7d70), door: mat(0xb06a2c), locked: mat(0x8f3f3a), secret: mat(0x8e6bb0), oneway: mat(0x5f9a5a), window: mat(0x58c4dd, { transparent: true, opacity: .55 }) }, ghosts = Object.fromEntries(Object.entries(mats).map(([k, m]) => [k, ghost(m)]))
-const signs = new T.Group(); scene.add(signs)
+const signs = new T.Group(), arrows = new T.Group(); scene.add(signs, arrows)
+const arrowShape = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, .55, .32, 0, 0, -.32, 0, 0], 3)), arrowMat = new T.MeshBasicMaterial({ color: 0x9be38f, side: T.DoubleSide, depthTest: false })
 function drawSigns() { // nombre de cada zona, solo para el DM
   for (const s of signs.children) { s.material.map.dispose(); s.material.dispose() } signs.clear(); if (!isDm()) return
   for (const z of state.zones) { const all = [...z.cells], s = new T.Sprite(new T.SpriteMaterial({ depthTest: false, map: canvasTexture(256, 48, c => { c.font = '600 26px system-ui'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeText(z.name, 128, 32, 250); c.fillStyle = '#e3b8ff'; c.fillText(z.name, 128, 32, 250) }) })); if (!all.length) continue
@@ -74,13 +79,17 @@ function drawSigns() { // nombre de cada zona, solo para el DM
 export function drawWalls() {
   drawSigns()
   for (const m of wallGroup.children) m.geometry.dispose()
-  wallGroup.clear()
+  wallGroup.clear(); arrows.clear()
   for (const w of state.walls) {
     const secret = w.door && w.secret && !w.open, kind = secret ? (isDm() ? 'secret' : 'wall') : w.door ? (w.locked && isDm() ? 'locked' : 'door') : w.window ? 'window' : w.oneway && isDm() ? 'oneway' : 'wall'
     const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1), h = w.flat ? .02 : w.open ? .12 : 1.6, thin = !w.door || kind === 'wall'
     const m = new T.Mesh(new T.BoxGeometry(len + (thin ? .2 : 0), h, thin ? .2 : .28), mats[kind])
     m.position.set((w.x1 + w.x2) / 2, h / 2 + .01, (w.y1 + w.y2) / 2); m.rotation.y = -Math.atan2(w.y2 - w.y1, w.x2 - w.x1)
     m.castShadow = m.receiveShadow = !w.flat; m.visible = !w.flat || isDm(); m.userData = { w, kind }; wallGroup.add(m)
+    if (w.oneway && isDm()) { // la flecha apunta hacia donde sí se ve
+      const a = new T.Mesh(arrowShape, arrowMat), nx = (w.y2 - w.y1) / len * w.oneway, ny = -(w.x2 - w.x1) / len * w.oneway
+      a.position.set((w.x1 + w.x2) / 2, h + .05, (w.y1 + w.y2) / 2); a.rotation.y = Math.atan2(nx, ny); a.renderOrder = 8; arrows.add(a)
+    }
   }
 }
 /** En 3D, la pared que tapa una ficha se vuelve transparente. */
@@ -197,7 +206,8 @@ function restore(s) {
   for (const v of s.props) { const p = state.props.find(p => p.id === v.id); if (p) { Object.assign(p, v); p.seat() } else addProp(v) }
   setMap(s.map && { ...s.map }); redraw()
 }
-export const load = json => { const s = JSON.parse(json); restore(s); return s.cue }
+/** Abre lo guardado; lo regresa por si alguien quiere ver qué traía. */
+export const load = json => { const s = JSON.parse(json); restore(s); return s }
 const past = []
 export const mark = () => { touch(); past.push(snap()); if (past.length > 100) past.shift() }
 export function undo() { const s = past.pop(); if (s) { touch(); restore(s); say('Deshecho') } return !!s }
@@ -213,12 +223,16 @@ export function setView(on) {
 /** Señal del DM: un punto en el mapa o «miren aquí», que mueve la cámara de los jugadores. */
 const pulse = new T.Mesh(new T.RingGeometry(.7, .85, 40), new T.MeshBasicMaterial({ color: 0xffe08a, depthTest: false, transparent: true })); pulse.rotation.x = -Math.PI / 2; pulse.renderOrder = 9; pulse.visible = false; scene.add(pulse)
 let pulseAt = 0
+const LENS = 2 * Math.tan(45 / 2 * Math.PI / 180) // casillas de alto que ve la cámara 3D por cada casilla de distancia
+export const pulsing = () => pulse.visible
 export function showCue(c) {
   if (c.kind === 'punto') { pulse.position.set(c.x, .1, c.y); pulseAt = performance.now(); pulse.visible = true; return }
   const k = view.controls, cam = view.camera, d = new T.Vector3(c.x, 0, c.y).sub(k.target); cam.position.add(d); k.target.add(d)
-  if (!view.is3d) { cam.zoom = c.zoom; cam.updateProjectionMatrix() } k.update()
+  // Se iguala cuánto mapa se alcanza a ver, aunque uno esté en 2D y el otro en 3D.
+  if (c.span > 0) { if (view.is3d) cam.position.sub(k.target).setLength(c.span / LENS).add(k.target); else { cam.zoom = (cam.top - cam.bottom) / c.span; cam.updateProjectionMatrix() } }
+  k.update()
 }
-export const cueView = () => ({ kind: 'vista', x: view.controls.target.x, y: view.controls.target.z, zoom: view.is3d ? 1 : view.camera.zoom, n: Date.now() })
+export const cueView = () => { const c = view.camera, k = view.controls; return { kind: 'vista', x: k.target.x, y: k.target.z, span: view.is3d ? c.position.distanceTo(k.target) * LENS : (c.top - c.bottom) / c.zoom, n: Date.now() } }
 export function setQuality(high) { view.high = high; renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 1); sun.castShadow = high && view.is3d; resize(); look() }
 function resize() {
   const a = innerWidth / innerHeight, h = Math.max(state.rows / 2 + 2, (state.cols / 2 + 1) / a); Object.assign(top, { left: -h * a, right: h * a, top: h, bottom: -h, near: .1, far: 100 }); deep.aspect = a
