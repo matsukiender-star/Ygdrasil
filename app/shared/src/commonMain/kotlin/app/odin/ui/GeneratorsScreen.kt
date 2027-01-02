@@ -38,6 +38,7 @@ import app.odin.core.GenState
 import app.odin.core.GeneratorKind
 import app.odin.core.nowMillis
 import app.odin.ui.kit.YButton
+import app.odin.ui.tools.MakerPanel
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YDivider
 import app.odin.ui.kit.YIcon
@@ -58,6 +59,7 @@ fun GeneratorsScreen(state: AppState, c: Campaign) {
         mutableStateOf(state.requestedGeneratorKind ?: GeneratorKind.TAVERN_SHOP)
     }
     var tables by remember { mutableStateOf(false) }
+    var maker by remember { mutableStateOf<app.odin.ui.tools.Maker?>(null) }
     val drafts = remember {
         mutableStateMapOf<GeneratorKind, GenState>().apply {
             GeneratorKind.entries.forEach { put(it, CampaignGenerators.initial(it)) }
@@ -75,10 +77,12 @@ fun GeneratorsScreen(state: AppState, c: Campaign) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (!state.tableView) Chip("Mis tablas", tables) { tables = true }
-            GeneratorKind.entries.forEach { kind -> Chip(kind.label, !tables && kind == activeKind) { activeKind = kind; tables = false } }
+            if (!state.tableView) Chip("Mis tablas", tables) { tables = true; maker = null }
+            GeneratorKind.entries.forEach { kind -> Chip(kind.label, !tables && maker == null && kind == activeKind) { activeKind = kind; tables = false; maker = null } }
+            app.odin.ui.tools.Maker.entries.forEach { m -> Chip(m.label, maker == m) { maker = m; tables = false } }
         }
         if (tables) return@Column app.odin.ui.tools.TablesPanel(state, c)
+        maker?.let { m -> MakerPanel(state, c, m); return@Column }
 
         // Encabezado y acciones principales
         FlowRow(

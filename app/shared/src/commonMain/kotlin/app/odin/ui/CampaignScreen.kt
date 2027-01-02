@@ -227,6 +227,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
     if (state.rulesOpen) RulesDialog(state, campaign)
     if (!state.tableView) {
         state.packDraft?.let { app.odin.ui.tools.SharePackDialog(state, campaign, it) }
+        if (state.infiniteOpen) app.odin.ui.tools.InfiniteDieDialog(state, campaign)
         if (state.packImport) app.odin.ui.tools.ImportPackDialog(state, campaign)
     }
     state.combatUi.share?.takeIf { state.combatUi.shareOpen }?.let { app.odin.ui.combat.ShareDialog(state, it) { state.combatUi.shareOpen = false } }

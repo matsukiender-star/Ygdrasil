@@ -61,6 +61,8 @@ data class Campaign(
     val clocks: List<app.odin.core.world.Clock> = emptyList(),
     /** Lo que hay que descubrir, con sus pistas. Solo para el DM. */
     val mysteries: List<app.odin.core.world.Mystery> = emptyList(),
+    /** El Dado de Caras Infinitas ya despertó en esta campaña. */
+    val infiniteDie: Boolean = false,
     val version: Int = 6,
 )
 

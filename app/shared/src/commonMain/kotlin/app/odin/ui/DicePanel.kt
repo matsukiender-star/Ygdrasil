@@ -48,12 +48,15 @@ fun DiceQuickPanel(state: AppState, showTray: Boolean = true, modifier: Modifier
 
     val rollExpr = {
         val raw = formula.trim()
+        val dm = state.playerFilePath == null && !state.tableView && state.campaign != null
+        if (dm && app.odin.core.table.InfiniteDie.wakes(raw)) { formula = "1d20"; state.closeDice(); state.infiniteOpen = true } else {
         val parsed = DiceFormula.parse(raw) ?: DiceFormula.find(raw)
         if (parsed == null) {
             invalid = "\"$raw\" no es una tirada válida (prueba con 2d6+3 o 1d20+5)."
         } else {
             invalid = null
             state.roll(parsed.toString() to raw)
+        }
         }
     }
 
@@ -65,6 +68,7 @@ fun DiceQuickPanel(state: AppState, showTray: Boolean = true, modifier: Modifier
                     state.roll("d$s" to "1d$s")
                 })
             }
+            if (state.campaign?.infiniteDie == true && state.playerFilePath == null && !state.tableView) YButton("d∞", { state.closeDice(); state.infiniteOpen = true })
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             YTextField(

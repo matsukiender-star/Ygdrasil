@@ -9,7 +9,7 @@ enum class Audience { DM, MESA }
 
 /** Sin las herramientas del DM: sus nombres ya cuentan de más. */
 internal fun Campaign.withoutDmTools(): Campaign = copy(
-    tables = emptyList(), sounds = emptyList(), buttons = emptyList(), mysteries = emptyList(),
+    tables = emptyList(), sounds = emptyList(), buttons = emptyList(), mysteries = emptyList(), infiniteDie = false,
     clocks = clocks.filter { it.public }.map { it.copy(outcome = "") }, timelines = timelines.filter { !it.secret },
 )
 

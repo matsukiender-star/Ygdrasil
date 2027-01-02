@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,16 +85,19 @@ fun InventorySection(
     var editingCurrencies by remember(e.id) { mutableStateOf(false) }
     var moneyDialogCurrency by remember(e.id) { mutableStateOf<String?>(null) }
     var pastingList by remember(e.id) { mutableStateOf(false) }
+    var shopping by remember(e.id) { mutableStateOf(false) }
     var trading by remember(e.id) { mutableStateOf(false) }
     var showHelp by remember(e.id) { mutableStateOf(false) }
     val inv = e.inventory
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.weight(1f)) { SectionTitle("Inventario") }
+        if (e.category == Category.SHOP) YButton("Comprar o vender", { shopping = true }, icon = Icons.Outlined.Storefront)
         YButton("Intercambiar", onClick = { trading = true }, icon = Icons.Outlined.SwapHoriz)
         YIconButton(Icons.AutoMirrored.Outlined.HelpOutline, "Ayuda del inventario", onClick = { showHelp = true })
     }
     if (showHelp) InventoryHelpDialog(onDismiss = { showHelp = false })
+    if (shopping) ShopDialog(state, c, e) { shopping = false }
     if (trading) TradeDialog(state, c, initialLeftId = e.id, onDismiss = { trading = false })
     MoneyRow(
         rows = inv.moneyRows(c),

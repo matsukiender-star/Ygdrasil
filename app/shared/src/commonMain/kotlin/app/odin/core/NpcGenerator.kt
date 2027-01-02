@@ -95,6 +95,17 @@ object NpcGenerator {
     private val orcLast = listOf("Rompehuesos", "Colmillo Negro", "Tres Cicatrices", "del Clan Ceniza")
     private val tieflingFirst = listOf("Akmenos", "Bryseis", "Kallista", "Mordai", "Nemeia", "Orianna", "Zariel", "Esperanza", "Tormento")
 
+    private val placeNames = listOf(
+        "Alcorza", "Almenar", "Barranca", "Belmonte", "Bramadero", "Calderón", "Canteras", "Cerralbo", "Corvera", "Dorantes", "Encinar", "Escalona", "Espinar", "Galerna", "Hondarra", "Lamadrid", "Montalbo",
+        "Navarredo", "Olmeda", "Peñalta", "Piedralba", "Quintanar", "Robledal", "Salinera", "Sotomar", "Tejeda", "Torralba", "Umbría", "Valdemar", "Valsombra", "Villarejo", "Zarzal",
+    )
+
+    /** Listas de ejemplo para inventar nombres parecidos. */
+    val nameBases: Map<String, List<String>> = mapOf(
+        "Humanos" to humanM + humanF, "Elfos" to elfM + elfF, "Enanos" to dwarfM + dwarfF, "Medianos y gnomos" to smallM + smallF, "Orcos" to orcFirst + listOf("Brakka", "Dursk", "Gorzha", "Harrug", "Morgash", "Shurka", "Tarzok", "Urzoth"),
+        "Tieflings" to tieflingFirst, "Lugares" to placeNames,
+    )
+
     private val occupations = listOf(
         "Tabernero", "Herrera", "Sacerdote del Alba", "Contrabandista", "Guardia de la ciudad", "Escriba",
         "Mercader de especias", "Cazadora de recompensas", "Boticario", "Bardo ambulante", "Capitana de barco",
