@@ -18,7 +18,14 @@ export const cellsOf = t => footprint(t.x, t.y, t.size, state.cols)
 /** Deja la ficha u objeto entero dentro del mapa. */
 export const fit = t => { t.x = Math.max(0, Math.min(t.x, state.cols - t.size)); t.y = Math.max(0, Math.min(t.y, state.rows - t.size)) }
 
-export const renderer = new T.WebGLRenderer({ antialias: true })
+/** Sin WebGL no hay mapa: se dice, en vez de dejar botones que no responden. */
+const startWebGL = () => {
+  try { return new T.WebGLRenderer({ antialias: true }) } catch (e) {
+    const p = document.createElement('p'); p.style.padding = '16px'; p.textContent = 'Esta computadora no puede dibujar el mapa: le falta WebGL 2. Suele arreglarse al actualizar los controladores de la tarjeta gráfica. La pelea se puede llevar igual con los paneles.'
+    document.body.replaceChildren(p); throw e
+  }
+}
+export const renderer = startWebGL()
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; document.body.prepend(renderer.domElement)
 const scene = new T.Scene()
 /** Alrededor del mapa va el fondo del tema de la app (tema.css). */
