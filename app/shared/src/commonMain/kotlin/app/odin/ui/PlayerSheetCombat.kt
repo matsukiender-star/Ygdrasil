@@ -100,7 +100,6 @@ private fun PlayerCombatMain(state: AppState, c: app.odin.core.Campaign, e: Entr
     val p = e.player ?: PlayerProfile()
     fun setS(ns: StatBlock) = save(e.copy(stats = ns))
     fun setP(np: PlayerProfile) = save(e.copy(player = np))
-    val dexMod = abilityModifier(s.abilities[Ability.DEX.key] ?: 10)
     var hpOpen by remember(e.id) { mutableStateOf(false) }
 
     FlowRow(
@@ -111,10 +110,7 @@ private fun PlayerCombatMain(state: AppState, c: app.odin.core.Campaign, e: Entr
         NumberBox(termShort("ac"), s.armorClass, Modifier.width(80.dp)) { setS(s.copy(armorClass = it.coerceIn(0, 40))) }
         HpChipButton(s, onClick = { hpOpen = true })
         YTextField(s.speed, { setS(s.copy(speed = it)) }, Modifier.width(120.dp), label = term("speed"))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            YText(term("initiative"), style = Yg.type.small, color = colors.muted, maxLines = 1)
-            RollText(formatModifier(dexMod), Yg.type.heading) { state.roll("${e.name}: iniciativa" to formatModifier(dexMod)) }
-        }
+        InitiativeRoll(state, e)
         NumberBox(termShort("prof"), p.proficiency(), Modifier.width(104.dp), maxDigits = 2) { v ->
             setP(p.copy(proficiencyBonus = v.coerceIn(0, 20)).withoutOverridesFor(null))
         }
@@ -158,6 +154,15 @@ private fun PlayerCombatMain(state: AppState, c: app.odin.core.Campaign, e: Entr
         }
     }
 
+    PlayerAttacks(state, s, ::setS)
+    PlayerResourcesSection(state, c, e, save)
+    PlayerActionsSection(state, e, save)
+    PlayerCompanionsSection(state, c, e, save)
+    if (hpOpen) HpDialog(e.name, s, p, onSave = { hp, saves -> save(PartyRest.withHp(e, hp, saves)) }, onDismiss = { hpOpen = false })
+}
+
+@Composable
+internal fun PlayerAttacks(state: AppState, s: StatBlock, setS: (StatBlock) -> Unit) {
     SectionTitle("Ataques")
     s.attacks.forEachIndexed { idx, atk ->
         FlowRow(
@@ -181,10 +186,6 @@ private fun PlayerCombatMain(state: AppState, c: app.odin.core.Campaign, e: Entr
         }
     }
     YButton("Ataque", onClick = { setS(s.copy(attacks = s.attacks + Attack(""))) }, icon = Icons.Outlined.Add)
-    PlayerResourcesSection(state, c, e, save)
-    PlayerActionsSection(state, e, save)
-    PlayerCompanionsSection(state, c, e, save)
-    if (hpOpen) HpDialog(e.name, s, p, onSave = { hp, saves -> save(PartyRest.withHp(e, hp, saves)) }, onDismiss = { hpOpen = false })
 }
 
 /** Columna de salvaciones, habilidades y otras competencias. */

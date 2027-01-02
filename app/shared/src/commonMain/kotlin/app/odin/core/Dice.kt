@@ -48,7 +48,19 @@ data class DiceRoll(
     val dropped: Int? = null,
     /** La mesa no ve el resultado. */
     val hidden: Boolean = false,
+    /** En los sistemas de "igual o menos" (d100): hasta cuánto gana. */
+    val target: Int? = null,
 ) {
+    /** Cómo salió contra [target]: la mitad es difícil y la quinta parte, extremo. null si no hay contra qué. */
+    val outcome: String? get() = target?.let { t ->
+        when {
+            total > t -> "Fallo"
+            total <= t / 5 -> "Éxito extremo"
+            total <= t / 2 -> "Éxito difícil"
+            else -> "Éxito"
+        }
+    }
+
     fun displayLabel(): String = label.ifBlank { "Tirada" } + (mode?.let { " (${it.label.lowercase()})" } ?: "")
 
     /** Solo una tirada con un único d20 puede llevar ventaja. */
@@ -74,11 +86,11 @@ data class DiceRoll(
     fun detail(): String {
         val faces = dice.joinToString(" + ") { "[${it.second}]" }
         val mod = if (formula.modifier != 0) " ${if (formula.modifier > 0) "+" else "−"} ${kotlin.math.abs(formula.modifier)}" else ""
-        return "$formula = $faces$mod" + (dropped?.let { ", sin contar [$it]" } ?: "")
+        return "$formula = $faces$mod" + (dropped?.let { ", sin contar [$it]" } ?: "") + (target?.let { ". $outcome (era $it o menos)" } ?: "")
     }
 
     /** "Iniciativa: 1d20+2 = [14] + 2 = 16". */
-    fun describe(): String = "${displayLabel()}: ${copy(dropped = null).detail()} = $total" + (dropped?.let { ", sin contar [$it]" } ?: "")
+    fun describe(): String = "${displayLabel()}: ${copy(dropped = null, target = null).detail()} = $total" + (dropped?.let { ", sin contar [$it]" } ?: "") + (target?.let { ". $outcome (era $it o menos)" } ?: "")
 }
 
 /** Historial de tiradas de la sesión, de la más nueva a la más vieja. */

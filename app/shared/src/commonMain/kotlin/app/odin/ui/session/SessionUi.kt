@@ -7,7 +7,7 @@ import app.odin.core.Campaign
 import app.odin.core.CampaignOps
 import app.odin.core.Entry
 import app.odin.core.SessionLog
-import app.odin.core.checkBonus
+import app.odin.core.system.checkValue
 import app.odin.core.combat.CombatStatus
 import app.odin.core.api.ApiResult
 import app.odin.core.api.CampaignApi
@@ -199,12 +199,12 @@ class SessionUi(private val app: AppState) {
         val check = Blocks.check(b)
         val what = b.title.ifBlank { b.tag }
         if (who.isEmpty()) app.roll(what to "1d20")
-        else app.roll(*who.map { e -> "${e.name}: $what" to "1d20" + signed(check?.let { e.checkBonus(it.skill) } ?: 0) }.toTypedArray())
+        else { val c = app.campaign ?: return; app.rollCheck(*who.map { e -> "${e.name}: $what" to (check?.let { c.checkValue(e, it.skill) } ?: 0) }.toTypedArray()) }
         val rolls = app.rolls
         if (rolls.isEmpty()) return
-        fun verdict(total: Int) = check?.let { if (total >= it.dc) " éxito" else " fallo" }.orEmpty()
+        fun verdict(r: app.odin.core.DiceRoll) = r.outcome?.let { " ${it.lowercase()}" } ?: check?.let { if (r.total >= it.dc) " éxito" else " fallo" }.orEmpty()
         val result = if (who.isEmpty()) "d20 sin bono: ${rolls.first().total}"
-        else who.zip(rolls).joinToString(", ") { (e, r) -> "${e.name} ${r.total}${verdict(r.total)}" }
+        else who.zip(rolls).joinToString(", ") { (e, r) -> "${e.name} ${r.total}${verdict(r)}" }
         setMark(b.id ?: return, BlockMark(BlockState.ROLLED, result))
     }
 

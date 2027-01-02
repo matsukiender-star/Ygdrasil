@@ -45,7 +45,8 @@ import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.Category
 import app.odin.core.Entry
-import app.odin.core.checkBonus
+import app.odin.core.system.checkValue
+import app.odin.core.system.rules
 import app.odin.core.SessionLog
 import app.odin.core.nowMillis
 import app.odin.core.notebook.BlockMark
@@ -248,7 +249,7 @@ private fun StepView(state: AppState, ui: SessionUi, c: Campaign, step: MesaStep
                     val party = c.entries.filter { it.category == Category.PLAYER && !it.archived && it.player != null }
                     val skill = Blocks.check(b)?.skill.orEmpty()
                     fun roll(who: List<Entry>) { ui.cur = index; ui.rollCheck(step, who); ui.move(1) }
-                    party.forEach { e -> YButton("${e.name} ${e.checkBonus(skill).let { if (it < 0) "$it" else "+$it" }}", { roll(listOf(e)) }, kind = YButtonKind.FILLED) }
+                    party.forEach { e -> YButton("${e.name} ${c.checkValue(e, skill).let { if (it < 0 || c.rules.dados.lectura == "bajo") "$it" else "+$it" }}", { roll(listOf(e)) }, kind = YButtonKind.FILLED) }
                     if (party.size > 1) YButton("Todo el grupo", { roll(party) })
                     YButton("d20 sin bono", { roll(emptyList()) })
                 }

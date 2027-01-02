@@ -15,6 +15,9 @@ data class PlayerFile(
     val version: Int = 1,
     val campaignName: String = "",
     val exportedAt: Long = 0,
+    /** Con qué reglas está hecha la hoja, para que el jugador la abra igual. */
+    val systemId: String = "dnd5e-2014",
+    val ownSystem: app.odin.core.system.SystemTemplate? = null,
     val entry: Entry,
 ) {
     companion object {
@@ -27,12 +30,12 @@ object PlayerExchange {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
     /** El PJ como lo ve el jugador: sin notas del DM, sin secretos ni orden de relaciones. */
-    fun export(e: Entry, campaignName: String, now: Long, keepNotes: Boolean = false): String {
+    fun export(e: Entry, campaignName: String, now: Long, keepNotes: Boolean = false, rules: Campaign? = null): String {
         require(e.category == Category.PLAYER) { "Solo los PJ se exportan para el jugador" }
         // El filtro de secretos es el de la API (audiencia MESA); aquí se suma lo propio del archivo del jugador.
         val seen = CampaignApi.view(Campaign(id = "", name = campaignName, entries = listOf(e.copy(isPrivate = false))), Audience.MESA).entries.single()
         val clean = seen.copy(body = if (keepNotes) e.body else "", isPrivate = false, relationOrder = emptyList(), npc = null, factionId = null, placeId = null, familyId = null, parentId = null, portraitPath = null)
-        return json.encodeToString(PlayerFile.serializer(), PlayerFile(campaignName = campaignName, exportedAt = now, entry = clean))
+        return json.encodeToString(PlayerFile.serializer(), PlayerFile(campaignName = campaignName, exportedAt = now, systemId = rules?.systemId ?: "dnd5e-2014", ownSystem = rules?.ownSystem, entry = clean))
     }
 
     fun read(text: String): PlayerFile {
@@ -54,6 +57,7 @@ object PlayerExchange {
         summary = fromPlayer.summary.ifBlank { dm.summary },
         stats = fromPlayer.stats ?: dm.stats,
         player = fromPlayer.player ?: dm.player,
+        sheet = fromPlayer.sheet.ifEmpty { dm.sheet },
         inventory = fromPlayer.inventory,
         events = fromPlayer.events,
         updatedAt = now,
@@ -81,6 +85,7 @@ object PlayerDiff {
         add("Notas de PG", bs?.hpNotes?.take(60), asv?.hpNotes?.take(60))
         add("Velocidad", bs?.speed, asv?.speed)
         Ability.entries.forEach { ab -> add(ab.label, bs?.abilities?.get(ab.key), asv?.abilities?.get(ab.key)) }
+        (before.sheet.keys + after.sheet.keys).forEach { k -> add(k.substringAfter('.').removePrefix("campo_").replace('_', ' ').replaceFirstChar { it.uppercase() }, before.sheet[k]?.take(60), after.sheet[k]?.take(60)) }
         add("Ataques", bs?.attacks?.joinToString { it.name }, asv?.attacks?.joinToString { it.name })
         val bp = before.player
         val ap = after.player

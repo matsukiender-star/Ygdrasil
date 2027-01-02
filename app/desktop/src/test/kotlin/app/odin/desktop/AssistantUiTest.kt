@@ -6,6 +6,7 @@ import app.odin.core.Campaign
 import app.odin.core.Category
 import app.odin.core.Entry
 import app.odin.core.system.BuiltInSystems
+import app.odin.core.system.rules
 import app.odin.core.totalLevel
 import app.odin.core.withCategory
 import app.odin.data.FolderCampaignStore
@@ -64,5 +65,29 @@ class AssistantUiTest {
         assertEquals(2, e().player!!.totalLevel())
         assertTrue(e().stats!!.hitPoints > 8)
         shot("hoja")
+    }
+
+    @Test fun aSheetOfAnotherSystemRollsAndTheSystemIsEdited() = runDesktopComposeUiTest(1280, 1000) {
+        val s = uiState(Campaign(id = "c1", name = "Prueba", systemId = BuiltInSystems.percentil.id, entries = listOf(blank.copy(name = "Ana"))))
+        s.tab = Tab.PLAYERS; s.fullPlayerSheetId = "pj"
+        setContent { App(s) }
+        waitForIdle()
+        shot("percentil")
+        onNodeWithContentDescription("Subir Observar").performClick()
+        waitForIdle()
+        assertEquals("26", s.campaign!!.entries.single().sheet["observar"])
+        s.rollCheck("Ana: Observar" to 26)
+        mainClock.advanceTimeBy(3000)
+        shot("percentil-tirada")
+        assertEquals(26, s.rolls.single().target)
+        s.rolls = emptyList(); s.rulesOpen = true
+        waitForIdle()
+        onNodeWithText("Editar el sistema").performClick()
+        shot("editor")
+        onAllNodes(hasSetTextAction() and hasAnyAncestor(isPopup()))[0].performTextReplacement("Brumas")
+        onNodeWithText("Guardar").performClick()
+        waitForIdle()
+        assertEquals("Brumas", s.campaign!!.rules.nombre)
+        assertEquals("26", s.campaign!!.entries.single().sheet["observar"], "los valores de la ficha siguen")
     }
 }

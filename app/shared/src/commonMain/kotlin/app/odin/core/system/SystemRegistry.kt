@@ -23,6 +23,25 @@ object SystemRegistry {
         return t
     }
 
+    /** [t] si está bien escrita y todas sus fórmulas se pueden calcular con una ficha nueva; si no, [TemplateError]. */
+    fun checked(t: SystemTemplate): SystemTemplate {
+        validate(t)
+        try {
+            val values = compute(t, mapOf("nivel" to 0.0))
+            val formulas = t.recursos.map { it.maximo } + t.combate.iniciativa + t.descansos.flatMap { it.devuelve }.map { it.cuanto }.filter { it != "todo" && it != "mitad" }
+            formulas.filter { it.isNotBlank() }.forEach { Formula.parse(it).average(FormulaEnv(values, functions(t))) }
+        } catch (e: FormulaError) {
+            throw TemplateError("Hay una fórmula que no se puede calcular: ${e.message}")
+        }
+        if (app.odin.core.DiceFormula.parse(t.dados.prueba) == null) throw TemplateError("«${t.dados.prueba}» no es un dado: prueba con 1d20, 1d100 o 2d6")
+        return t
+    }
+
+    fun write(t: SystemTemplate): String = pretty.encodeToString(SystemTemplate.serializer(), t)
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    private val pretty = Json { prettyPrint = true; prettyPrintIndent = "  " }
+
     @kotlinx.serialization.Serializable
     internal class Classes(val clases: List<Clase>, val razas: List<Raza>)
 
@@ -54,6 +73,14 @@ object SystemRegistry {
         }
         return values
     }
+
+    /** [source] como tirada que se puede enseñar («1d20+3»), con los [values] ya sumados; null si no trae dados o no se entiende. */
+    fun rollable(t: SystemTemplate, source: String, values: Map<String, Double>): app.odin.core.DiceFormula? = runCatching {
+        val dice = Regex("""(?<![A-Za-z0-9_])(\d*)d(\d+)""").findAll(source).map { (it.groupValues[1].toIntOrNull() ?: 1) to it.groupValues[2].toInt() }.toList()
+        if (dice.isEmpty()) return null
+        val rest = Formula.parse(source).average(FormulaEnv(values, functions(t))) - dice.sumOf { (n, s) -> n * (s + 1) / 2.0 }
+        app.odin.core.DiceFormula(dice, kotlin.math.floor(rest + 1e-9).toInt())
+    }.getOrNull()
 
     /** Tira [source] con los [values] de una ficha y las funciones del sistema (p. ej. la iniciativa). */
     fun eval(t: SystemTemplate, source: String, values: Map<String, Double>, random: kotlin.random.Random): Double =

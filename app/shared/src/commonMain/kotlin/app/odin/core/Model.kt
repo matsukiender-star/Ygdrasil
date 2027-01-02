@@ -12,6 +12,8 @@ data class Campaign(
     val system: GameSystem = GameSystem.DND5E_2014,
     /** Id de la plantilla de reglas (ver `core/system`), p. ej. `"dnd5e-2014"`. */
     val systemId: String = "dnd5e-2014",
+    /** El sistema que armó el DM para esta campaña; vale cuando [systemId] es su id. */
+    val ownSystem: app.odin.core.system.SystemTemplate? = null,
     val coverColor: Long = 0xFF7A2E2E,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,

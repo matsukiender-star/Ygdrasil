@@ -22,6 +22,7 @@ import app.odin.core.Category
 import app.odin.core.Dice
 import app.odin.core.DiceFormula
 import app.odin.core.DiceRoll
+import app.odin.core.system.rules
 import app.odin.core.RollMode
 import app.odin.core.Entry
 import app.odin.core.InventoryOps
@@ -479,7 +480,7 @@ class AppState(
                 val clash = repo.lastWarnings.filter { "(conflicto" in it }
                 if (clash.isNotEmpty()) { conflicts = (conflicts + clash).distinct(); notify(clash.first()) }
             }
-            else c.entries.firstOrNull()?.let { platform.writeText(path, app.odin.core.PlayerExchange.export(it, c.name, nowMillis(), keepNotes = true)) }
+            else c.entries.firstOrNull()?.let { platform.writeText(path, app.odin.core.PlayerExchange.export(it, c.name, nowMillis(), keepNotes = true, rules = c)) }
             lastError = null
             true
         } catch (e: Exception) {
@@ -519,6 +520,22 @@ class AppState(
 
     fun rollAll(items: List<Pair<String, String>>, hidden: Boolean) {
         val rs = items.mapNotNull { (label, f) -> DiceFormula.find(f)?.let { Dice.roll(label, it).copy(hidden = hidden) } }
+        showRolls(rs, items)
+    }
+
+    /** Las mismas tiradas otra vez. */
+    fun reroll() = showRolls(rolls.map { Dice.roll(it.label, it.formula).copy(hidden = it.hidden, target = it.target) }, emptyList())
+
+    /** Una prueba del sistema de la campaña: dado más [value], o sacar [value] o menos donde se juega así. */
+    fun rollCheck(vararg items: Pair<String, Int>) {
+        val dados = (campaign ?: return).rules.dados
+        val f = DiceFormula.parse(dados.prueba) ?: return
+        showRolls(items.map { (label, v) ->
+            if (dados.lectura == "bajo") Dice.roll(label, f).copy(hidden = hiddenRolls, target = v) else Dice.roll(label, f.copy(modifier = f.modifier + v)).copy(hidden = hiddenRolls)
+        }, emptyList())
+    }
+
+    private fun showRolls(rs: List<DiceRoll>, items: List<Pair<String, String>>) {
         if (rs.isEmpty()) return notify("\"${items.firstOrNull()?.second.orEmpty()}\" no es una tirada (prueba con 1d20+2 o 2d6)")
         rolls = rs
         rollSeq++

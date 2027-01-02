@@ -1,5 +1,9 @@
 package app.odin.core
 
+import app.odin.core.system.computeFor
+import app.odin.core.system.isGeneric
+import app.odin.core.system.rules
+import app.odin.core.system.term
 import app.odin.core.combat.publicFight
 import kotlinx.serialization.Serializable
 
@@ -56,7 +60,23 @@ fun Campaign.sharedView(entryId: String): SharedView? {
     )
 }
 
-private fun Campaign.sections(e: Entry, p: PlayerProfile, s: StatBlock) = listOf(
+/** Atributos, salvaciones y habilidades de un sistema que no es 5e. */
+private fun Campaign.ownSections(e: Entry): List<SharedSection> {
+    val rules = rules
+    val v = rules.computeFor(e)
+    fun n(id: String) = (v[id] ?: 0.0).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
+    return listOf(
+        SharedSection(rules.term("abilities").nombre, rules.atributos.map { SharedLine(it.nombre, n(it.id)) } + rules.derivados.map { SharedLine(it.nombre, n(it.id)) }),
+        SharedSection(rules.term("saves").nombre, rules.salvaciones.map { SharedLine(it.nombre, n(it.id)) }),
+        SharedSection(rules.term("skills").nombre, rules.habilidades.map { SharedLine(it.nombre, n(it.id), strong = it.id in e.sheet) }),
+        SharedSection("Recursos", PartyRest.counters(rules, e).map { r -> SharedLine(r.nombre, "${PartyRest.resourceRemaining(rules, e, r.id) ?: 0} de ${PartyRest.resourceMax(rules, e, r.id) ?: 0}") }),
+        SharedSection("Datos", rules.hojaPj.flatMap { it.campos }.mapNotNull { f -> e.sheet[f.id]?.takeIf { it.isNotBlank() }?.let { SharedLine(f.nombre.ifBlank { f.id }, it) } }),
+    )
+}
+
+private fun Campaign.sections(e: Entry, p: PlayerProfile, s: StatBlock) = if (rules.isGeneric) ownSections(e) + commonSections(e, p, s) else sheetSections(e, p, s)
+
+private fun Campaign.sheetSections(e: Entry, p: PlayerProfile, s: StatBlock) = listOf(
     SharedSection("Estado", buildList {
         if (p.inspired) add(SharedLine("Inspiración", "Sí", strong = true))
         if (s.effectiveHp() <= 0) add(SharedLine("Salvaciones de muerte", "${p.deathSaves.successes} éxitos, ${p.deathSaves.failures} fallos", strong = true))
@@ -68,6 +88,13 @@ private fun Campaign.sections(e: Entry, p: PlayerProfile, s: StatBlock) = listOf
     SharedSection("Salvaciones", Ability.entries.map { SharedLine(it.label, formatModifier(e.saveTotal(it)), strong = it.key in s.savingThrows) }),
     SharedSection("Habilidades", Skill.entries.map { SharedLine(it.label, formatModifier(e.skillTotal(it)), strong = (p.skills[it.key] ?: Proficiency.NONE) != Proficiency.NONE) }),
     SharedSection("Conjuros", p.spellcasting?.spells.orEmpty().sortedWith(compareBy({ it.level }, { it.name.lowercase() })).map { SharedLine(it.name, listOf(if (it.level == 0) "Truco" else "Nivel ${it.level}", if (it.prepared) "preparado" else "", it.castingTime, it.range, it.duration).filter { t -> t.isNotBlank() }.joinToString(" · "), strong = it.prepared) }),
+    SharedSection("Rasgos", p.features.map { SharedLine(it.name, it.text) }),
+    SharedSection("Inventario", e.inventory.items.map { SharedLine(it.name + if (it.quantity != 1) " ×${it.quantity}" else "", if (it.equipped) "Equipado" else "") } + e.inventory.money.filterValues { it != 0 }.map { (coin, n) -> SharedLine(coin, "$n") }),
+)
+
+private fun commonSections(e: Entry, p: PlayerProfile, s: StatBlock) = listOf(
+    SharedSection("Ataques", s.attacks.map { a -> SharedLine(a.name, listOf(a.bonus, a.damage).filter { it.isNotBlank() }.joinToString(" · ")) }),
+    SharedSection("Acciones", p.actions.map { a -> SharedLine(a.name, listOf(a.kind.label, a.roll, a.detail).filter { it.isNotBlank() }.joinToString(" · ")) }),
     SharedSection("Rasgos", p.features.map { SharedLine(it.name, it.text) }),
     SharedSection("Inventario", e.inventory.items.map { SharedLine(it.name + if (it.quantity != 1) " ×${it.quantity}" else "", if (it.equipped) "Equipado" else "") } + e.inventory.money.filterValues { it != 0 }.map { (coin, n) -> SharedLine(coin, "$n") }),
 )

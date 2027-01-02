@@ -10,6 +10,7 @@ import app.odin.core.Campaign
 import app.odin.core.system.RenglonReferencia
 import app.odin.core.system.SystemTemplate
 import app.odin.core.system.TablaReferencia
+import app.odin.core.system.isGeneric
 import app.odin.core.system.rules
 import app.odin.ui.kit.*
 
@@ -33,7 +34,13 @@ fun RulesDialog(state: AppState, c: Campaign) {
     val close = { state.rulesOpen = false }
     var query by remember { mutableStateOf("") }
     val tables = remember(c.rules, query) { rulesFor(c.rules, query) }
-    YDialog("Reglas a la mano", close, actions = { YButton("Cerrar", close) }) {
+    var editing by remember { mutableStateOf(false) }
+    if (editing) return SystemEditorDialog(state, c) { editing = false }
+    YDialog("Reglas a la mano", close, actions = {
+        // El de D&D trae clases y hoja propias: lo que se edita es una plantilla de las genéricas.
+        if (!state.tableView && state.playerFilePath == null && c.rules.isGeneric) YButton("Editar el sistema", { editing = true })
+        YButton("Cerrar", close)
+    }) {
         YTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Buscar: cobertura, caída, asustado…")
         if (tables.isEmpty()) YText(if (query.isBlank()) "Este sistema no trae reglas de consulta." else "Nada coincide con \"${query.trim()}\".", color = Yg.c.muted)
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -51,7 +58,7 @@ fun RulesDialog(state: AppState, c: Campaign) {
                 }
             }
             if (tables.isNotEmpty() && c.rules.fuente.isNotBlank()) item {
-                YText("Fuente: ${c.rules.fuente} · ${c.rules.licencia} · ${c.rules.autor}", style = Yg.type.small, color = Yg.c.muted)
+                YText("Fuente: " + listOf(c.rules.fuente, c.rules.licencia, c.rules.autor).distinct().joinToString(" · "), style = Yg.type.small, color = Yg.c.muted)
             }
         }
     }

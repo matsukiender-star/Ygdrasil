@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.odin.core.system.isGeneric
 import app.odin.core.PartyRest
 import app.odin.core.Ability
 import app.odin.core.Campaign
@@ -152,11 +153,7 @@ internal fun StatBlockRead(state: AppState, e: Entry) {
         Stat(termShort("ac"), s.armorClass.toString())
         HpChipButton(s, onClick = { hpOpen = true })
         Stat(term("speed"), s.speed)
-        val dex = abilityModifier(s.abilities["dex"] ?: 10)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            YText(term("initiative"), style = Yg.type.small, color = colors.muted)
-            RollText(formatModifier(dex), Yg.type.title) { state.roll("${e.name}: iniciativa" to formatModifier(dex)) }
-        }
+        InitiativeRoll(state, e)
         if (s.level.isNotBlank()) Stat(if (creature) termShort("cr") else term("level"), s.level)
     }
     if (creature) { AttacksRead(state, e, s); TraitsRead(s); AbilitiesRead(state, e, s) }
@@ -176,6 +173,7 @@ private fun Stat(label: String, value: String) {
 
 @Composable
 internal fun AbilitiesRead(state: AppState, e: Entry, s: StatBlock) {
+    if (LocalSystem.current.isGeneric) return SystemAbilities(state, e, save = null)
     val colors = Yg.c
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Ability.entries.forEach { ab ->

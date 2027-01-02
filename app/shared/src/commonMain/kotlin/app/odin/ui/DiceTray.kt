@@ -132,7 +132,7 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val title = if (rolls.size == 1) rolls[0].label.ifBlank { "Tirada" } else "Tiradas"
             YText(title.uppercase(), style = Yg.type.heading, color = colors.text, modifier = Modifier.weight(1f))
-            YButton("Otra vez", { state.rollAll(rolls.map { it.label to it.formula.toString() }, rolls.any { it.hidden }) })
+            YButton("Otra vez", { state.reroll() })
             YIconButton(Icons.Outlined.Close, "Cerrar los dados", onClick = { state.rolls = emptyList() })
         }
         Box(Modifier.fillMaxWidth().height(190.dp).clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape)) {

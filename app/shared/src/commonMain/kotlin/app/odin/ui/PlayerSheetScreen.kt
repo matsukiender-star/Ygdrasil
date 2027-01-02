@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.odin.core.system.isGeneric
+import app.odin.core.system.rules
 import app.odin.core.Campaign
 import app.odin.core.ClassLevel
 import app.odin.core.Entry
@@ -75,6 +77,7 @@ private enum class SheetTab(val label: String) {
 fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
     val save: (Entry) -> Unit = { state.saveEntry(it) }
     val colors = Yg.c
+    val generic = c.rules.isGeneric
     var activeTab by remember(e.id) { mutableStateOf(SheetTab.COMBAT) }
     var confirmDelete by remember(e.id) { mutableStateOf(false) }
 
@@ -96,7 +99,7 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
                 modifier = Modifier.weight(1f),
             )
             if (state.playerFilePath == null) {
-                YButton("Importar desde .json", onClick = { importNivel20(state, e, save) }, icon = Icons.Outlined.Upload)
+                if (!generic) YButton("Importar desde .json", onClick = { importNivel20(state, e, save) }, icon = Icons.Outlined.Upload)
                 YButton("Para el jugador", onClick = { exportForPlayer(state, e) }, icon = Icons.Outlined.Download)
                 YButton("Del jugador", onClick = { importFromPlayer(state, e) }, icon = Icons.Outlined.Upload)
                 YIconButton(
@@ -127,8 +130,8 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         val cols = sheetColumns(maxWidth)
         // Con 3 columnas los rasgos ya salen en la hoja de combate: la pestaña aparte los repetiría.
-        val tabs = SheetTab.entries.filter { cols < 3 || it != SheetTab.FEATURES }
-        val shown = if (activeTab == SheetTab.FEATURES && cols == 3) SheetTab.COMBAT else activeTab
+        val tabs = SheetTab.entries.filter { (cols < 3 || generic || it != SheetTab.FEATURES) && !(generic && it == SheetTab.SPELLS) }
+        val shown = if (activeTab == SheetTab.FEATURES && cols == 3 && !generic) SheetTab.COMBAT else activeTab
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -161,7 +164,7 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
             YDivider()
 
             when (shown) {
-                SheetTab.COMBAT -> PlayerCombatTab(state, c, e, save, cols)
+                SheetTab.COMBAT -> if (generic) SystemSheet(state, c, e, save) else PlayerCombatTab(state, c, e, save, cols)
                 SheetTab.FEATURES -> PlayerFeaturesTab(e, save)
                 SheetTab.SPELLS -> PlayerSpellsTab(state, e, save)
                 SheetTab.INVENTORY -> PlayerEquipmentTab(state, c, e, save)
@@ -214,7 +217,7 @@ private fun PlayerSheetHeader(state: AppState, c: Campaign, e: Entry, save: (Ent
                 YTextField(p.race, { setP(p.copy(race = it)) }, Modifier.width(180.dp), label = "Raza", placeholder = "Elfo, humano…")
             }
 
-            FlowRow(
+            if (!c.rules.isGeneric) FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,

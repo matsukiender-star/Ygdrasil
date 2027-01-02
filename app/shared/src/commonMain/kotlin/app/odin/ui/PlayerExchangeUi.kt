@@ -35,7 +35,7 @@ fun exportForPlayer(state: AppState, e: Entry) {
     val c = state.campaign ?: return
     state.platform.pickSaveFile("Archivo para el jugador", e.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "") + ".${PlayerFile.EXTENSION}") { path ->
         if (path == null) return@pickSaveFile
-        runCatching { state.platform.writeText(path, PlayerExchange.export(e, c.name, nowMillis())) }
+        runCatching { state.platform.writeText(path, PlayerExchange.export(e, c.name, nowMillis(), rules = c)) }
             .onSuccess { state.notify("Listo. Pásale el archivo a quien juega a ${e.name}.") }
             .onFailure { state.notify("No se pudo guardar: ${it.message}") }
     }
@@ -66,7 +66,7 @@ fun openPlayerFile(state: AppState) {
         try {
             val f = PlayerExchange.read(state.platform.readText(path))
             state.playerFilePath = path
-            state.openCampaign(Campaign(id = "jugador", name = f.campaignName.ifBlank { f.entry.name }, entries = listOf(f.entry)))
+            state.openCampaign(Campaign(id = "jugador", name = f.campaignName.ifBlank { f.entry.name }, systemId = f.systemId, ownSystem = f.ownSystem, entries = listOf(f.entry)))
             state.openPlayerSheet(f.entry.id)
         } catch (ex: Exception) {
             state.playerFilePath = null

@@ -4,6 +4,7 @@ import app.odin.core.Campaign
 import app.odin.core.Entry
 import app.odin.core.GameSystem
 import app.odin.core.Proficiency
+import app.odin.core.checkBonus
 import app.odin.core.playerLevel
 
 /** Grado de entrenamiento de 5e como id de la plantilla. */
@@ -16,16 +17,18 @@ private fun Proficiency.gradeId() = when (this) {
 /**
  * Lee de una ficha lo que la plantilla necesita para calcular: valores de entrada (atributos, `nivel` y totales
  * fijados a mano) y el grado de cada habilidad. Las pantallas no saben dónde se guarda cada dato: todo pasa por aquí.
- * ponytail: por ahora solo entiende las rutas `guardar` de 5e (StatBlock y PlayerProfile); los demás sistemas
- * leerán de `Entry.sheet` cuando ese campo exista (paso de la migración).
+ * 5e usa las rutas `guardar` (StatBlock y PlayerProfile); los demás sistemas, `Entry.sheet`.
  */
 fun SystemTemplate.readSheet(e: Entry): Pair<Map<String, Double>, Map<String, String>> {
     val inputs = HashMap<String, Double>()
     val training = HashMap<String, String>()
     // Lo genérico primero: lo que la ficha tenga en `sheet` (otros sistemas); lo de 5e de abajo lo pisa.
-    for ((k, v) in e.sheet) v.toDoubleOrNull()?.let { inputs[k.removePrefix("sheet.")] = it }
+    for ((k, v) in e.sheet) {
+        if (k.startsWith(GRADE)) training[k.removePrefix(GRADE)] = v
+        else v.toDoubleOrNull()?.let { inputs[k.removePrefix("sheet.")] = it }
+    }
     val p = e.player
-    inputs["nivel"] = (if (p != null) e.playerLevel() else 0).toDouble()
+    if (!isGeneric || "nivel" !in inputs) inputs["nivel"] = (if (p != null) e.playerLevel() else 0).toDouble()
     p?.proficiencyBonus?.let { inputs["bc"] = it.toDouble() }
     for (a in atributos) {
         val key = a.guardar.removePrefix("stats.abilities.")
@@ -44,6 +47,23 @@ fun SystemTemplate.readSheet(e: Entry): Pair<Map<String, Double>, Map<String, St
         p?.saveOverrides?.get(key)?.let { inputs[s.id] = it.toDouble() }
     }
     return inputs to training
+}
+
+/** Prefijo en `Entry.sheet` del grado de entrenamiento de una habilidad (sistemas que no son 5e). */
+const val GRADE = "grado."
+
+/**
+ * Cuánto vale [e] en la prueba [name] (habilidad, salvación o atributo), por su nombre. En 5e, el bono de su hoja.
+ * 0 si no se reconoce.
+ */
+fun Campaign.checkValue(e: Entry, name: String): Int {
+    val rules = rules
+    if (!rules.isGeneric) return e.checkBonus(name)
+    val id = systemId(name)
+    val values = rules.computeFor(e)
+    (rules.habilidades + rules.salvaciones).firstOrNull { systemId(it.nombre) == id }?.let { return values[it.id]?.toInt() ?: 0 }
+    val a = rules.atributos.firstOrNull { systemId(it.nombre) == id || systemId(it.corto) == id } ?: return 0
+    return (values["mod_${a.id}"] ?: values[a.id] ?: 0.0).toInt()
 }
 
 /** Todos los valores calculados de una ficha según la plantilla. */
@@ -66,7 +86,9 @@ object BuiltInSystems {
             referencia = own.referencia + dnd5e2014.referencia.filter { it.titulo !in mine && it.titulo != "Trampas y peligros" },
         ).withClasses(DND5E_2024_CLASSES)
     }
-    val all: List<SystemTemplate> get() = listOf(dnd5e2014, dnd5e2024)
+    val universal: SystemTemplate by lazy { SystemRegistry.parse(UNIVERSAL_JSON) }
+    val percentil: SystemTemplate by lazy { SystemRegistry.parse(PERCENTIL_JSON) }
+    val all: List<SystemTemplate> get() = listOf(dnd5e2014, dnd5e2024, percentil, universal)
 
     private fun SystemTemplate.withClasses(json: String): SystemTemplate = SystemRegistry.readClasses(json).let { copy(clases = it.clases, razas = it.razas) }
 
@@ -75,7 +97,7 @@ object BuiltInSystems {
 }
 
 /** La plantilla de reglas de la campaña. */
-val Campaign.rules: SystemTemplate get() = BuiltInSystems.byId(systemId)
+val Campaign.rules: SystemTemplate get() = ownSystem?.takeIf { it.id == systemId } ?: BuiltInSystems.byId(systemId)
 
 /**
  * v4 → v5: la campaña guarda su sistema por id. Hoy solo hay plantilla de 5e 2014, así que todo cae ahí.

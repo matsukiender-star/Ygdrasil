@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Casino
+import app.odin.core.system.isGeneric
 import app.odin.core.PartyRest
 import app.odin.core.DiceFormula
 import app.odin.ui.kit.YTooltip
@@ -68,11 +69,7 @@ fun StatBlockSection(state: AppState, e: Entry, save: (Entry) -> Unit) {
         NumberBox(termShort("ac"), s.armorClass) { set(s.copy(armorClass = it.coerceIn(0, 40))) }
         HpChipButton(s, onClick = { hpOpen = true })
         YTextField(s.speed, { set(s.copy(speed = it)) }, Modifier.width(120.dp), label = term("speed"))
-        val dex = abilityModifier(s.abilities["dex"] ?: 10)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            YText(term("initiative"), style = Yg.type.small, color = colors.muted)
-            RollText(formatModifier(dex), Yg.type.title) { state.roll("${e.name}: iniciativa" to formatModifier(dex)) }
-        }
+        InitiativeRoll(state, e)
         YTextField(s.level, { set(s.copy(level = it)) }, Modifier.width(150.dp), label = "${term("level")} o ${termShort("cr")}")
     }
     if (creature) {
@@ -102,6 +99,7 @@ private fun TraitsEdit(s: StatBlock, set: (StatBlock) -> Unit) {
 
 @Composable
 private fun AbilitiesEdit(state: AppState, e: Entry, s: StatBlock, set: (StatBlock) -> Unit) {
+    if (LocalSystem.current.isGeneric) return SystemAbilities(state, e, state::saveEntry)
     val colors = Yg.c
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Ability.entries.forEach { ab ->
