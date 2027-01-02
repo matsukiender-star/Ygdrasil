@@ -2,15 +2,17 @@ package app.odin.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import app.odin.ui.AppState
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 
 internal const val APP_VERSION = "0.4.0-pre2"
 
 @Composable
-internal fun AboutSettings() {
+internal fun AboutSettings(state: AppState) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         YText("Ygdrasil · versión $APP_VERSION", style = Yg.type.heading)
         YText("Software libre bajo la licencia GPL-3.0.", style = Yg.type.body)
@@ -36,5 +38,9 @@ internal fun AboutSettings() {
             style = Yg.type.small,
             color = Yg.c.muted,
         )
+        // Lugar provisional: dónde se esconde lo decide Matsuki.
+        if (!state.settings.oldKey) app.odin.ui.kit.YIconButton(androidx.compose.material.icons.Icons.Outlined.VpnKey, "Una llave vieja", onClick = {
+            state.changeAppSettings(state.settings.copy(oldKey = true)); state.notify("Se guardaron una llave vieja")
+        })
     }
 }

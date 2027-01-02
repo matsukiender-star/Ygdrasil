@@ -49,7 +49,7 @@ enum class Backdrop(val label: String, val darkBg: Long, val darkSurface: Long, 
 
 /** Un tema por campaña (6.13): fondo, acento y una textura opcional. */
 @Serializable
-enum class CampaignTheme(val label: String, val backdrop: Backdrop, val accent: Accent, val texture: String?) {
+enum class CampaignTheme(override val label: String, override val backdrop: Backdrop, override val accent: Accent, override val texture: String?) : ThemeLook {
     MEDIEVAL("Medieval", Backdrop.PARCHMENT, Accent.GOLD, "cuero"),
     STEAMPUNK("Steampunk", Backdrop.WINE, Accent.CORAL, "laton"),
     FOREST("Bosque encantado", Backdrop.FOREST, Accent.GREEN, "madera"),

@@ -117,7 +117,7 @@ fun scaledDensity(base: Density, scale: UiScale): Density = Density(base.density
  * los ajustes. Los colores por categoría salen de [AppSettings.categoryColors].
  */
 @Composable
-fun YgTheme(settings: AppSettings, theme: CampaignTheme? = null, content: @Composable () -> Unit) {
+fun YgTheme(settings: AppSettings, theme: ThemeLook? = null, content: @Composable () -> Unit) {
     val accent = theme?.accent ?: settings.accent
     val backdrop = theme?.backdrop ?: settings.backdrop
     val colors = remember(settings.base, accent, backdrop) { colorsOf(paletteOf(settings.base, accent, backdrop), settings.base == BaseTheme.DARK) }
@@ -135,9 +135,13 @@ fun YgTheme(settings: AppSettings, theme: CampaignTheme? = null, content: @Compo
         LocalCategoryColors provides settings.categoryColors,
         LocalTexture provides texture,
         LocalTextureName provides theme?.texture,
+        LocalReduceMotion provides settings.reduceMotion,
         content = content,
     )
 }
+
+/** La persona pidió menos movimiento: nada de giros, pulsos ni cosas que vuelan. */
+val LocalReduceMotion = staticCompositionLocalOf { false }
 
 private val LocalCategoryColors = staticCompositionLocalOf { emptyMap<Category, Long>() }
 private val LocalTexture = staticCompositionLocalOf<ImageBitmap?> { null }

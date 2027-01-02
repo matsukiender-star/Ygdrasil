@@ -49,6 +49,7 @@ import app.odin.ui.kit.ygBackground
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DataUsage
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.Description
@@ -124,6 +125,7 @@ internal val categoryIcons = mapOf(
 )
 
 internal val tabIcons = mapOf(
+    Tab.HOME to Icons.Outlined.Home,
     Tab.BOARD to Icons.Outlined.AccountTree,
     Tab.PLAYERS to Icons.Outlined.Groups,
     Tab.NPCS to Icons.Outlined.People,
@@ -161,6 +163,9 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                             onSelect = { section, item -> item.open(state, section) },
                         )
                     }
+                    val still = app.odin.ui.kit.LocalReduceMotion.current
+                    val panelIn = if (still) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally()
+                    val panelOut = if (still) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally()
                     val fullSheet = if (state.tab == Tab.PLAYERS && !state.tableView) {
                         state.entry(state.fullPlayerSheetId)?.takeIf { it.category == Category.PLAYER }
                     } else null
@@ -169,6 +174,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                         if (shown != null) app.odin.ui.combat.PlayersFight(shown)
                         else if (state.combatUi.battleShown && !state.tableView) app.odin.ui.combat.BattleScreen(state, c)
                         else if (state.sessionUi.mesaShown) app.odin.ui.session.MesaView(state, c) else when (state.tab) {
+                            Tab.HOME -> app.odin.ui.world.CoverScreen(state, c)
                             Tab.BOARD -> BoardScreen(state, c)
                             Tab.PLAYERS -> if (fullSheet != null) {
                                 PlayerSheetScreen(state, c, fullSheet)
@@ -197,7 +203,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                     }
                     // Con la hoja completa abierta, el panel lateral sigue sirviendo para abrir otras fichas (menciones, objetos, búsqueda).
                     val open = state.entry(state.openEntryId)?.takeIf { it.id != fullSheet?.id && !state.tableView }
-                    AnimatedVisibility(open != null) {
+                    AnimatedVisibility(open != null, enter = panelIn, exit = panelOut) {
                         if (open != null) {
                             Row {
                                 Spacer(Modifier.width(10.dp))
@@ -205,7 +211,7 @@ fun CampaignScreen(state: AppState, campaign: Campaign) {
                             }
                         }
                     }
-                    AnimatedVisibility(open == null && state.campaignInfoOpen) {
+                    AnimatedVisibility(open == null && state.campaignInfoOpen, enter = panelIn, exit = panelOut) {
                         Row {
                             Spacer(Modifier.width(10.dp))
                             CampaignInfoPanel(state, c, Modifier.width(420.dp).fillMaxHeight())

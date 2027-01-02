@@ -30,6 +30,12 @@ data class Campaign(
     val colorGroups: List<ColorGroup> = emptyList(),
     /** Tema visual de esta campaña (6.13); null = el de los ajustes de la app. */
     val theme: app.odin.ui.kit.CampaignTheme? = null,
+    /** El tema que armó el DM; manda sobre [theme]. Con los dos en null, el de la app. */
+    val ownTheme: app.odin.ui.kit.OwnTheme? = null,
+    /** Bloques de la portada; null = los de fábrica (ver [app.odin.core.world.Cover]). */
+    val cover: List<app.odin.core.world.CoverBlock>? = null,
+    /** Al abrir la campaña se ve la portada en vez del tablero. */
+    val openOnCover: Boolean = false,
     val nextSession: String = "",
     /** Fecha de la próxima sesión, "dd/mm/aaaa" (opcional; ordena la agenda). El texto libre es [nextSession]. */
     val nextSessionDate: String = "",

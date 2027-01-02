@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 
 /** Pestañas de la campaña. Bestiario llega en la etapa 5; las tramas viven en Fichas. */
 enum class Tab(val label: String) {
+    HOME("Portada"),
     BOARD("Tablero"),
     PLAYERS("Personajes"),
     NPCS("NPC"),
@@ -207,7 +208,7 @@ class AppState(
                 notify("Esta campaña no tiene un respaldo de los últimos $STALE_BACKUP_DAYS días. En Configuración, \"Respaldar ahora\".")
         }
         tableView = false
-        tab = Tab.BOARD
+        tab = if (c.openOnCover) Tab.HOME else Tab.BOARD
         navigationSection = NavigationSection.CAMPAIGN
         catalogAll = false
         requestedGeneratorKind = null
@@ -539,6 +540,9 @@ class AppState(
         val rs = items.mapNotNull { (label, f) -> DiceFormula.find(f)?.let { Dice.roll(label, it).copy(hidden = hidden) } }
         showRolls(rs, items)
     }
+
+    /** La última tirada que ya se festejó, para no repetirlo al volver a dibujar. */
+    internal var partySeen = 0
 
     /** Las mismas tiradas otra vez. */
     fun reroll() = showRolls(rolls.map { Dice.roll(it.label, it.formula).copy(hidden = it.hidden, target = it.target) }, emptyList())

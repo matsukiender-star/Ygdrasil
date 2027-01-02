@@ -12,13 +12,14 @@ data class DiceFormula(val groups: List<Pair<Int, Int>>, val modifier: Int) {
     companion object {
         private val dicePart = Regex("""([+-]?)\s*(\d*)\s*[dD]\s*(\d+)""")
         private val numPart = Regex("""([+-])\s*(\d+)(?!\s*[dD\d])""")
+        const val MAX_DICE = 101
         val SIDES = setOf(4, 6, 8, 10, 12, 20, 100)
 
         /** Como [parse], pero también saca la fórmula de un texto como "1d8+3 cortante" o "Impacto: 2d6 + 1". */
         fun find(text: String): DiceFormula? = parse(text)
             ?: Regex("""\d*\s*[dD]\s*\d+(?:\s*[+\-−]\s*\d+(?:\s*[dD]\s*\d+)?)*""").find(text)?.value?.let(::parse)
 
-        /** Lee la fórmula o null si no lo es. Un modificador suelto ("+2") es una tirada de d20. Tope: 100 dados. */
+        /** Lee la fórmula o null si no lo es. Un modificador suelto ("+2") es una tirada de d20. Tope: [MAX_DICE] dados. */
         fun parse(text: String): DiceFormula? {
             val t = text.trim().replace("−", "-")
             if (t.isEmpty() || Regex("""\d{5,}""").containsMatchIn(t)) return null
@@ -28,8 +29,8 @@ data class DiceFormula(val groups: List<Pair<Int, Int>>, val modifier: Int) {
                 val n = m.groupValues[2].ifEmpty { "1" }.toInt()
                 n to m.groupValues[3].toInt()
             }.toList()
-            if (groups.isEmpty() || groups.any { (n, s) -> n !in 1..100 || s !in SIDES }) return null
-            if (groups.sumOf { it.first } > 100) return null
+            if (groups.isEmpty() || groups.any { (n, s) -> n !in 1..MAX_DICE || s !in SIDES }) return null
+            if (groups.sumOf { it.first } > MAX_DICE) return null
             val rest = dicePart.replace(t, " ")
             val mod = numPart.findAll(" $rest").sumOf { m -> m.groupValues[2].toInt() * if (m.groupValues[1] == "-") -1 else 1 }
             return DiceFormula(groups, mod)

@@ -85,7 +85,7 @@ fun YFab(open: Boolean, description: String, onClick: () -> Unit) {
     val c = Yg.c
     val rotation by animateFloatAsState(
         targetValue = if (open) 45f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
     )
     YTooltip(description) {
         Box(
@@ -134,7 +134,8 @@ fun YFanMenu(open: Boolean, onDismiss: () -> Unit, items: List<FanItem>, horizon
     if (!open || items.isEmpty()) return
     EscapeEffect(true, onDismiss)
     val focus = remember { FocusRequester() }
-    val progress = remember { Animatable(0f) }
+    val still = LocalReduceMotion.current
+    val progress = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) {
         runCatching { focus.requestFocus() }
         progress.animateTo(

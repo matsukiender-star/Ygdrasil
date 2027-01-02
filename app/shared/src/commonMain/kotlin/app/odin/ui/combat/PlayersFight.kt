@@ -23,7 +23,7 @@ import app.odin.ui.kit.*
 @Composable
 fun PlayersWindow(state: AppState) {
     val c = state.campaign ?: return
-    YgTheme(state.settings, c.theme) {
+    YgTheme(state.settings, c.look) {
         Column(Modifier.fillMaxSize().background(Yg.c.bg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             YText(c.name, style = Yg.type.label, color = Yg.c.muted, maxLines = 1)
             val image = state.combatUi.shownImage?.let(state::pageImage)

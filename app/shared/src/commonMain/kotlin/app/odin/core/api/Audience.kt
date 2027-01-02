@@ -12,6 +12,7 @@ enum class Audience { DM, MESA }
 internal fun Campaign.withoutDmTools(): Campaign = copy(
     tables = emptyList(), sounds = emptyList(), buttons = emptyList(), mysteries = emptyList(), infiniteDie = false,
     clocks = clocks.filter { it.public }.map { it.copy(outcome = "") }, timelines = timelines.filter { !it.secret },
+    cover = cover?.filter { !it.dmOnly && it.kind != app.odin.core.world.CoverKind.THREADS },
     maps = Maps.public(maps, entries.filter { !it.isPrivate }.mapTo(HashSet()) { it.id }),
 )
 

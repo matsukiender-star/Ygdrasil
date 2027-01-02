@@ -184,7 +184,7 @@ private fun SettingsDetail(category: SettingsCategory, state: AppState, modifier
             SettingsCategory.UPDATES -> UpdatesSettings(state)
             SettingsCategory.AGENT -> app.odin.ui.settings.AgentSettingsView(state)
             SettingsCategory.MCP -> McpConnectionSettings(state)
-            SettingsCategory.ABOUT -> AboutSettings()
+            SettingsCategory.ABOUT -> AboutSettings(state)
         }
     }
 }

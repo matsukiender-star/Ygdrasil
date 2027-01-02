@@ -1,5 +1,6 @@
 package app.odin.desktop
 
+import app.odin.ui.kit.look
 import app.odin.ui.combat.setPanel
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
@@ -138,7 +139,7 @@ private fun BoardWindow(state: AppState, platform: DesktopPlatform, title: Strin
     onCloseRequest = onClose, title = title, state = rememberWindowState(width = 1280.dp, height = 800.dp),
 ) {
     val c = state.campaign ?: return@Window
-    app.odin.ui.kit.YgTheme(state.settings, c.theme) { // theme es null si la campaña usa el general
+    app.odin.ui.kit.YgTheme(state.settings, c.look) { // theme es null si la campaña usa el general
         val url = remember(state.combatUi.boardId) { runCatching(address) }
         url.getOrNull()?.let { platform.editorHost.Page(it, androidx.compose.ui.Modifier.fillMaxSize()) }
             ?: app.odin.ui.kit.YText("No se pudo abrir el tablero: ${url.exceptionOrNull()?.message}")

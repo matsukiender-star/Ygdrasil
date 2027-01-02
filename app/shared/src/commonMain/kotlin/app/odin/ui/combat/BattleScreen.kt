@@ -83,7 +83,7 @@ fun BattleScreen(state: AppState, c: Campaign) {
 fun BattlePanelWindow(state: AppState, p: BattlePanel) {
     val c = state.campaign ?: return
     val cb = battle(state, c) ?: return
-    YgTheme(state.settings, c.theme) {
+    YgTheme(state.settings, c.look) {
         Column(Modifier.fillMaxSize().ygBackground(Yg.c.bg).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (p) {
                 BattlePanel.PEOPLE -> People(state, c, cb, full = true)

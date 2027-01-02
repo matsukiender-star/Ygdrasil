@@ -137,7 +137,7 @@ fun BoardScreen(state: AppState, c: Campaign) {
     val validTargets = remember(reparent?.first, c.entries) {
         reparent?.first?.let { id -> c.entries.firstOrNull { it.id == id }?.let { e -> Hierarchy.possibleParents(c, e).mapTo(HashSet()) { it.id } } }
     }
-    val pulse = if (reparent != null) {
+    val pulse = if (reparent != null && !app.odin.ui.kit.LocalReduceMotion.current) {
         val t = rememberInfiniteTransition()
         t.animateFloat(0f, 1f, infiniteRepeatable(tween(650), RepeatMode.Reverse)).value
     } else 0f

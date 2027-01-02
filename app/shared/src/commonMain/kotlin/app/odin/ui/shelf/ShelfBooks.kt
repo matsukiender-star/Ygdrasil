@@ -61,6 +61,21 @@ import app.odin.resources.Res
 import app.odin.resources.textura_madera
 import app.odin.ui.AppState
 import app.odin.ui.coverImage
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
+import app.odin.core.Shelf
+import app.odin.core.ShelfSort
+import app.odin.ui.kit.YPicker
 import app.odin.ui.kit.YIcon
 import app.odin.ui.kit.YOnBar
 import app.odin.ui.kit.YShape
@@ -72,6 +87,7 @@ import org.jetbrains.compose.resources.imageResource
 private sealed interface ShelfItem {
     data class Book(val campaign: Campaign) : ShelfItem
     data object NewCampaign : ShelfItem
+    data object Beasts : ShelfItem
     data class Trash(val count: Int) : ShelfItem
 }
 
@@ -94,6 +110,7 @@ internal fun ShelfBooks(
     onOpen: (Campaign) -> Unit,
     onCreate: () -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenBeasts: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Yg.c
@@ -101,9 +118,18 @@ internal fun ShelfBooks(
     val bookHeight = bookWidth * 1.5f
     val gap = 18.dp
     val scrollState = rememberScrollState()
-    val items = remember(state.campaigns, state.trashed.size) {
+    val settings = state.settings
+    val shown = remember(state.campaigns, settings.shelfSort, settings.shelfOrder) { Shelf.sorted(state.campaigns, settings.shelfSort, settings.shelfOrder) }
+    // Dónde quedó dibujado cada libro, para saber sobre cuál se suelta.
+    val places = remember { mutableMapOf<String, Rect>() }
+    fun drop(id: String, at: Offset) {
+        val onto = shown.firstOrNull { it.id != id && places[it.id]?.contains(at) == true } ?: return
+        state.changeAppSettings(settings.copy(shelfSort = ShelfSort.MANUAL, shelfOrder = Shelf.moved(shown.map { it.id }, id, onto.id)))
+    }
+    val items = remember(shown, state.trashed.size, settings.beastsFree) {
         buildList {
-            state.campaigns.forEach { add(ShelfItem.Book(it)) }
+            shown.forEach { add(ShelfItem.Book(it)) }
+            if (settings.beastsFree) add(ShelfItem.Beasts)
             add(ShelfItem.NewCampaign)
             add(ShelfItem.Trash(state.trashed.size))
         }
@@ -121,6 +147,13 @@ internal fun ShelfBooks(
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
+                if (state.campaigns.size > 1) Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    YPicker(null, "Orden: ${settings.shelfSort.label.lowercase()}", ShelfSort.entries, { it.label }, { s ->
+                        // Al pasar a mano se queda como está a la vista.
+                        state.changeAppSettings(settings.copy(shelfSort = s, shelfOrder = if (s == ShelfSort.MANUAL && settings.shelfOrder.isEmpty()) shown.map { it.id } else settings.shelfOrder))
+                    })
+                    YText("Los libros también se acomodan arrastrándolos.", style = Yg.type.small, color = c.muted)
+                }
                 rows.forEach { rowItems ->
                     Column(Modifier.fillMaxWidth()) {
                         Row(
@@ -130,6 +163,7 @@ internal fun ShelfBooks(
                         ) {
                             rowItems.forEach { item ->
                                 when (item) {
+                                    ShelfItem.Beasts -> BeastsBook(bookWidth, bookHeight, onOpenBeasts)
                                     is ShelfItem.Book -> CampaignBook(
                                         campaign = item.campaign,
                                         state = state,
@@ -138,6 +172,7 @@ internal fun ShelfBooks(
                                         height = bookHeight,
                                         onSelect = { onSelect(item.campaign) },
                                         onOpen = { onOpen(item.campaign) },
+                                        modifier = Modifier.shelfDrag(item.campaign.id, places, ::drop),
                                     )
                                     ShelfItem.NewCampaign -> NewCampaignBook(
                                         width = bookWidth,
@@ -171,6 +206,7 @@ internal fun ShelfBooks(
             }
         }
 
+        ShelfLock(state, Modifier.align(Alignment.BottomEnd))
         if (scrollState.canScrollForward) {
             Box(
                 Modifier
@@ -210,6 +246,7 @@ private fun CampaignBook(
     height: Dp,
     onSelect: () -> Unit,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = Yg.c
     val src = remember { MutableInteractionSource() }
@@ -223,7 +260,7 @@ private fun CampaignBook(
     val borderWidth = if (selected) 2.dp else 1.dp
 
     Column(
-        Modifier
+        modifier
             .width(width)
             .hoverable(src)
             .onPreviewKeyEvent { e ->
@@ -302,6 +339,36 @@ private fun CampaignBook(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/** Arrastrar un libro y soltarlo sobre otro lo pone en su lugar. */
+@Composable
+private fun Modifier.shelfDrag(id: String, places: MutableMap<String, Rect>, onDrop: (String, Offset) -> Unit): Modifier {
+    var moved by remember(id) { mutableStateOf<Offset?>(null) }
+    val drop by rememberUpdatedState(onDrop)
+    return onGloballyPositioned { places[id] = it.boundsInRoot() }
+        .zIndex(if (moved == null) 0f else 1f)
+        .graphicsLayer { moved?.let { translationX = it.x; translationY = it.y; alpha = 0.85f } }
+        .pointerInput(id) {
+            var at = Offset.Zero
+            detectDragGestures(onDragStart = { at = it; moved = Offset.Zero }, onDragCancel = { moved = null }, onDragEnd = { moved = null; places[id]?.let { drop(id, it.topLeft + at) } }) { change, by ->
+                change.consume(); at += by; moved = (moved ?: Offset.Zero) + by
+            }
+        }
+}
+
+@Composable
+private fun BeastsBook(width: Dp, height: Dp, onClick: () -> Unit) {
+    val c = Yg.c
+    Column(Modifier.width(width).clickable(role = Role.Button, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.width(width).height(height).clip(YShape).background(c.surface).border(2.dp, c.danger, YShape).padding(12.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                YIcon(Icons.Outlined.Pets, null, tint = c.danger, size = 34.dp)
+                YText("LIBRO DE MONSTRUOS", style = Yg.type.heading, textAlign = TextAlign.Center, maxLines = 3)
+            }
+        }
+        YText("Libro de Monstruos", style = Yg.type.label, maxLines = 1, textAlign = TextAlign.Center)
     }
 }
 

@@ -54,6 +54,7 @@ fun ShelfScreen(state: AppState) {
     var editing by remember { mutableStateOf<Campaign?>(null) }
     var agendaOpen by remember { mutableStateOf(false) }
     var trashOpen by remember { mutableStateOf(false) }
+    var beastsOpen by remember { mutableStateOf(false) }
     val selected = state.campaigns.firstOrNull { it.id == state.shelfSelectedId } ?: state.campaigns.firstOrNull()
     val c = Yg.c
 
@@ -96,6 +97,7 @@ fun ShelfScreen(state: AppState) {
                 onOpen = { state.openCampaign(it) },
                 onCreate = { creating = true },
                 onOpenTrash = { trashOpen = true },
+                onOpenBeasts = { beastsOpen = true },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             if (selected != null) {
@@ -133,6 +135,7 @@ fun ShelfScreen(state: AppState) {
     if (trashOpen) {
         TrashDialog(state = state, onDismiss = { trashOpen = false })
     }
+    if (beastsOpen) BeastsDialog(state) { beastsOpen = false }
     if (agendaOpen) AgendaDialog(state) { agendaOpen = false }
     if (state.diceRollerOpen) DiceRollerDialog(state)
     YToast(state.toast)

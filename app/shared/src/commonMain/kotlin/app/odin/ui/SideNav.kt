@@ -62,7 +62,7 @@ internal fun SideNav(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val board = navigationGroups.first { it.section == NavigationSection.CAMPAIGN }.items.first()
+            val board = navigationGroups.first { it.section == NavigationSection.CAMPAIGN }.items.first { it.tab == Tab.BOARD }
             SideNavItem(board.label, board.icon, !state.sessionUi.mesaShown && board.isSelected(state, NavigationSection.CAMPAIGN), expanded) {
                 onSelect(NavigationSection.CAMPAIGN, board)
             }

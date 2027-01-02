@@ -136,8 +136,11 @@ fun DiceRollerDialog(state: AppState) {
             YButton("Cerrar", onClick = close)
         },
     ) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
-            DiceQuickPanel(state, showTray = true)
+        androidx.compose.foundation.layout.Box {
+            Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                DiceQuickPanel(state, showTray = true)
+            }
+            DiceSurprise(state, Modifier.matchParentSize())
         }
     }
 }

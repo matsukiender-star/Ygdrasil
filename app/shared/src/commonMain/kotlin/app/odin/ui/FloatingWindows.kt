@@ -18,7 +18,7 @@ import app.odin.ui.kit.*
 
 /** Marco de las ventanas sueltas del DM: el tema de la campaña y la casilla para dejarlas encima de lo demás. */
 @Composable
-private fun FloatingFrame(state: AppState, content: @Composable ColumnScope.() -> Unit) = YgTheme(state.settings, state.campaign?.theme) {
+private fun FloatingFrame(state: AppState, content: @Composable ColumnScope.() -> Unit) = YgTheme(state.settings, state.campaign?.look) {
     Column(
         Modifier.fillMaxSize().background(Yg.c.bg).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

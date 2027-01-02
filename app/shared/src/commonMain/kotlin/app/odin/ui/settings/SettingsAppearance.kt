@@ -29,6 +29,7 @@ import app.odin.ui.AppState
 import app.odin.ui.kit.Accent
 import app.odin.ui.kit.Backdrop
 import app.odin.ui.kit.BaseTheme
+import app.odin.ui.kit.YCheckbox
 import app.odin.ui.kit.YPicker
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
@@ -42,6 +43,7 @@ internal fun AppearanceSettings(state: AppState) {
     YPicker("Fondo base", settings.base.label, BaseTheme.entries, { it.label }, { state.changeAppSettings(settings.copy(base = it)) })
     YPicker("Tamaño de letra", settings.scale.label, UiScale.entries, { it.label }, { state.changeAppSettings(settings.copy(scale = it)) })
     YPicker("Tono del fondo", settings.backdrop.label, Backdrop.entries, { it.label }, { state.changeAppSettings(settings.copy(backdrop = it)) })
+    YCheckbox(settings.reduceMotion, { state.changeAppSettings(settings.copy(reduceMotion = it)) }, "Reducir movimiento: sin giros ni animaciones")
     YPicker(
         "Editor de la Libreta",
         if (settings.useNativeEditor) "Nativo (Compose)" else "Web (respaldo)",

@@ -65,6 +65,16 @@ data class AppSettings(
     val mcp: McpSettings = McpSettings(),
     /** Agente de IA: los servicios y qué puede hacer en cada campaña. Las llaves no van aquí. */
     val agent: app.odin.core.agent.AgentSettings = app.odin.core.agent.AgentSettings(),
+    /** Sin giros, pulsos ni cosas que vuelan. */
+    val reduceMotion: Boolean = false,
+    /** Festejar un 20 natural. */
+    val celebrate: Boolean = true,
+    val shelfSort: ShelfSort = ShelfSort.RECENT,
+    /** Ids de las campañas como las acomodó el DM. */
+    val shelfOrder: List<String> = emptyList(),
+    /** La llave vieja y lo que abre. */
+    val oldKey: Boolean = false,
+    val beastsFree: Boolean = false,
     /** Versión de los ajustes. Los archivos viejos no la traen y valen 0: ver [migrated]. */
     val settingsVersion: Int = 0,
 ) {

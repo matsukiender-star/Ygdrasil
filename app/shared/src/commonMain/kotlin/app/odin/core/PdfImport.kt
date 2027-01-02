@@ -81,7 +81,7 @@ object PdfImport {
         return list.mapNotNull { it as? JsonObject }.mapNotNull { o ->
             fun s(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
             val name = s("nombre").ifBlank { return@mapNotNull null }
-            val category = kinds[plain(s("tipo"))] ?: Category.THEME
+            val category = kinds[foldAccents(s("tipo"))] ?: Category.THEME
             val page = s("pagina").toDoubleOrNull()?.toInt()?.takeIf { n -> batch.any { it.page == n } } ?: batch.first().page
             val block = s("bloque").takeIf { category == Category.CREATURE && it.isNotBlank() }?.let(::creature)
             Draft(
@@ -90,13 +90,11 @@ object PdfImport {
         }
     }
 
-    private fun plain(s: String) = s.lowercase().replace('ó', 'o').replace('á', 'a').replace('é', 'e').replace('í', 'i').replace('ú', 'u')
-
     // ---- Traer
 
     /** Marca las que ya están en la campaña y junta las repetidas dentro del mismo PDF. */
-    fun check(drafts: List<Draft>, c: Campaign): List<Draft> = drafts.distinctBy { it.entry.category to plain(it.entry.name) }.map { d ->
-        d.copy(duplicateOf = c.entries.firstOrNull { it.category == d.entry.category && plain(it.name.trim()) == plain(d.entry.name.trim()) }?.id)
+    fun check(drafts: List<Draft>, c: Campaign): List<Draft> = drafts.distinctBy { it.entry.category to foldAccents(it.entry.name) }.map { d ->
+        d.copy(duplicateOf = c.entries.firstOrNull { it.category == d.entry.category && foldAccents(it.name.trim()) == foldAccents(d.entry.name.trim()) }?.id)
     }
 
     fun apply(c: Campaign, drafts: List<Draft>, now: Long): Campaign = drafts.filter { it.chosen }.fold(c) { acc, d ->

@@ -105,6 +105,7 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
         else -> listOf(colors.bg, colors.text).maxBy { ink -> val a = ink.luminance() + 0.05f; val b = dieColor.luminance() + 0.05f; maxOf(a, b) / minOf(a, b) }
     }
     val text = rememberTextMeasurer()
+    val still = app.odin.ui.kit.LocalReduceMotion.current
     var t by remember(state.rollSeq) { mutableFloatStateOf(0f) }
     val dice = remember(state.rollSeq) { mutableListOf<TrayDie>() }
     var trayW by remember { mutableFloatStateOf(0f) }
@@ -113,6 +114,8 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
     LaunchedEffect(state.rollSeq) {
         var last = withFrameNanos { it }
         var elapsed = 0f
+        // Con movimiento reducido el vuelo se calcula de golpe y solo se ve dónde cayeron.
+        while (still && elapsed < ROLL_SECONDS) { elapsed += 1 / 60f; step(dice, 1 / 60f, elapsed, trayW, trayH, rPx) }
         while (elapsed < ROLL_SECONDS) {
             val now = withFrameNanos { it }
             val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)

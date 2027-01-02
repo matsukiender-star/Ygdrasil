@@ -33,6 +33,7 @@ import app.odin.ui.kit.YText
 import app.odin.ui.kit.YPicker
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.CampaignTheme
+import app.odin.ui.kit.look
 import app.odin.core.nowMillis
 import app.odin.ui.shelf.CampaignFormDialog
 import app.odin.ui.shelf.CampaignInfo
@@ -42,6 +43,7 @@ import app.odin.ui.shelf.CampaignInfo
 fun CampaignInfoPanel(state: AppState, campaign: Campaign, modifier: Modifier = Modifier) {
     val c = Yg.c
     var editing by remember { mutableStateOf(false) }
+    var ownTheme by remember { mutableStateOf(false) }
     val cover = remember(campaign.coverPath) { state.coverImage(campaign) }
     Column(
         modifier.clip(YShape).background(c.surface).border(1.dp, c.line, YShape).padding(20.dp),
@@ -68,11 +70,12 @@ fun CampaignInfoPanel(state: AppState, campaign: Campaign, modifier: Modifier = 
             if (!state.tableView) {
                 YPicker(
                     "Tema de la campaña",
-                    campaign.theme?.label ?: "El de la app",
+                    campaign.look?.label ?: "El de la app",
                     listOf<CampaignTheme?>(null) + CampaignTheme.entries,
                     { it?.label ?: "El de la app" },
-                    { selected -> state.update { it.copy(theme = selected, updatedAt = nowMillis()) } },
+                    { selected -> state.update { it.copy(theme = selected, ownTheme = null, updatedAt = nowMillis()) } },
                 )
+                YButton(if (campaign.ownTheme == null) "Armar un tema propio" else "Cambiar el tema propio", { ownTheme = true })
             }
             if (!state.tableView) CampaignHealthSection(state, campaign)
         }
@@ -80,6 +83,7 @@ fun CampaignInfoPanel(state: AppState, campaign: Campaign, modifier: Modifier = 
             YButton("Editar", onClick = { editing = true }, modifier = Modifier.fillMaxWidth(), icon = Icons.Outlined.Edit)
         }
     }
+    if (ownTheme) OwnThemeDialog(state, campaign) { ownTheme = false }
     if (editing) {
         CampaignFormDialog(
             state = state,
