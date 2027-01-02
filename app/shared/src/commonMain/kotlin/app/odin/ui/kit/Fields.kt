@@ -33,6 +33,8 @@ fun YTextField(
     label: String? = null,
     placeholder: String? = null,
     singleLine: Boolean = true,
+    /** Para llaves y contraseñas: se ven puntos. */
+    hidden: Boolean = false,
 ) {
     val c = Yg.c
     val src = remember { MutableInteractionSource() }
@@ -46,6 +48,7 @@ fun YTextField(
             textStyle = Yg.type.body.copy(color = c.text),
             singleLine = singleLine,
             minLines = if (singleLine) 1 else 3,
+            visualTransformation = if (hidden) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             cursorBrush = SolidColor(c.accent),
             interactionSource = src,
             decorationBox = { inner ->

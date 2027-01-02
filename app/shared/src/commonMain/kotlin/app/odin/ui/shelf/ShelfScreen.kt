@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Person
@@ -78,6 +79,7 @@ fun ShelfScreen(state: AppState) {
             }
             YTopBarButton("Agenda", onClick = { agendaOpen = true }, icon = Icons.Outlined.EventNote)
             YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
+            if (state.platform.secrets() != null) YTopBarIconButton(Icons.Outlined.AutoAwesome, "Agente de IA") { state.agent.open = !state.agent.open }
             YTopBarIconButton(Icons.Outlined.Settings, "Configuración") { state.settingsOpen = true }
             YTopBarButton("Mi personaje", onClick = { openPlayerFile(state) }, icon = Icons.Outlined.Person)
             YTopBarButton("Importar", onClick = { state.importCampaign() }, icon = Icons.Outlined.Upload)

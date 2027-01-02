@@ -54,6 +54,10 @@ interface Platform {
     fun packageKind(): PackageKind = PackageKind.UNKNOWN
     /** Baja una dirección (GET) y devuelve el cuerpo, o null si falla o no hay internet. */
     suspend fun httpGet(url: String): ByteArray? = null
+    /** Manda [body] como JSON (o un GET si es null) y espera la respuesta, con calma: un modelo puede tardar minutos. Lanza si no hay conexión. */
+    suspend fun httpJson(url: String, headers: Map<String, String>, body: String?): app.odin.core.agent.HttpReply = throw IllegalStateException("No disponible en esta plataforma.")
+    /** Dónde guardar las llaves de los servicios de IA; null donde no hay agente. */
+    fun secrets(): app.odin.core.agent.SecretStore? = null
     /** Carpeta donde se guardan las descargas del actualizador (ya creada), o null si no hay. */
     fun updatesFolder(): String? = null
     /** Aplica un paquete descargado. Devuelve false si no se pudo. */

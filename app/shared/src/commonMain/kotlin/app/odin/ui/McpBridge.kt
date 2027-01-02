@@ -37,7 +37,7 @@ fun AppState.setMcp(s: McpSettings, newToken: Boolean = false) {
  * Aplica un cambio pedido por el MCP: mismo historial de deshacer que la app, fuente MCP en [ApiLog] y un aviso.
  * Devuelve null si salió bien, o el motivo en español. Llamar en el hilo de la interfaz.
  */
-fun AppState.applyMcp(summary: String, op: (Campaign, Long) -> ApiResult): String? {
+fun AppState.applyMcp(summary: String, source: Source, op: (Campaign, Long) -> ApiResult): String? {
     val c = campaign ?: return "No hay campaña abierta en Ygdrasil."
     if (tableView) return "Ygdrasil está en la vista para la mesa; ahí no se edita."
     val now = nowMillis()
@@ -45,8 +45,8 @@ fun AppState.applyMcp(summary: String, op: (Campaign, Long) -> ApiResult): Strin
     if (r is ApiResult.Fail) return r.message
     r as ApiResult.Ok
     update { r.campaign }
-    ApiLog.record(Source.MCP, r.changes, now)
-    notify("La IA $summary")
+    ApiLog.record(source, r.changes, now)
+    notify(if (source == Source.AGENT) "El agente $summary" else "La IA $summary")
     // El editor guarda su propio texto: si la IA cambió la página abierta, se vuelve a abrir para leer el nuevo.
     val open = notebook.openPageId
     if (open != null && r.changes.any { it.kind == "page" && it.id == open }) {
@@ -64,7 +64,7 @@ fun AppState.setPortraitFromFile(entryId: String, path: String, centerX: Float, 
     val png = runCatching { platform.cropPortraitPng(bytes, centerX, centerY, zoom) }.getOrElse { return "No se pudo recortar: ${it.message}" }
     val name = platform.displayName(path).substringBeforeLast('.').ifBlank { "retrato" } + ".png"
     val rel = runCatching { repo.storeFile(c.id, "imagenes", name, png) }.getOrElse { return "No se pudo guardar: ${it.message}" }
-    return applyMcp("cambió el retrato de ${e.name}") { cur, now -> app.odin.core.api.CampaignApi.upsertEntry(cur, e.copy(portraitPath = rel), now) }
+    return applyMcp("cambió el retrato de ${e.name}", Source.MCP) { cur, now -> app.odin.core.api.CampaignApi.upsertEntry(cur, e.copy(portraitPath = rel), now) }
 }
 
 /** Versión que el servidor MCP anuncia (la de la app). */

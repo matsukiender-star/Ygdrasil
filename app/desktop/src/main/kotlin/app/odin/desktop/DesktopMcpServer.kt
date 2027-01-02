@@ -123,7 +123,7 @@ class DesktopMcpServer(private val state: AppState, private val window: () -> ja
         return when (out) {
             is McpOut.Text -> CallToolResult(listOf(TextContent(out.text)))
             is McpOut.Fail -> CallToolResult(listOf(TextContent(out.message)), isError = true)
-            is McpOut.Write -> state.applyMcp(out.summary, out.op)
+            is McpOut.Write -> state.applyMcp(out.summary, app.odin.core.api.Source.MCP, out.op)
                 ?.let { CallToolResult(listOf(TextContent(it)), isError = true) }
                 ?: CallToolResult(listOf(TextContent("Hecho: ${out.summary}.")))
             is McpOut.Image -> CallToolResult(listOf(ImageContent(out.pngBase64, "image/png")))
@@ -138,26 +138,7 @@ class DesktopMcpServer(private val state: AppState, private val window: () -> ja
     private fun JsonObject.float(k: String) = (this[k] as? JsonPrimitive)?.floatOrNull
 
     private fun desktopTools(s: McpSettings): List<McpTool> = buildList {
-        add(McpTool("list_campaigns", "Campañas de la repisa (id, nombre, sistema) y cuál está abierta.", emptyList(), false) { _, _, _ ->
-            McpOut.Text(buildJsonObject {
-                put("open", state.campaign?.id)
-                put("campaigns", buildJsonArray { state.campaigns.forEach { c -> add(buildJsonObject { put("id", c.id); put("name", c.name); put("system", c.systemId) }) } })
-            }.toString())
-        })
-        add(McpTool("open_campaign", "Abre una campaña de la repisa en Ygdrasil.", listOf(McpArg("id", "string", "Id de la campaña", true)), false) { _, _, a ->
-            val id = a.str("id") ?: return@McpTool McpOut.Fail("falta «id»")
-            val target = state.campaigns.firstOrNull { it.id == id } ?: return@McpTool McpOut.Fail("No existe esa campaña.")
-            if (state.campaign?.id == id) return@McpTool McpOut.Text("Ya estaba abierta: ${target.name}.")
-            if (state.campaign != null && !state.flush()) return@McpTool McpOut.Fail("No se pudo guardar la campaña abierta; el DM tiene que revisarla.")
-            state.closeCampaign()
-            state.campaigns.firstOrNull { it.id == id }?.let { state.openCampaign(it) }
-            McpOut.Text("Abierta: ${target.name}.")
-        })
-        add(McpTool("recent_changes", "Últimos cambios (de la app, del agente o del MCP).", emptyList(), false) { _, _, _ ->
-            McpOut.Text(JsonArray(ApiLog.recent.takeLast(30).map { l ->
-                buildJsonObject { put("source", l.source.name); put("at", l.at); put("changes", l.changes.joinToString { "${it.op} ${it.kind} ${it.id}" }) }
-            }).toString())
-        })
+        addAll(app.odin.ui.agent.appTools(state))
         add(McpTool("capture_window", "Captura PNG de la ventana de Ygdrasil, para ver cómo se ve.", emptyList(), false) { _, _, _ -> capture() })
         if (s.canWrite) add(
             McpTool(

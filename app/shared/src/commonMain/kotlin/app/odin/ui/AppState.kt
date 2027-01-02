@@ -88,6 +88,9 @@ class AppState(
     /** Conexión con IA (MCP): el servidor lo pone el escritorio; ver McpBridge.kt. */
     val mcp = McpUi()
 
+    /** El chat con el agente de IA. */
+    val agent = app.odin.ui.agent.AgentUi(this)
+
     /** Avisos de "la página cambió fuera de la app" del último guardado de la Libreta. */
     var conflicts by mutableStateOf<List<String>>(emptyList())
         private set
@@ -443,6 +446,7 @@ class AppState(
         ShortcutAction.BOLD, ShortcutAction.ITALIC, ShortcutAction.STRIKETHROUGH -> tab == Tab.NOTEBOOK && notebook.format(action)
         ShortcutAction.BACK -> campaign != null && nav.back()
         ShortcutAction.FORWARD -> campaign != null && nav.forward()
+        ShortcutAction.AGENT -> (platform.secrets() != null && !tableView && !settingsOpen).also { if (it) agent.open = !agent.open }
         ShortcutAction.PASTE_IMAGE -> sessionUi.mesaShown && !sessionUi.quickNoteOpen && !diceRollerOpen && !searchOpen && !settingsOpen && openEntryId == null && sessionUi.pasteMesaImage()
         null -> false
     }

@@ -306,6 +306,7 @@ private fun TopBarActions(state: AppState) {
         if (state.tableView) "Salir de la vista para la mesa" else "Vista para la mesa (esconde lo secreto)",
     ) { state.toggleTableView() }
     YTopBarIconButton(Icons.Outlined.Casino, "Tirar dados") { state.diceRollerOpen = true }
+    if (!state.tableView && state.platform.secrets() != null) YTopBarIconButton(Icons.Outlined.AutoAwesome, "Agente de IA") { state.agent.open = !state.agent.open }
     val searchShortcut = Shortcuts.describe(Shortcuts.bindings(state.settings.shortcuts).getValue(ShortcutAction.SEARCH))
     YTopBarIconButton(Icons.Outlined.Search, "Buscar ($searchShortcut)") { state.searchOpen = true }
     YTopBarIconButton(Icons.Outlined.Settings, "Configuración") { state.settingsOpen = true }

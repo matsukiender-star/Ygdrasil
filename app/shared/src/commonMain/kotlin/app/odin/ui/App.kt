@@ -38,6 +38,7 @@ fun App(state: AppState) {
                     else -> CampaignScreen(state, c)
                 }
             }
+            if (state.agent.open && !state.tableView && !state.settingsOpen) app.odin.ui.agent.AgentPanel(state)
             if (state.unsavedPrompt != null) UnsavedDialog(state)
             androidx.compose.runtime.LaunchedEffect(state.sessionUi.mesaActive) { state.updates.autoCheck() }
             app.odin.ui.settings.UpdateDialog(state)

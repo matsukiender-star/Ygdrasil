@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Casino
@@ -63,6 +64,7 @@ private enum class SettingsCategory(val title: String, val icon: ImageVector, va
     TABLE("Vista para la mesa", Icons.Outlined.Visibility, listOf("Vista para la mesa", "Secretos", "Proyectar a los jugadores")),
     BACKUPS("Datos y respaldos", Icons.Outlined.Backup, listOf("Respaldos", "Carpeta de respaldos", "Restaurar respaldo", "Carpeta de campañas")),
     UPDATES("Actualizaciones", Icons.Outlined.SystemUpdate, listOf("Buscar actualizaciones", "Versiones de prueba", "Buscar ahora")),
+    AGENT("Agente de IA", Icons.Outlined.AutoAwesome, listOf("Agente de IA", "Servicios de IA", "Llave", "Modelo", "Ollama", "Permisos por campaña")),
     MCP("Experimental", Icons.Outlined.Hub, listOf("Conexión con IA", "MCP", "Claude Code", "Token", "Puerto", "Solo leer")),
     ABOUT("Acerca de", Icons.Outlined.Info, listOf("Versión", "GPL-3.0", "SRD 5.1", "Créditos")),
 }
@@ -180,6 +182,7 @@ private fun SettingsDetail(category: SettingsCategory, state: AppState, modifier
             SettingsCategory.TABLE -> TableViewSettings(state)
             SettingsCategory.BACKUPS -> BackupsSettings(state)
             SettingsCategory.UPDATES -> UpdatesSettings(state)
+            SettingsCategory.AGENT -> app.odin.ui.settings.AgentSettingsView(state)
             SettingsCategory.MCP -> McpConnectionSettings(state)
             SettingsCategory.ABOUT -> AboutSettings()
         }

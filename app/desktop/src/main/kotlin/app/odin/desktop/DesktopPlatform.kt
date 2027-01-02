@@ -132,6 +132,23 @@ class DesktopPlatform : Platform {
         }.getOrNull()
     }
 
+    private val keys by lazy { DesktopSecrets() }
+    override fun secrets(): app.odin.core.agent.SecretStore? = keys
+
+    /** Sin seguir redirecciones: la llave solo va a la dirección que puso el DM. Cancelar la corrutina corta la conexión. */
+    private val aiClient by lazy { HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build() }
+
+    override suspend fun httpJson(url: String, headers: Map<String, String>, body: String?): app.odin.core.agent.HttpReply {
+        val b = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofMinutes(10)).header("User-Agent", "Ygdrasil").header("Content-Type", "application/json")
+        headers.forEach { (k, v) -> b.header(k, v) }
+        val r = (if (body == null) b.GET() else b.POST(HttpRequest.BodyPublishers.ofString(body))).build()
+        return kotlinx.coroutines.suspendCancellableCoroutine { c ->
+            val f = aiClient.sendAsync(r, HttpResponse.BodyHandlers.ofString())
+            c.invokeOnCancellation { f.cancel(true) }
+            f.whenComplete { ok, err -> c.resumeWith(if (err != null) Result.failure(err.cause ?: err) else Result.success(app.odin.core.agent.HttpReply(ok.statusCode(), ok.body()))) }
+        }
+    }
+
     /** AppImage: guarda el actual en actualizaciones/anterior y reemplaza $APPIMAGE. EXE: abre el instalador. */
     override fun installUpdate(file: String, kind: PackageKind): Boolean = runCatching {
         when (kind) {

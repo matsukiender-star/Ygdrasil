@@ -23,6 +23,7 @@ enum class ShortcutAction(val label: String) {
     PASTE_IMAGE("Pegar imagen (Mesa)"),
     BACK("Atrás (pantalla anterior)"),
     FORWARD("Adelante"),
+    AGENT("Agente de IA"),
 }
 
 data class KeyCombo(val key: Key, val ctrl: Boolean = false, val shift: Boolean = false, val alt: Boolean = false)
@@ -49,6 +50,7 @@ object Shortcuts {
         ShortcutAction.PASTE_IMAGE to KeyCombo(Key.V, ctrl = true),
         ShortcutAction.BACK to KeyCombo(Key.DirectionLeft, alt = true),
         ShortcutAction.FORWARD to KeyCombo(Key.DirectionRight, alt = true),
+        ShortcutAction.AGENT to KeyCombo(Key.J, ctrl = true),
     )
 
     /** Los de fábrica con los que cambió el DM encima. */

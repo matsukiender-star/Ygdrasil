@@ -63,6 +63,8 @@ data class AppSettings(
     val lastSeenVersion: String = "",
     /** Conexión con IA (MCP): servidor local en 127.0.0.1, apagado de fábrica. */
     val mcp: McpSettings = McpSettings(),
+    /** Agente de IA: los servicios y qué puede hacer en cada campaña. Las llaves no van aquí. */
+    val agent: app.odin.core.agent.AgentSettings = app.odin.core.agent.AgentSettings(),
     /** Versión de los ajustes. Los archivos viejos no la traen y valen 0: ver [migrated]. */
     val settingsVersion: Int = 0,
 ) {
