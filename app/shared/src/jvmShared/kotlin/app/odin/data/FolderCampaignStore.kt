@@ -340,7 +340,7 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
 
     /** Copia un archivo a `imagenes/` o `biblioteca/` de la campaña, con nombre seguro y sin pisar otro. */
     override fun storeFile(campaignId: String, folder: String, name: String, bytes: ByteArray): String {
-        require(folder == IMAGES || folder == LIBRARY || folder == "$IMAGES/recortes") { "Carpeta no permitida: $folder" }
+        require(folder == SOUNDS || folder == IMAGES || folder == LIBRARY || folder == "$IMAGES/recortes") { "Carpeta no permitida: $folder" }
         require(bytes.size <= maxFileBytes) { "El archivo pesa más de ${maxFileBytes / (1024 * 1024)} MB: no se podría restaurar del respaldo" }
         require(!isBlocked(name)) { "No se pueden agregar programas ejecutables a la campaña: $name" }
         return copyInto(folderOf(campaignId), folder, name, bytes)
@@ -568,13 +568,16 @@ class FolderCampaignStore(private val root: File = defaultRoot()) : CampaignRepo
         const val SESSIONS = "diario"
         const val IMAGES = "imagenes"
         const val LIBRARY = "biblioteca"
+        const val SOUNDS = "sonidos"
+        /** Mapas de batalla, uno por combate. */
+        const val MAPS = "tableros"
         const val TRASH = "papelera"
         const val TRASH_MARKER = "borrada.json"
         private const val DAY_MS = 24L * 60 * 60 * 1000
 
         /** Únicos nombres que puede traer un `.ygd`: deja fuera rutas absolutas, `\\`, `C:`, `..` y carpetas de más. */
-        private val YGD_NAME = Regex("^(campana\\.json|relaciones\\.json|tablero\\.json|(fichas|diario)/[A-Za-z0-9_-]{1,64}\\.json|(imagenes(/recortes)?|biblioteca)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,79}|plantillas/[^/\\\\:*?\"<>|\\u0000-\\u001f]+\\.md|libreta/(?:(?!\\.{1,2}/)[^/\\\\:*?\"<>|\\u0000-\\u001f]+/)*[^/\\\\:*?\"<>|\\u0000-\\u001f]+\\.md)$")
-        private val YGD_FOLDERS = setOf(ENTRIES, SESSIONS, IMAGES, LIBRARY)
+        private val YGD_NAME = Regex("^(campana\\.json|relaciones\\.json|tablero\\.json|(fichas|diario|tableros)/[A-Za-z0-9_-]{1,64}\\.json|(imagenes(/recortes)?|biblioteca|sonidos)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,79}|plantillas/[^/\\\\:*?\"<>|\\u0000-\\u001f]+\\.md|libreta/(?:(?!\\.{1,2}/)[^/\\\\:*?\"<>|\\u0000-\\u001f]+/)*[^/\\\\:*?\"<>|\\u0000-\\u001f]+\\.md)$")
+        private val YGD_FOLDERS = setOf(ENTRIES, SESSIONS, IMAGES, LIBRARY, SOUNDS, MAPS)
         private const val MAX_NAME = 80
 
         /** Programas y scripts: no entran a la campaña porque abrirlos desde la Biblioteca los ejecutaría. */

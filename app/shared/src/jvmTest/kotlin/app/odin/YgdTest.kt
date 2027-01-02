@@ -1,5 +1,6 @@
 package app.odin
 
+import app.odin.core.Campaign
 import app.odin.core.SampleCampaign
 import app.odin.data.FolderCampaignStore
 import java.io.ByteArrayOutputStream
@@ -95,5 +96,19 @@ class YgdTest {
         val bytes = zipOf("campana.json" to minimalCampaignJson(), "imagenes/grande.png" to "x".repeat(5000))
         assertFailsWith<IllegalArgumentException> { s.importYgd(bytes) }
         assertTrue(leftovers().isEmpty())
+    }
+
+    /** El mapa de una batalla va en `tableros/`: con uno, la campaña no se podía respaldar ni exportar. */
+    @Test
+    fun aCampaignWithABattleMapCanBeBackedUpAndComesBack() {
+        val store = store()
+        val c = Campaign("mapa", "Con mapa")
+        store.save(c)
+        store.writeText(c.id, "tableros/pel_1.json", """{"walls":[]}""")
+        val sound = store.storeFile(c.id, "sonidos", "Lluvia fuerte.ogg", byteArrayOf(1, 2, 3))
+        assertTrue(File(store.backup(c.id)).isFile)
+        val back = store.importYgd(store.exportYgd(c.id))
+        assertEquals("""{"walls":[]}""", store.readText(back.id, "tableros/pel_1.json"))
+        assertEquals(3, File(store.absolutePath(back.id, sound)).length())
     }
 }
