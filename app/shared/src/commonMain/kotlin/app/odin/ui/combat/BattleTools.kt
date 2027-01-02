@@ -8,9 +8,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
 import app.odin.ui.AppState
 import app.odin.ui.kit.*
+import kotlinx.coroutines.delay
 
 private class Tool(val id: String, val label: String)
 private class ToolGroup(val label: String, val icon: ImageVector, val tools: List<Tool>)
@@ -93,15 +95,20 @@ private fun Choice(ui: CombatUi, id: String, now: String, options: List<Pair<Str
     options.forEach { (value, label) -> YButton(label, { ui.setBoard(id, value) }, kind = kind(value == now)) }
 }
 
-/** Número con decimales. Mientras se escribe no se corrige; al salir queda lo que aceptó el mapa. */
+/**
+ * Número con decimales. Se aplica con Enter, al salir del campo o al dejar de escribir, nunca a medias: camino a 24 se pasa por 2,
+ * y un mapa de 2 casillas amontona a todos en la esquina.
+ */
 @Composable
 private fun MapNumber(label: String, value: Double, onChange: (String) -> Unit) {
     val shown = value.toString().removeSuffix(".0")
     var text by remember { mutableStateOf(shown) }
+    var pending by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(shown, focused) { if (!focused) text = shown }
-    YTextField(text, { t ->
-        text = t.replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' }.take(7)
-        text.toDoubleOrNull()?.let { onChange(it.toString()) }
-    }, Modifier.width(150.dp).onFocusChanged { focused = it.hasFocus }, label = label)
+    fun apply() { if (pending) { pending = false; text.toDoubleOrNull()?.let { onChange(it.toString()) } } }
+    // Al salir queda lo que aceptó el mapa.
+    LaunchedEffect(shown, focused) { if (!focused) { apply(); text = shown } }
+    LaunchedEffect(text) { delay(900); apply() }
+    YTextField(text, { t -> text = t.replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' }.take(7); pending = true },
+        Modifier.width(150.dp).onFocusChanged { focused = it.hasFocus }.onPreviewKeyEvent { (it.key == Key.Enter && it.type == KeyEventType.KeyDown).also { enter -> if (enter) apply() } }, label = label)
 }

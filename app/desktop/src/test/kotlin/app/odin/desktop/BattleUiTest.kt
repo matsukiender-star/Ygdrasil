@@ -14,7 +14,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import app.odin.core.Campaign
 import app.odin.core.Category
@@ -108,7 +111,14 @@ class BattleUiTest {
         onNodeWithText("Casillas de ancho").assertDoesNotExist()
         onNodeWithText("Cargar imagen").performClick(); waitForIdle(); assertEquals("press('file')", sent.last())
         state.combatUi.onBoard(BoardAction("options", text = """{"tool":"mapa","map":true,"width":24.5,"grid":true}""")); waitForIdle()
-        onNodeWithText("24.5").assertExists()
+        // Lo que se va escribiendo no llega al mapa a medias; con Enter, sí.
+        mainClock.autoAdvance = false
+        sent.clear(); onNodeWithText("24.5").performTextReplacement("3"); mainClock.advanceTimeBy(200)
+        onNodeWithText("3").performTextReplacement("30"); mainClock.advanceTimeBy(200)
+        assertTrue(sent.isEmpty(), sent.toString())
+        onNodeWithText("30").performKeyInput { pressKey(Key.Enter) }; mainClock.advanceTimeBy(100)
+        assertEquals(listOf("set('map-width', \"30.0\")"), sent.toList())
+        mainClock.autoAdvance = true
         onNodeWithText("Cuadrícula").performClick(); waitForIdle(); assertEquals("set('grid', false)", sent.last())
         onNodeWithText("Construir").performClick(); waitForIdle(); onNodeWithText("Trazo sobre el mapa").performClick(); waitForIdle()
         assertEquals("set('style', \"trazo\")", sent.last())
