@@ -9,6 +9,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,14 +59,20 @@ class BattleUiTest {
             library = listOf(LibraryItem("l1", LibraryKind.LINK, "Plano del faro", "https://example.com"), LibraryItem("l2", LibraryKind.LINK, "Otra cosa", "https://example.com")),
         ))
     }
+    init { state.tab = Tab.NOTEBOOK } // Relaciones, la pestaña inicial, se anima sin parar y la prueba esperaría para siempre
     private fun fighters() = state.campaign!!.combats.single().combatants
+
+    /** El renglón de [name] en la lista; el mismo nombre también sale en los turnos (arriba) y en la hoja (a la derecha). */
+    private fun ComposeUiTest.row(name: String) = onAllNodesWithText(name).let { all ->
+        all[all.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.left < 200f && it.boundsInRoot.top > 180f }]
+    }
 
     /** Arrastra del renglón [name] a la mitad del mapa, o a [dx] de ella en anchos del mapa. */
     private fun ComposeUiTest.dragToMap(name: String, dx: Float = 0f) {
-        val row = onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+        val row = row(name).fetchSemanticsNode().boundsInRoot
         val map = onNodeWithTag("mapa").fetchSemanticsNode().boundsInRoot
         val end = Offset(map.center.x + dx * map.width, map.center.y) - row.topLeft
-        onNodeWithText(name).performMouseInput { moveTo(center); press(); moveTo(center + Offset(30f, 0f)); moveTo(end); moveTo(end + Offset(1f, 0f)); release() }
+        row(name).performMouseInput { moveTo(center); press(); moveTo(center + Offset(30f, 0f)); moveTo(end); moveTo(end + Offset(1f, 0f)); release() }
         waitForIdle()
     }
 
@@ -89,7 +96,7 @@ class BattleUiTest {
         sent.clear(); dragToMap("Troll viejo", dx = -.7f)
         assertEquals(before + 1, fighters().size); assertTrue(sent.none { it.startsWith("put(") })
         // Y el clic de siempre sigue metiendo a alguien.
-        onNodeWithText("Troll viejo").performClick(); waitForIdle()
+        row("Troll viejo").performClick(); waitForIdle()
         assertEquals(before + 2, fighters().size)
     }
 
