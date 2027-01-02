@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
@@ -135,6 +136,7 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
                 if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (pinned) "Quitar de tus botones" else "Fijar en tus botones",
                 { state.update { DmButtons.togglePin(it, e) }; state.notify(if (pinned) "\"${e.name}\" ya no está en tus botones" else "\"${e.name}\" quedó en tus botones, junto a los dados") },
             )
+            YIconButton(Icons.Outlined.Print, "Imprimir o exportar ficha", onClick = { state.exportDraft = app.odin.ui.tools.ExportWhat.OneEntry(e.id) })
             YIconButton(Icons.Outlined.Share, "Compartir ficha", onClick = { state.packDraft = app.odin.ui.tools.PackDraft(setOf(e.id)) })
             YIconButton(Icons.Outlined.ContentCopy, "Duplicar ficha", onClick = { duplicateEntry(state, e.id) })
             YIconButton(Icons.Outlined.Delete, "Eliminar ficha", onClick = { confirmDelete = true })

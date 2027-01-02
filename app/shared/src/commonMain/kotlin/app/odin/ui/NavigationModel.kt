@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Flag
@@ -126,6 +127,7 @@ internal val navigationGroups = listOf(
             NavigationItem("Biblioteca", Icons.AutoMirrored.Outlined.MenuBook, tab = Tab.LIBRARY),
             NavigationItem("Sonidos", tabIcons.getValue(Tab.SOUNDS), tab = Tab.SOUNDS),
             NavigationItem("Generadores", tabIcons.getValue(Tab.GENERATORS), tab = Tab.GENERATORS),
+            NavigationItem("Exportar o imprimir", Icons.Outlined.Print, action = { it.exportDraft = app.odin.ui.tools.ExportWhat.Folder("") }),
             NavigationItem("Traer contenido", Icons.Outlined.Download, action = { it.packImport = true }),
             NavigationItem("Catálogo", tabIcons.getValue(Tab.ENTRIES), tab = Tab.ENTRIES, catalogAll = true),
         ),

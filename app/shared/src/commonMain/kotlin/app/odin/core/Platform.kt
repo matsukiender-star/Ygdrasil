@@ -45,6 +45,8 @@ interface Platform {
     fun board(): app.odin.ui.combat.BoardHost? = null
     /** Con qué tocar los sonidos de la campaña; null donde no hay. */
     fun sound(): app.odin.core.sound.SoundPlayer? = null
+    /** Quién arma los PDF y las imágenes para imprimir; null donde no hay. */
+    fun printer(): app.odin.core.export.DocPrinter? = null
     fun webEditor(): app.odin.core.notebook.WebEditorHost? = null
     /** Qué paquete corre la app (AppImage, exe, apk...). UNKNOWN = el actualizador queda apagado. */
     fun packageKind(): PackageKind = PackageKind.UNKNOWN

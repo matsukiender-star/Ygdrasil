@@ -21,7 +21,9 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.NoteAdd
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.notebook.Page
+import app.odin.core.notebook.Stories
 import app.odin.core.notebook.Template
 import app.odin.ui.AppState
 import app.odin.ui.ConfirmDeleteDialog
@@ -80,6 +83,7 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
     var query by remember { mutableStateOf("") }
     var closed by remember { mutableStateOf(setOf<String>()) }
     var newPage by remember { mutableStateOf(false) }
+    var newStory by remember { mutableStateOf(false) }
     var newFolder by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Page?>(null) }
     var deleting by remember { mutableStateOf<Page?>(null) }
@@ -163,7 +167,15 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         YIcon(if (r.open) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, null, tint = colors.muted, size = 18.dp)
-                        YText(r.path.substringAfterLast('/'), style = Yg.type.label, maxLines = 1)
+                        YText(r.path.substringAfterLast('/'), Modifier.weight(1f), style = Yg.type.label, maxLines = 1)
+                        if (r.open) {
+                            val words = remember(pages, r.path) { pages.filter { it.path.startsWith(r.path + "/") }.sumOf { Stories.words(it.body) } }
+                            if (words > 0) YText("$words pal.", style = Yg.type.small, color = colors.muted)
+                        }
+                        Box(
+                            Modifier.size(28.dp).clickable(role = Role.Button) { state.exportDraft = app.odin.ui.tools.ExportWhat.Folder(r.path) }.semantics { contentDescription = "Exportar la carpeta ${r.path.substringAfterLast('/')}" },
+                            contentAlignment = Alignment.Center,
+                        ) { YIcon(Icons.Outlined.Print, null, tint = colors.muted, size = 16.dp) }
                     }
                     is TreeRow.PageRow -> PageRowView(
                         ns, r, ns.openPageId == r.page.id, rowMod, searching,
@@ -188,9 +200,11 @@ fun PageTree(state: AppState, ns: NotebookState, c: Campaign) {
             YButton("Página", { newPage = true }, Modifier.weight(1f), icon = Icons.Outlined.NoteAdd)
             YButton("Carpeta", { newFolder = true }, Modifier.weight(1f), icon = Icons.Outlined.CreateNewFolder)
         }
+        YButton("Historia larga", { newStory = true }, Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), icon = Icons.Outlined.AutoStories)
     }
 
     if (newPage) NewPageDialog(ns, folders) { newPage = false }
+    if (newStory) NewStoryDialog(state, ns) { newStory = false }
     if (newFolder) NameDialog("Carpeta nueva", "Nombre de la carpeta", "", "Crear", { newFolder = false }) { ns.addFolder(it) }
     renaming?.let { p -> NameDialog("Renombrar página", "Título", p.title, "Guardar", { renaming = null }) { ns.renamePage(p.id, it) } }
     deleting?.let { p ->

@@ -31,9 +31,9 @@ internal fun ComposeUiTest.shot(name: String) {
     ImageIO.write(roots[roots.fetchSemanticsNodes().size - 1].captureToImage().toAwtImage(), "png", File(dir, "$name.png"))
 }
 
-internal fun uiState(c: Campaign): AppState {
+internal fun uiState(c: Campaign, platform: app.odin.core.Platform = DesktopPlatform()): AppState {
     val root = Files.createTempDirectory("ygd-ui").toFile().apply { deleteOnExit() }
-    return AppState(FolderCampaignStore(root), DesktopPlatform(), CoroutineScope(Dispatchers.Main)).apply {
+    return AppState(FolderCampaignStore(root), platform, CoroutineScope(Dispatchers.Main)).apply {
         changeAppSettings(settings.copy(useNativeEditor = true))
         openCampaign(c)
         tab = Tab.NOTEBOOK

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,11 @@ internal fun PageTools(state: AppState, ns: NotebookState, c: Campaign, page: Pa
                     onClick = { menuOpen = false; cutting = ns.selection },
                     icon = Icons.Outlined.ContentCut,
                     enabled = ns.selection != null,
+                )
+                YMenuItem(
+                    text = "Exportar o imprimir",
+                    onClick = { menuOpen = false; flush(); state.exportDraft = app.odin.ui.tools.ExportWhat.OnePage(page.id) },
+                    icon = Icons.Outlined.Print,
                 )
                 YMenuItem(
                     text = "Versiones anteriores",

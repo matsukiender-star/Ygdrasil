@@ -153,7 +153,7 @@ fun GeneratorsScreen(state: AppState, c: Campaign) {
 }
 
 @Composable
-private fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
+internal fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
     val colors = Yg.c
     Row(
         Modifier.clip(YShape).background(if (active) colors.accent else colors.bg).border(1.dp, if (active) colors.accent else colors.line, YShape)

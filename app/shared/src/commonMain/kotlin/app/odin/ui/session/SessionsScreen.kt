@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.runtime.Composable
@@ -77,6 +78,7 @@ fun SessionsScreen(state: AppState, c: Campaign) {
                 }
                 YTextField(query, { query = it }, placeholder = "Buscar sesión…")
                 YButton("Nueva sesión", { ui.newSessionOpen = true }, Modifier.fillMaxWidth(), kind = YButtonKind.FILLED, icon = Icons.Outlined.Add)
+                if (c.sessions.any { it.summary.isNotBlank() }) YButton("Diario para imprimir", { state.exportDraft = app.odin.ui.tools.ExportWhat.Diary }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Print)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (shown.isEmpty()) YText(if (c.sessions.isEmpty()) "Aún no hay sesiones. Crea la primera." else "Ninguna coincide.", color = Yg.c.muted)
                     shown.forEach { s -> SessionRow(s, s.id == sel?.id, s.id == upcoming.firstOrNull()?.id) { ui.selectedId = s.id } }

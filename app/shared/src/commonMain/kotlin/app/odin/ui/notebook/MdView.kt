@@ -34,99 +34,34 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.Category
+import app.odin.core.notebook.MdNode
+import app.odin.core.notebook.NotebookMd
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.cat
 
-/** Un trozo de Markdown ya leído: títulos, listas, tablas simples y párrafos. */
-sealed interface MdNode {
-    data class Heading(val level: Int, val text: String) : MdNode
-    data class Para(val text: String) : MdNode
-    /** [checked]: null si es lista normal; true/false si es casilla (`- [ ]`, `- [x]`). */
-    data class Item(val marker: String, val text: String, val checked: Boolean? = null) : MdNode
-    data class Quote(val text: String) : MdNode
-    data class Table(val header: List<String>?, val rows: List<List<String>>) : MdNode
-}
-
-object NotebookMd {
-    private val heading = Regex("^(#{1,6})[ \t]+(.*)$")
-    private val bullet = Regex("^[ \t]*[-*+][ \t]+(.*)$")
-    private val numbered = Regex("^[ \t]*(\\d+)[.)][ \t]+(.*)$")
-    private val task = Regex("^\\[([ xX])][ \t]*(.*)$")
-    private val sep = Regex("^\\|?[ \t]*:?-{2,}:?[ \t]*(\\|[ \t]*:?-{2,}:?[ \t]*)*\\|?$")
-
-    private fun cells(line: String) = line.trim().removePrefix("|").removeSuffix("|").split('|').map { it.trim() }
-
-    fun parse(text: String): List<MdNode> {
-        val out = mutableListOf<MdNode>()
-        val para = StringBuilder()
-        var table = mutableListOf<String>()
-        val quote = StringBuilder()
-        fun flushQuote() { if (quote.isNotBlank()) out += MdNode.Quote(quote.toString().trim()); quote.clear() }
-        fun flushPara() { if (para.isNotBlank()) out += MdNode.Para(para.toString().trim()); para.clear(); flushQuote() }
-        fun flushTable() {
-            if (table.isEmpty()) return
-            val hasHead = table.size > 1 && sep.matches(table[1].trim())
-            val rows = table.filterIndexed { i, l -> !(hasHead && i == 1) && !sep.matches(l.trim()) }.map(::cells)
-            out += if (hasHead) MdNode.Table(rows.first(), rows.drop(1)) else MdNode.Table(null, rows)
-            table = mutableListOf()
-        }
-        for (raw in text.lines()) {
-            val line = raw.trimEnd()
-            if (line.trimStart().startsWith("|")) { flushPara(); table += line; continue }
-            flushTable()
-            if (line.trimStart().startsWith(">")) {
-                if (para.isNotBlank()) { out += MdNode.Para(para.toString().trim()); para.clear() }
-                if (quote.isNotEmpty()) quote.append('\n')
-                quote.append(line.trimStart().removePrefix(">").removePrefix(" "))
-                continue
+/** Negritas, cursivas, tachado, código inline y menciones (`@Nombre` clicable que llama a [onMention] con el id). */
+internal fun NotebookMd.inline(text: String, c: Campaign?, mention: (Category?) -> Color, onMention: (String) -> Unit): AnnotatedString = buildAnnotatedString {
+    var last = 0
+    for (m in inline.findAll(text)) {
+        append(text.substring(last, m.range.first))
+        last = m.range.last + 1
+        when {
+            m.groups[1] != null -> {
+                val id = m.groupValues[2]
+                val entry = c?.entries?.firstOrNull { it.id == id }
+                val name = entry?.name ?: c?.pages?.firstOrNull { it.id == id }?.title ?: m.groupValues[1]
+                val style = SpanStyle(fontWeight = FontWeight.SemiBold, background = mention(entry?.category))
+                withLink(LinkAnnotation.Clickable(id, TextLinkStyles(style)) { onMention(id) }) { append("@$name") }
             }
-            flushQuote()
-            val h = heading.matchEntire(line.trim())
-            val b = bullet.matchEntire(line)
-            val n = numbered.matchEntire(line)
-            when {
-                line.isBlank() -> flushPara()
-                h != null -> { flushPara(); out += MdNode.Heading(h.groupValues[1].length, h.groupValues[2].trim()) }
-                b != null -> {
-                    flushPara()
-                    val t = task.matchEntire(b.groupValues[1])
-                    out += if (t != null) MdNode.Item("", t.groupValues[2], t.groupValues[1] != " ") else MdNode.Item("•", b.groupValues[1])
-                }
-                n != null -> { flushPara(); out += MdNode.Item(n.groupValues[1] + ".", n.groupValues[2]) }
-                else -> { if (para.isNotEmpty()) para.append('\n'); para.append(line.trim()) }
-            }
+            m.groups[3] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[3]) }
+            m.groups[4] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[4]) }
+            m.groups[5] != null -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(m.groupValues[5]) }
+            else -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = mention(null))) { append(m.groupValues[6]) }
         }
-        flushPara()
-        flushTable()
-        return out
     }
-
-    private val inline = Regex("@\\[([^\\]\\n]{1,80})]\\(([^)\\s]{1,60})\\)|\\*\\*([^*\\n]+)\\*\\*|\\*(?!\\s)([^*\\n]*[^*\\s\\n])\\*|~~([^~\\n]+)~~|`([^`\\n]+)`")
-
-    /** Negritas, cursivas, tachado, código inline y menciones (`@Nombre` clicable que llama a [onMention] con el id). */
-    fun inline(text: String, c: Campaign?, mention: (Category?) -> Color, onMention: (String) -> Unit): AnnotatedString = buildAnnotatedString {
-        var last = 0
-        for (m in inline.findAll(text)) {
-            append(text.substring(last, m.range.first))
-            last = m.range.last + 1
-            when {
-                m.groups[1] != null -> {
-                    val id = m.groupValues[2]
-                    val entry = c?.entries?.firstOrNull { it.id == id }
-                    val name = entry?.name ?: c?.pages?.firstOrNull { it.id == id }?.title ?: m.groupValues[1]
-                    val style = SpanStyle(fontWeight = FontWeight.SemiBold, background = mention(entry?.category))
-                    withLink(LinkAnnotation.Clickable(id, TextLinkStyles(style)) { onMention(id) }) { append("@$name") }
-                }
-                m.groups[3] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[3]) }
-                m.groups[4] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[4]) }
-                m.groups[5] != null -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(m.groupValues[5]) }
-                else -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = mention(null))) { append(m.groupValues[6]) }
-            }
-        }
-        append(text.substring(last))
-    }
+    append(text.substring(last))
 }
 
 /** Texto Markdown con el estilo de la app. [book]: títulos con filete del color de acento (vista de libro). */
