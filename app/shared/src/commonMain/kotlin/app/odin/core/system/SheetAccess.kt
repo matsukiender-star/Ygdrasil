@@ -88,7 +88,8 @@ object BuiltInSystems {
     }
     val universal: SystemTemplate by lazy { SystemRegistry.parse(UNIVERSAL_JSON) }
     val percentil: SystemTemplate by lazy { SystemRegistry.parse(PERCENTIL_JSON) }
-    val all: List<SystemTemplate> get() = listOf(dnd5e2014, dnd5e2024, percentil, universal)
+    val pf2e: SystemTemplate by lazy { SystemRegistry.parse(PF2E_JSON) }
+    val all: List<SystemTemplate> get() = listOf(dnd5e2014, dnd5e2024, pf2e, percentil, universal)
 
     private fun SystemTemplate.withClasses(json: String): SystemTemplate = SystemRegistry.readClasses(json).let { copy(clases = it.clases, razas = it.razas) }
 

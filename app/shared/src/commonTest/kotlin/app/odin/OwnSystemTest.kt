@@ -42,13 +42,19 @@ class OwnSystemTest {
     }
 
     @Test fun theBuiltInsCanBeEditedAndCalculated() {
-        for (t in listOf(BuiltInSystems.universal, BuiltInSystems.percentil)) {
+        for (t in listOf(BuiltInSystems.universal, BuiltInSystems.percentil, BuiltInSystems.pf2e)) {
             assertTrue(t.isGeneric); SystemRegistry.checked(t); SystemDraft.of(t).build("propio", t)
         }
         assertFalse(BuiltInSystems.dnd5e2024.isGeneric)
         val p = BuiltInSystems.percentil
         val v = p.computeFor(Entry("a", Category.PLAYER, "Ana", sheet = mapOf("reflejos" to "14", "observar" to "60")))
         assertEquals(listOf(28.0, 60.0, 70.0), listOf(v["esquivar"], v["observar"], v["res_reflejos"]))
+    }
+
+    @Test fun pathfinderAddsTheLevelOnlyWhenTrained() {
+        val v = BuiltInSystems.pf2e.computeFor(Entry("a", Category.PLAYER, "Ana", sheet = mapOf("nivel" to "5", "destreza" to "4", "sabiduria" to "-1", GRADE + "sigilo" to "experto", GRADE + "voluntad" to "entrenado")))
+        assertEquals(listOf(13.0, 4.0, 6.0, 9.0), listOf(v["sigilo"], v["acrobacias"], v["voluntad"], v["cd_de_percepcion"]))
+        assertTrue(BuiltInSystems.pf2e.combate.estados.any { it.id == "asustado" && it.niveles == 4 })
     }
 
     @Test fun rollingUnderSaysHowItWent() {

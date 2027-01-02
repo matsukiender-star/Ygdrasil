@@ -116,7 +116,7 @@ data class SystemDraft(
                 val start = if (v.isBlank()) 0.0 else v.replace(',', '.').toDoubleOrNull() ?: throw TemplateError("«$n = $v»: el valor inicial de un atributo es un número")
                 Atributo(systemId(n), n, old[systemId(n)]?.corto ?: n, start, modifier.trim())
             },
-            entrenamiento = emptyList(), salvaciones = emptyList(),
+            entrenamiento = base.entrenamiento, salvaciones = emptyList(),
             habilidades = lines(skills).map { (n, v) ->
                 val a = systemId(v)
                 if (v.isBlank()) Habilidad(systemId(n), n, total = "0") else if (a in attrIds) Habilidad(systemId(n), n, a) else Habilidad(systemId(n), n, total = formula(v))
