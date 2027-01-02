@@ -7,7 +7,7 @@ state.linked = true
 const players = q.has('jugadores') // su ventana solo mira
 if (players) { view.as = 'grupo'; view.ro = true; for (const id of ['tools', 'as', 'night', 'next', 'undo', 'pull', 'info']) $(id).hidden = true } else $('pull').hidden = false
 if (q.has('panel')) for (const id of ['top', 'tools', 'info']) $(id).style.display = 'none' // los botones los pone la app
-let last = '', seen = 0, lost = false, rev = null, cue = 0, ready = false, shown = '', told = ''
+let last = '', seen = 0, lost = false, rev = null, cue = 0, ready = false, shown = '', told = '', skin = null
 const waiting = new Map() // lo que se soltó en el mapa y todavía no llega del combate: id → casilla
 const post = (path, body) => fetch(path, { method: 'POST', body }).then(r => { if (!r.ok) throw new Error(r.status); return r })
 link.act = a => post('accion', JSON.stringify(a)).then(pull).catch(() => say('Ygdrasil no recibió el cambio'))
@@ -35,6 +35,7 @@ function seat(t, others = state.tokens) { // lugar libre para todo su tamaño: l
 async function pull() {
   const r = await fetch('estado', { cache: 'no-store' }); if (!r.ok) return; const text = await r.text()
   if (text !== last) { last = text; apply(text) }
+  const look = r.headers.get('X-Theme'); if (skin !== null && look !== skin) ygdrasil.theme(); skin = look
   if (players) show(r.headers.get('X-Show') || '')
   const now = r.headers.get('X-Rev'); if (players && rev !== null && now !== rev) await open(); rev = now
 }

@@ -49,6 +49,7 @@ function resizeBoard(cols, rows) {
   const old = state.cols, move = set => new Set([...set].map(c => [c % old, Math.floor(c / old)]).filter(([x, y]) => x < cols && y < rows).map(([x, y]) => y * cols + x))
   state.explored = move(state.explored); state.rough = move(state.rough); for (const z of state.zones) z.cells = move(z.cells)
   state.cols = cols; state.rows = rows; sizeBoard(); for (const t of [...state.tokens, ...state.props]) { fit(t); t.seat() } // un mapa más chico no deja a nadie afuera
+  if (view.camera) setView(view.is3d)
 }
 let pictureSrc = null, pictureRatio = 1
 /** La imagen ocupa [width] casillas de ancho y se recorre [x, y] hasta que su cuadrícula coincida con la nuestra. */

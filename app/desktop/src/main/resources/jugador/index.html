@@ -1,0 +1,45 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ygdrasil</title>
+<style>
+/* Lo que ve un jugador en su celular. Claro u oscuro según su teléfono; los tamaños van en rem para respetar su letra. */
+:root{color-scheme:dark light;--bg:#141414;--surface:#1e1e1e;--text:#eee;--muted:#b0b0b0;--line:#3a3a3a;--accent:#e8937a;--danger:#ff8a80}
+@media(prefers-color-scheme:light){:root{--bg:#f5f5f3;--surface:#fff;--text:#1a1a1a;--muted:#555;--line:#ccc;--accent:#8a3324;--danger:#a3201a}}
+body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.45 system-ui,sans-serif}main{max-width:40rem;margin:auto;padding:1rem}
+h1{font-size:1.5rem;margin:0}h2{font-size:1rem;margin:0;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+.muted{color:var(--muted)}.danger{color:var(--danger)}p{margin:.25rem 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:1rem 0}.stats div{border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:.6rem;text-align:center}.stats b{display:block;font-size:1.3rem}
+section,details{border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:.75rem;margin:.75rem 0}summary{cursor:pointer}summary h2{display:inline}
+.turn{border-left:3px solid transparent;padding:.35rem .6rem;border-top:1px solid var(--line)}.turn.now{border-left-color:var(--accent)}.turn.now b{color:var(--accent)}
+.line{display:flex;justify-content:space-between;gap:1rem;border-top:1px solid var(--line);padding:.4rem 0}.line.long{display:block}.line span:last-child{text-align:right;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}.line.long span{display:block}.line.long span:last-child{text-align:left}.strong{font-weight:700}
+#lost{position:sticky;top:0;background:var(--danger);color:var(--bg);padding:.5rem 1rem;text-align:center}[hidden]{display:none!important}
+</style>
+<div id="lost" role="status" hidden>Sin conexión con la mesa. Reintentando…</div><main id="main" aria-live="off"><p class="muted">Abriendo tu hoja…</p></main>
+<script>
+const main = document.getElementById('main'), lost = document.getElementById('lost'), open = new Set(['Estado', 'Ataques'])
+// Todo entra como texto, nunca como HTML: los nombres los escribe la gente.
+const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter(k => k != null)); return n }
+function draw(v) {
+  const stat = (name, value) => el('div', '', el('b', '', value), el('span', 'muted', name)), out = [el('p', 'muted', v.campaign), el('h1', '', v.name)]
+  if (v.subtitle) out.push(el('p', 'muted', v.subtitle))
+  out.push(el('div', 'stats', stat('PG' + (v.tempHp ? ` +${v.tempHp} temp.` : ''), `${v.hp}/${v.maxHp}`), stat('CA', String(v.armorClass)), stat('Velocidad', v.speed || '–')))
+  if (v.conditions.length) out.push(el('p', 'danger strong', v.conditions.join(' · ')))
+  if (v.turns.length) out.push(el('section', '', el('h2', '', `Ronda ${v.round}` + (v.paused ? ' · en pausa' : '')), ...v.turns.map(t => el('div', 'turn' + (t.active ? ' now' : ''), ...t.fighters.map(f =>
+    el('div', '', el('b', '', f.name + (f.you ? ' (tú)' : '')), el('span', 'muted', [f.health, ...f.conditions].filter(Boolean).map(x => ' · ' + x).join('')))), t.active ? el('span', 'muted', t.fighters.some(f => f.you) ? '¡Es tu turno!' : 'En turno') : null))))
+  for (const s of v.sections) {
+    const d = el('details', '', el('summary', '', el('h2', '', s.title)), ...s.lines.map(l => el('div', 'line' + (l.value.length > 40 ? ' long' : ''), el('span', l.strong ? 'strong' : '', l.name), el('span', '', l.value))))
+    d.open = open.has(s.title); d.ontoggle = () => open[d.open ? 'add' : 'delete'](s.title); out.push(d)
+  }
+  const y = scrollY; main.replaceChildren(...out); scrollTo(0, y); document.title = v.name
+}
+let last = ''
+async function pull() {
+  try {
+    const r = await fetch('estado', { cache: 'no-store' }), text = await r.text()
+    if (r.status === 404) { last = ''; lost.hidden = true; main.replaceChildren(el('p', '', text)) }
+    else if (r.ok) { lost.hidden = true; if (text !== last) { last = text; draw(JSON.parse(text)) } } else throw 0
+  } catch { lost.hidden = false }
+  setTimeout(pull, document.hidden ? 10000 : 2000)
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) last && fetch('estado', { cache: 'no-store' }).then(r => r.ok && r.text()).then(t => { if (t && t !== last) { last = t; draw(JSON.parse(t)) } }).catch(() => {}) })
+pull()
+</script></html>

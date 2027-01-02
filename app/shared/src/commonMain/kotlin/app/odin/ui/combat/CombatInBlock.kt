@@ -75,8 +75,9 @@ private fun Controls(state: AppState, c: Campaign, cb: Combat) {
                     if (cb.status == CombatStatus.ACTIVE) YMenuItem("Pausar", item { ui.change(f = CombatOps::pause) })
                     if (cb.status != CombatStatus.FINISHED) {
                         if (state.platform.multiWindow) YMenuItem("Abrir la batalla en el mapa", item { ui.open(cb.id); ui.openBattle() })
-                        if (state.platform.multiWindow && ui.boardId == cb.id) YMenuItem(if (ui.boardForPlayers) "Cerrar tablero de jugadores" else "Tablero de batalla para jugadores", item { ui.boardForPlayers = !ui.boardForPlayers })
-                        if (state.platform.multiWindow) YMenuItem(if (ui.playersWindow) "Cerrar pantalla de jugadores" else "Pantalla de jugadores", item { ui.playersWindow = !ui.playersWindow })
+                        if (state.platform.multiWindow && ui.boardId == cb.id) YMenuItem(if (ui.boardForPlayers) "Cerrar tablero de jugadores" else "Tablero de batalla para jugadores", item { if (ui.boardForPlayers) ui.closePlayersBoard() else ui.boardForPlayers = true })
+                        if (state.platform.multiWindow) YMenuItem(if (ui.playersWindow) "Cerrar pantalla de jugadores" else "Pantalla de jugadores", item { if (ui.playersWindow) ui.closePlayers() else ui.playersWindow = true })
+                        if (ui.share != null) YMenuItem("Hojas en el celular", item { ui.shareOpen = true })
                         if (state.platform.multiWindow) YMenuItem(if (ui.turnsWindow) "Cerrar ventana de turnos" else "Turnos en otra ventana", item { ui.turnsWindow = !ui.turnsWindow })
                         if (cb.combatants.none { it.lair }) YTooltip("El lugar también pelea: agrega un turno en iniciativa 20 para lo que hace la guarida del jefe (derrumbes, niebla, lava…)") {
                             YMenuItem("Turno de guarida", item { ui.change(f = CombatOps::addLair) })

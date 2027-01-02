@@ -116,6 +116,7 @@ private fun ReadHeader(state: AppState, c: Campaign, e: Entry) {
                 e.tags.forEach { Seal("#$it", colors.muted) }
             }
             if (e.summary.isNotBlank()) MarkdownText(e.summary)
+            if (image != null) app.odin.ui.combat.ShowToPlayers(state, e.portraitPath, "Enseñar retrato")
         }
     }
 }

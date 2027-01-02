@@ -4,6 +4,7 @@ import app.odin.core.Campaign
 import app.odin.core.effectiveHp
 import app.odin.core.standardConditions
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** Una ficha del tablero. Dónde está parada lo guarda el tablero; lo demás sale del combate. */
 @Serializable
@@ -29,6 +30,34 @@ data class BoardFight(val name: String, val active: String?, val tokens: List<Bo
 /** Lo que el DM hace en el tablero y le toca cambiar al combate. */
 @Serializable
 data class BoardAction(val kind: String, val ids: List<String> = emptyList(), val amount: Int = 0, val half: Boolean = false, val text: String = "")
+
+/** Las opciones del tablero como están en la página. La app las dibuja; quien manda es la página. */
+@Serializable
+data class BoardOptions(
+    val tool: String = "mover",
+    val view3d: Boolean = false,
+    val night: Boolean = false,
+    val grid: Boolean = true,
+    val sight: Int = 12,
+    /** Hay una imagen de mapa; [width], [x] y [y] son sus medidas en casillas. */
+    val map: Boolean = false,
+    val width: Double = 0.0,
+    val x: Double = 0.0,
+    val y: Double = 0.0,
+    val shape: String = "esfera",
+    val style: String = "bloque",
+    val boxmode: String = "poner",
+    val zonename: String = "",
+    val fogmode: String = "revelar",
+) {
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+        fun parse(text: String): BoardOptions? = runCatching { json.decodeFromString<BoardOptions>(text) }.getOrNull()
+    }
+}
+
+/** [text] como literal de JavaScript, con sus comillas. */
+fun jsText(text: String): String = Json.encodeToString(text)
 
 /** "30 pies, volar 60 pies" o "9 m" → pies de la primera velocidad. 30 si no se entiende. */
 fun speedFeet(text: String): Int {

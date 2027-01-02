@@ -62,7 +62,7 @@ private fun libraryIcon(kind: LibraryKind): ImageVector = when (kind) {
 /** Biblioteca: PDFs, libros y enlaces de referencia, enlazados a fichas. Se abren con el programa del sistema. */
 @Composable
 fun LibraryScreen(state: AppState, c: Campaign) {
-    var query by remember { mutableStateOf("") }
+    val query = state.libraryQuery
     var kindFilter by remember { mutableStateOf<LibraryKind?>(null) }
     var link by remember { mutableStateOf("") }
     val allTags = remember(c.library) { c.library.flatMap { it.tags }.distinct().sorted() }
@@ -87,7 +87,7 @@ fun LibraryScreen(state: AppState, c: Campaign) {
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             YText("BIBLIOTECA (${list.size})", style = Yg.type.title)
-            YTextField(query, { query = it }, Modifier.width(240.dp), placeholder = "Buscar por título, nota o etiqueta…")
+            YTextField(query, { state.libraryQuery = it }, Modifier.width(240.dp), placeholder = "Buscar por título, nota o etiqueta…")
             YButton("Archivo o PDF", onClick = { state.addLibraryFile() }, kind = YButtonKind.FILLED, icon = Icons.Outlined.Add)
             YTextField(link, { link = it }, Modifier.width(260.dp), placeholder = "https://… (enlace de referencia)")
             YButton("Enlace", onClick = {

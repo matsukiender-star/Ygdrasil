@@ -2,7 +2,12 @@ package app.odin.desktop
 
 import app.odin.core.combat.BoardAction
 import app.odin.core.combat.boardFight
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import app.odin.ui.AppState
+import app.odin.ui.kit.Yg
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -39,6 +44,8 @@ class BoardServer(private val state: AppState) {
     private var port = 0
     /** Lo último que el DM eligió con el selector; la página solo puede pedir este archivo. */
     @Volatile private var picked: File? = null
+    /** El tema de la app en CSS. La página lo vuelve a pedir cuando cambia. */
+    @Volatile private var theme = ""
     /** Cuántas veces se guardó cada tablero: así la ventana de jugadores sabe cuándo volver a leerlo. */
     private val revisions = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
@@ -50,6 +57,18 @@ class BoardServer(private val state: AppState) {
             }.start(wait = false).also { port = runBlocking { it.engine.resolvedConnectors().first().port } }
         }
         return "http://127.0.0.1:$port/$key/$combatId/index.html?app"
+    }
+
+    /** Lleva a la página los colores, la letra y la escala del tema con que se está dibujando. */
+    @Composable
+    fun Theme() {
+        val c = Yg.c
+        fun hex(x: Color) = "#%06x".format(x.toArgb() and 0xFFFFFF)
+        val css = """
+            @font-face{font-family:Ygd;src:url(letra.ttf);font-weight:400}@font-face{font-family:Ygd;src:url(letra-fuerte.ttf);font-weight:600 700}
+            :root{--bg:${hex(c.bg)};--surface:${hex(c.surface)};--text:${hex(c.text)};--muted:${hex(c.muted)};--line:${hex(c.line)};--accent:${hex(c.accent)};--on-accent:${hex(c.onAccent)};--danger:${hex(c.danger)};--scale:${state.settings.scale.factor};--font:Ygd,system-ui}
+        """.trimIndent()
+        SideEffect { theme = css }
     }
 
     fun stop() { engine?.stop(100, 500); engine = null }
@@ -64,6 +83,8 @@ class BoardServer(private val state: AppState) {
             what == "estado" -> {
                 val fight = withContext(Dispatchers.Main) { state.campaign?.let { c -> c.combats.firstOrNull { it.id == id }?.let(c::boardFight) } }
                 call.response.header("X-Rev", "${revisions[id] ?: 0}")
+                call.response.header("X-Theme", "${theme.hashCode()}")
+                withContext(Dispatchers.Main) { state.combatUi.shownImage }?.let { call.response.header("X-Show", "${it.hashCode()}") }
                 if (fight == null) missing(call) else call.respondText(json.encodeToString(fight), ContentType.Application.Json)
             }
             what == "accion" && post -> {
@@ -83,7 +104,8 @@ class BoardServer(private val state: AppState) {
                 call.respondText("")
             }
             what == "archivo" -> {
-                val file = picked?.takeIf { it.isFile && it.length() < 40L * 1024 * 1024 } ?: return missing(call)
+                val file = picked?.takeIf { it.isFile } ?: return missing(call)
+                if (file.length() > MAX_FILE) return call.respondText("El archivo pesa demasiado", status = HttpStatusCode.PayloadTooLarge)
                 call.response.header("X-Name", java.net.URLEncoder.encode(file.nameWithoutExtension, "UTF-8").replace("+", "%20"))
                 call.respondBytes(withContext(Dispatchers.IO) { file.readBytes() }, if (file.extension.lowercase() in IMAGES) ContentType.Image.Any else ContentType.Application.OctetStream)
             }
@@ -93,8 +115,14 @@ class BoardServer(private val state: AppState) {
                     val entry = c?.combats?.firstOrNull { it.id == id }?.combatants?.firstOrNull { it.id == what.substringAfter('/') }?.entryId
                     c?.entries?.firstOrNull { it.id == entry }?.portraitPath?.let(state::filePath)
                 }
-                val file = path?.let(::File)?.takeIf { it.isFile && it.length() < 20L * 1024 * 1024 } ?: return missing(call)
-                call.respondBytes(withContext(Dispatchers.IO) { file.readBytes() }, ContentType.Image.Any)
+                image(call, path)
+            }
+            what == "imagen" -> image(call, withContext(Dispatchers.Main) { state.combatUi.shownImage?.let(state::filePath) })
+            what == "tema.css" -> call.respondText(theme, ContentType.Text.CSS)
+            what == "letra.ttf" || what == "letra-fuerte.ttf" -> {
+                val font = if (what == "letra.ttf") "opensans_regular" else "opensans_semibold"
+                val bytes = javaClass.getResourceAsStream("/composeResources/app.odin.resources/font/$font.ttf")?.use { it.readBytes() } ?: return missing(call)
+                call.respondBytes(bytes, ContentType("font", "ttf"))
             }
             else -> {
                 val bytes = what.takeIf { FILE.matches(it) }?.let { javaClass.getResourceAsStream("/tablero/$it") }?.use { it.readBytes() } ?: return missing(call)
@@ -113,11 +141,17 @@ class BoardServer(private val state: AppState) {
         }
     }
 
+    private suspend fun image(call: ApplicationCall, path: String?) {
+        val file = path?.let(::File)?.takeIf { it.isFile && it.length() < MAX_FILE } ?: return missing(call)
+        call.respondBytes(withContext(Dispatchers.IO) { file.readBytes() }, ContentType.Image.Any)
+    }
+
     private suspend fun missing(call: ApplicationCall) = call.respondText("No encontrado", status = HttpStatusCode.NotFound)
 
     private companion object {
         val IMAGES = listOf("png", "jpg", "jpeg", "webp")
         const val MAX_BOARD = 150L * 1024 * 1024
+        const val MAX_FILE = 40L * 1024 * 1024
         val SAFE = Regex("[A-Za-z0-9_-]+")
         val FILE = Regex("([a-z]+/)?[A-Za-z.]+\\.(js|html)")
     }

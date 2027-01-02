@@ -100,7 +100,7 @@ fun BattlePanelWindow(state: AppState, p: BattlePanel) {
 private fun BattleMap(state: AppState, cb: Combat) {
     val host = state.platform.board() ?: return YText("El mapa solo se puede abrir en la computadora.", Modifier.padding(16.dp), color = Yg.c.muted)
     var area by remember { mutableStateOf(Rect.Zero) }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.boundsInWindow() }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.boundsInWindow(); state.combatUi.drag.map = it }) {
         host.Map(cb.id, FloatingLayers.covers(area), state.combatUi.boardCommands, Modifier.fillMaxSize())
     }
 }
@@ -179,13 +179,13 @@ private fun People(state: AppState, c: Campaign, cb: Combat, full: Boolean) {
     val inside = cb.combatants.mapTo(HashSet()) { it.entryId }
     val options = remember(c.entries, query, inside) { fighterOptions(c, query) { true }.sortedBy { it.category != Category.PLAYER } }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
-        if (cb.combatants.isEmpty()) YText("1. Toca a quienes van a pelear.\n2. Abre «Mapa» y carga una imagen, o levanta cuartos con «Construir».\n3. Pulsa «Empezar».", style = Yg.type.small, color = Yg.c.muted)
+        if (cb.combatants.isEmpty()) YText("1. Toca a quienes van a pelear o arrástralos al mapa.\n2. Abre «Mapa» y carga una imagen, o levanta cuartos con «Construir».\n3. Pulsa «Empezar».", style = Yg.type.small, color = Yg.c.muted)
         YTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Buscar personaje o criatura")
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(options, key = { it.id }) { e ->
                 val here = e.id in inside
                 Column(
-                    Modifier.fillMaxWidth().border(1.dp, if (here) Yg.c.accent else Yg.c.line, YShape).clickable(role = Role.Button) {
+                    Modifier.fillMaxWidth().border(if (ui.drag.entryId == e.id) 2.dp else 1.dp, if (here || ui.drag.entryId == e.id) Yg.c.accent else Yg.c.line, YShape).dragToBoard(ui.drag, e).clickable(role = Role.Button) {
                         // Un personaje pelea una sola vez; si ya está, se abre su hoja.
                         if (here && e.category == Category.PLAYER) ui.inspectId = cb.combatants.first { it.entryId == e.id }.id else ui.add(e, 1, false)
                     }.padding(8.dp),
@@ -213,39 +213,9 @@ private fun Sheet(state: AppState, c: Campaign, cb: Combat, full: Boolean) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
         CombatantLine(state, c, who, active = who.turnKey == cb.turn, open = true) {}
         if (full && s != null) YText(listOf(s.size, s.speed, s.level).filter { it.isNotBlank() }.joinToString(" · "), style = Yg.type.small, color = Yg.c.muted)
+        ShowToPlayers(state, state.entry(who.entryId)?.portraitPath, "Enseñar retrato")
         CombatantActions(state, c, who)
         if (full && !s?.traits.isNullOrBlank()) YText(s!!.traits)
         if (full && who.note.isNotBlank()) YText(who.note, color = Yg.c.muted)
-    }
-}
-
-private class Tool(val id: String, val label: String)
-private class ToolGroup(val label: String, val icon: ImageVector, val tools: List<Tool>)
-private val GROUPS = listOf(
-    ToolGroup("Mover", Icons.Outlined.OpenWith, listOf(Tool("mover", "Mover"))),
-    ToolGroup("Medir", Icons.Outlined.Straighten, listOf(Tool("medir", "Distancia"), Tool("area", "Área"), Tool("senalar", "Señalar"))),
-    ToolGroup("Construir", Icons.Outlined.Construction, listOf(Tool("cuarto", "Cuarto"), Tool("pared", "Pared"), Tool("puerta", "Puerta"), Tool("ventana", "Ventana"), Tool("terreno", "Terreno"), Tool("zona", "Zona"))),
-    ToolGroup("Mapa", Icons.Outlined.Map, listOf(Tool("mapa", "Imagen y modelos"))),
-    ToolGroup("Luz y niebla", Icons.Outlined.WbSunny, listOf(Tool("niebla", "Niebla"))),
-)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Tools(state: AppState) {
-    val ui = state.combatUi
-    val group = GROUPS.first { g -> g.tools.any { it.id == ui.boardTool } }
-    fun use(t: Tool) { ui.boardTool = t.id; ui.command("pick('${t.id}')") }
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GROUPS.forEach { g -> YButton(g.label, { use(g.tools.first()) }, icon = g.icon, kind = if (g === group) YButtonKind.FILLED else YButtonKind.OUTLINE) }
-            YButton("2D / 3D", { ui.command("press('view')") }, icon = Icons.Outlined.ViewInAr)
-            YButton("Deshacer", { ui.command("press('undo')") }, icon = Icons.Outlined.Undo)
-            if (state.platform.multiWindow) YButton("Jugadores", { ui.boardForPlayers = !ui.boardForPlayers }, icon = Icons.Outlined.Visibility, kind = if (ui.boardForPlayers) YButtonKind.FILLED else YButtonKind.OUTLINE)
-        }
-        if (group.tools.size > 1 || group.label == "Luz y niebla") FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            group.tools.forEach { t -> YButton(t.label, { use(t) }, kind = if (t.id == ui.boardTool) YButtonKind.FILLED else YButtonKind.OUTLINE) }
-            if (group.label == "Luz y niebla") YButton("Día / noche", { ui.command("press('night')") })
-            if (group.label == "Medir" && ui.boardForPlayers) YButton("Miren aquí", { ui.command("press('pull')") })
-        }
     }
 }

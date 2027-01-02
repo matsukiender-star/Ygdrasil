@@ -149,6 +149,8 @@ class AppState(
     var fullPlayerSheetId by mutableStateOf<String?>(null)
     var entriesCategory by mutableStateOf(Category.FACTION)
     var searchOpen by mutableStateOf(false)
+    /** Lo escrito en el buscador de la Biblioteca; Ctrl+K lo pone para dejar a la vista lo encontrado. */
+    var libraryQuery by mutableStateOf("")
     var boardSkin by mutableStateOf(initialSettings.boardLayout.toSkin())
     /** Fichas del Copo con su rama plegada (dura mientras la app esté abierta). */
     var snowCollapsed by mutableStateOf(emptySet<String>())
@@ -201,6 +203,7 @@ class AppState(
         requestedGeneratorKind = null
         sessionUi.reset()
         combatUi.reset()
+        libraryQuery = ""
         openEntryId = null
         fullPlayerSheetId = null
         boardFiltersOpen = false
@@ -236,6 +239,7 @@ class AppState(
         closeDice()
         sessionUi.reset()
         combatUi.reset()
+        libraryQuery = ""
         openEntryId = null
         fullPlayerSheetId = null
         boardFiltersOpen = false

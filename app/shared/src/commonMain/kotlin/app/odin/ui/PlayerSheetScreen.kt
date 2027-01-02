@@ -207,6 +207,7 @@ private fun PlayerSheetHeader(state: AppState, e: Entry, save: (Entry) -> Unit) 
         }
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (image != null) app.odin.ui.combat.ShowToPlayers(state, e.portraitPath, "Enseñar retrato")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 YTextField(e.name, { save(e.copy(name = it)) }, Modifier.width(240.dp), label = "Personaje", placeholder = "Nombre del personaje")
                 YTextField(p.playerName, { setP(p.copy(playerName = it)) }, Modifier.width(200.dp), label = "Jugador", placeholder = "Quién lo lleva")

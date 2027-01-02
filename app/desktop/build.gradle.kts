@@ -22,6 +22,7 @@ dependencies {
     implementation(platform(libs.ktor.bom)) // una sola versión de Ktor para el MCP y para KCEF
     implementation(libs.mcp.server) // servidor MCP local (MIT)
     implementation(libs.ktor.server.cio) // Apache-2.0
+    implementation(libs.qrcodegen) // códigos QR (MIT)
     implementation(libs.compose.materialIcons) // solo para la galería del kit en las capturas
     testImplementation(kotlin("test"))
     testImplementation(compose.desktop.uiTestJUnit4) // pruebas de pantalla (runComposeUiTest)

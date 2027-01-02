@@ -13,6 +13,9 @@ import app.odin.core.notebook.BlockMark
 import app.odin.core.notebook.BlockState
 import app.odin.core.notebook.Blocks
 import app.odin.core.notebook.Page
+import app.odin.ui.Shortcuts
+import app.odin.core.combat.BoardOptions
+import app.odin.core.combat.jsText
 import app.odin.core.combat.BoardAction
 import app.odin.core.combat.Combat
 import app.odin.core.combat.CombatOps
@@ -44,9 +47,14 @@ class CombatUi(private val app: AppState) {
     /** Segunda ventana con la pelea para los jugadores (solo en computadora). */
     var playersWindow by mutableStateOf(false)
 
-    /** Imagen de la Mesa que ven los jugadores en su ventana, encima de la pelea. */
+    /** Imagen o retrato que ven los jugadores, encima de la pelea y del tablero. */
     var shownImage by mutableStateOf<String?>(null); private set
-    fun showImage(relative: String?) { shownImage = relative; if (relative != null) playersWindow = true }
+    val playersLook: Boolean get() = playersWindow || boardForPlayers
+    /** Sale en la ventana de jugadores que ya esté abierta; si no hay ninguna, se abre la suya. */
+    fun showImage(relative: String?) { shownImage = relative; if (relative != null && !playersLook) playersWindow = true }
+    /** Al cerrar la última ventana de jugadores ya no se enseña nada: si no, la imagen saldría sola al volver a abrirla. */
+    fun closePlayers() { playersWindow = false; if (!boardForPlayers) shownImage = null }
+    fun closePlayersBoard() { boardForPlayers = false; if (!playersWindow) shownImage = null }
 
     /** Turnos y PG en una ventana suelta para el DM (solo en computadora). */
     var turnsWindow by mutableStateOf(false)
@@ -56,7 +64,16 @@ class CombatUi(private val app: AppState) {
     /** La pantalla de batalla está a la vista; al salir, la pelea sigue puesta para volver. */
     var battleShown by mutableStateOf(false)
     var boardTool by mutableStateOf("mover")
-    val boardCommands = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 16)
+    /** Cómo tiene el mapa sus opciones; lo manda la página cada vez que cambian. */
+    var boardOptions by mutableStateOf(BoardOptions()); private set
+    val drag = BoardDrag(app)
+    /** Compartir hojas con los celulares; lo pone el escritorio. */
+    var share: ShareHost? = null
+    var shareOpen by mutableStateOf(false)
+    val boardCommands = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 64)
+    fun pickTool(id: String) { boardTool = id; command("pick('$id')") }
+    fun setBoard(id: String, value: String) = command("set('$id', ${jsText(value)})")
+    fun setBoard(id: String, value: Boolean) = command("set('$id', $value)")
     fun command(js: String) { boardCommands.tryEmit("window.ygdrasil?.$js") }
 
     /** Abre la batalla en curso o empieza una vacía. */
@@ -71,6 +88,11 @@ class CombatUi(private val app: AppState) {
 
     /** Lo que el DM hizo en el tablero; pasa por los mismos caminos que los botones del combate. */
     fun onBoard(a: BoardAction) {
+        when (a.kind) {
+            "options" -> return BoardOptions.parse(a.text)?.let { boardOptions = it; boardTool = it.tool } ?: Unit
+            // Con el mapa enfocado las teclas le llegan al navegador; la página regresa los atajos.
+            "key" -> { Shortcuts.keyFromWeb(a.text)?.let { app.onKey(it, "ctrl" in a.ids, "shift" in a.ids, "alt" in a.ids) }; return }
+        }
         val id = boardId ?: return
         val c = app.campaign ?: return
         val cb = c.combats.firstOrNull { it.id == id && it.status != CombatStatus.FINISHED } ?: return
@@ -85,7 +107,7 @@ class CombatUi(private val app: AppState) {
         }
     }
 
-    fun reset() { boardId = null; battleShown = false; boardForPlayers = false; openId = null; shownImage = null; turnsWindow = false; select(false); inspectId = null; adding = false; playersWindow = false; buildingId = null; rewardingId = null }
+    fun reset() { share?.stop(); shareOpen = false; boardId = null; battleShown = false; boardForPlayers = false; openId = null; shownImage = null; turnsWindow = false; select(false); inspectId = null; adding = false; playersWindow = false; drag.cancel(); boardOptions = BoardOptions(); buildingId = null; rewardingId = null }
 
     /** El abierto o, si no hay, el que está en curso y luego el más nuevo sin terminar. */
     fun current(c: Campaign): Combat? = c.combats.firstOrNull { it.id == openId }

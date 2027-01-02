@@ -337,10 +337,7 @@ private fun MesaImageCard(state: AppState, relative: String, onZoom: () -> Unit,
             YText(name, style = Yg.type.small, color = colors.muted, modifier = Modifier.weight(1f), maxLines = 1)
             YIconButton(Icons.Outlined.Close, "Quitar imagen", onClick = { if (state.combatUi.shownImage == relative) state.combatUi.showImage(null); onRemove() })
         }
-        if (bmp != null && state.platform.multiWindow) {
-            val shown = state.combatUi.shownImage == relative && state.combatUi.playersWindow
-            YButton(if (shown) "Dejar de enseñar" else "Enseñar a los jugadores", { state.combatUi.showImage(if (shown) null else relative) }, kind = if (shown) YButtonKind.FILLED else YButtonKind.OUTLINE)
-        }
+        if (bmp != null) app.odin.ui.combat.ShowToPlayers(state, relative)
         if (bmp != null) {
             Image(
                 bmp,

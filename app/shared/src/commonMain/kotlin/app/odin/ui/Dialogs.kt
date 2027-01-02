@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.Category
 import app.odin.core.DiceFormula
+import app.odin.core.FoundElsewhere
+import app.odin.core.FoundKind
 import app.odin.core.Search
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YDialog
@@ -40,12 +44,20 @@ import app.odin.ui.kit.YTextField
 import app.odin.ui.kit.Yg
 import app.odin.ui.kit.cat
 
-/** Ctrl+K: busca cualquier ficha y la abre a un lado (panel de referencia). */
+/** Lleva a la página, la sesión o el recurso encontrado. */
+internal fun openFound(state: AppState, f: FoundElsewhere) = when (f.kind) {
+    FoundKind.PAGE -> { navigateToTab(state, Tab.NOTEBOOK); state.notebook.open(f.id) }
+    FoundKind.SESSION -> { navigateToTab(state, Tab.SESSIONS); state.sessionUi.selectedId = f.id }
+    FoundKind.LIBRARY -> { state.libraryQuery = f.title; navigateToTab(state, Tab.LIBRARY) }
+}
+
+/** Ctrl+K: busca fichas (se abren a un lado), páginas de la Libreta, sesiones y la Biblioteca. */
 @Composable
 fun SearchDialog(state: AppState, c: Campaign) {
     var q by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val results = Search.run(c, q, 40)
+    val elsewhere = remember(c, q) { Search.elsewhere(c, q) }
     val colors = Yg.c
     val query = q.trim()
     val quickActions = buildList {
@@ -86,10 +98,10 @@ fun SearchDialog(state: AppState, c: Campaign) {
             q,
             { q = it },
             Modifier.fillMaxWidth().focusRequester(focus),
-            placeholder = "Nombre, apodo, etiqueta o texto…",
+            placeholder = "Fichas, Libreta, sesiones y Biblioteca…",
         )
         Column(
-            Modifier.fillMaxWidth().heightIn(max = 360.dp),
+            Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             results.forEach { e ->
@@ -107,7 +119,19 @@ fun SearchDialog(state: AppState, c: Campaign) {
                     YText(e.category.displaySingular(), style = Yg.type.small, color = colors.muted, maxLines = 1)
                 }
             }
-            if (results.isEmpty()) YText("Sin resultados.", color = colors.muted, modifier = Modifier.padding(8.dp))
+            elsewhere.forEach { f ->
+                Column(
+                    Modifier.fillMaxWidth().clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape)
+                        .clickable { openFound(state, f); state.searchOpen = false }.padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        YText(f.title, modifier = Modifier.weight(1f), maxLines = 1)
+                        YText(f.kind.label, style = Yg.type.small, color = colors.muted, maxLines = 1)
+                    }
+                    if (f.snippet.isNotEmpty()) YText(f.snippet, style = Yg.type.small, color = colors.muted, maxLines = 2)
+                }
+            }
+            if (results.isEmpty() && elsewhere.isEmpty()) YText("Sin resultados.", color = colors.muted, modifier = Modifier.padding(8.dp))
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

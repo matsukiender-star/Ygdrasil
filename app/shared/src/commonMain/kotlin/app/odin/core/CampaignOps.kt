@@ -208,6 +208,11 @@ private fun String.continuesWord(at: Int) = at < length && this[at].isLetterOrDi
 
 data class MentionRef(val start: Int, val end: Int, val id: String?, val name: String)
 
+enum class FoundKind(val label: String) { PAGE("Libreta"), SESSION("Sesión"), LIBRARY("Biblioteca") }
+
+/** Algo que no es ficha y coincide con la búsqueda. [snippet] va vacío si coincide el título. */
+data class FoundElsewhere(val kind: FoundKind, val id: String, val title: String, val snippet: String = "")
+
 /** Búsqueda global por nombre, apodos, etiquetas y texto. Los resultados por nombre van primero. */
 object Search {
     fun run(c: Campaign, query: String, limit: Int = 30): List<Entry> {
@@ -223,5 +228,27 @@ object Search {
             else -> 99
         }
         return c.entries.map { it to score(it) }.filter { it.second < 99 }.sortedBy { it.second }.map { it.first }.take(limit)
+    }
+
+    /** Dónde más está [query]: páginas de la Libreta, sesiones y recursos de la Biblioteca. Hasta [each] de cada uno, primero los que lo traen en el nombre. */
+    fun elsewhere(c: Campaign, query: String, each: Int = 10): List<FoundElsewhere> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        fun <T> pick(items: List<T>, kind: FoundKind, id: (T) -> String, title: (T) -> String, texts: (T) -> List<String>) = items.mapNotNull { item ->
+            if (title(item).contains(q, ignoreCase = true)) FoundElsewhere(kind, id(item), title(item))
+            else texts(item).firstOrNull { it.contains(q, ignoreCase = true) }?.let { FoundElsewhere(kind, id(item), title(item), around(it, q)) }
+        }.sortedBy { it.snippet.isNotEmpty() }.take(each)
+        return pick(c.pages, FoundKind.PAGE, { it.id }, { it.title }, { listOf(it.body) }) +
+            pick(c.sessions.sortedByDescending { it.number }, FoundKind.SESSION, { it.id }, { "Sesión ${it.number}" }, { s -> listOf(s.summary, s.openThreads, s.closedThreads, s.realDate, s.worldDate) + s.quickNotes.map { it.text } }) +
+            pick(c.library, FoundKind.LIBRARY, { it.id }, { it.title }, { l -> listOf(l.note, l.location) + l.tags })
+    }
+
+    /** El pedazo de [text] donde está [q], en un renglón y con las menciones como se leen. */
+    private fun around(text: String, q: String): String {
+        val plain = text.replace(Regex("@\\[([^\\]]+)]\\([^)]*\\)"), "$1").replace(Regex("\\s+"), " ").trim()
+        val at = plain.indexOf(q, ignoreCase = true).coerceAtLeast(0)
+        val from = (at - 30).coerceAtLeast(0)
+        val to = (at + 70).coerceAtMost(plain.length)
+        return (if (from > 0) "…" else "") + plain.substring(from, to).trim() + if (to < plain.length) "…" else ""
     }
 }

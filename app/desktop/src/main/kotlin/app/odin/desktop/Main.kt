@@ -48,10 +48,12 @@ private fun app() = application {
         AppState(store, platform, scope, settings.load(), settings::save)
     }
     val board = remember { BoardServer(state) }
+    remember { PlayerShareServer(state).also { state.combatUi.share = it } }
     remember {
         platform.boardHost = object : app.odin.ui.combat.BoardHost {
             @androidx.compose.runtime.Composable
             override fun Map(combatId: String, covered: Boolean, commands: kotlinx.coroutines.flow.Flow<String>, modifier: androidx.compose.ui.Modifier) {
+                board.Theme()
                 val url = remember(combatId) { runCatching { board.open(combatId) + "&panel" } }
                 url.getOrNull()?.let { platform.editorHost.Page(it, modifier, covered, commands) } ?: app.odin.ui.kit.YText("No se pudo abrir el mapa: ${url.exceptionOrNull()?.message}")
             }
@@ -62,7 +64,7 @@ private fun app() = application {
         DesktopMcpServer(state) { mcpWindow[0] }.also { state.mcp.host = it; it.apply(state.settings.mcp) }
     }
     Window(
-        onCloseRequest = { state.requestExit { mcp.stop(); board.stop(); platform.editorHost.dispose(); exitApplication() } },
+        onCloseRequest = { state.requestExit { mcp.stop(); board.stop(); state.combatUi.share?.stop(); platform.editorHost.dispose(); exitApplication() } },
         title = "Ygdrasil: organizador de campañas",
         state = rememberWindowState(width = 1500.dp, height = 920.dp),
         icon = remember { Thread.currentThread().contextClassLoader.getResourceAsStream("ygdrasil.png")?.use { BitmapPainter(it.readAllBytes().decodeToImageBitmap()) } },
@@ -87,7 +89,7 @@ private fun app() = application {
     }
     // Para arrastrarla a la tele o al otro monitor: solo enseña lo que los jugadores pueden saber.
     if (state.combatUi.playersWindow && state.campaign != null) Window(
-        onCloseRequest = { state.combatUi.playersWindow = false },
+        onCloseRequest = { state.combatUi.closePlayers() },
         title = "Ygdrasil: pantalla de jugadores",
         state = rememberWindowState(width = 900.dp, height = 700.dp),
     ) { app.odin.ui.combat.PlayersWindow(state) }
@@ -101,7 +103,7 @@ private fun app() = application {
                 ) { app.odin.ui.combat.BattlePanelWindow(state, p) }
             }
         }
-        if (state.combatUi.boardForPlayers) BoardWindow(state, platform, "Ygdrasil: tablero de jugadores", { board.open(id) + "&jugadores" }) { state.combatUi.boardForPlayers = false }
+        if (state.combatUi.boardForPlayers) BoardWindow(state, platform, "Ygdrasil: tablero de jugadores", { board.open(id) + "&jugadores" }) { state.combatUi.closePlayersBoard() }
     }
     // Sueltas del DM. Son diálogos para que los acomodadores de ventanas (Krohnkite) las dejen flotando: una ventana normal
     // la meten al mosaico y le quitan «siempre encima». En Hyprland «siempre encima» no hace nada: ahí se fija con una regla del compositor.

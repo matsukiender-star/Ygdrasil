@@ -239,6 +239,7 @@ private fun AttachmentRow(state: AppState, c: Campaign, s: SessionLog, a: Attach
         YText(kind, style = Yg.type.small, color = colors.muted, modifier = Modifier.width(84.dp))
         YText(name ?: "Ya no existe", Modifier.weight(1f), maxLines = 1)
         if (action != null && name != null) YButton(action.first, action.second)
+        if (a.kind == AttachmentKind.IMAGE) app.odin.ui.combat.ShowToPlayers(state, a.refId, "Enseñar")
         YIconButton(Icons.Outlined.Close, "Quitar adjunto", onClick = { state.sessionUi.editSession(s) { it.copy(attachments = it.attachments - a) } })
     }
 }
