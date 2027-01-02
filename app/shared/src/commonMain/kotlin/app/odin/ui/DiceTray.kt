@@ -95,6 +95,7 @@ private class TrayDie(
 fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
     val rolls = state.rolls
     if (rolls.isEmpty()) return
+    if (state.tableView && rolls.any { it.hidden }) return HiddenRoll(state, modifier)
     val colors = Yg.c
     val rPx = with(LocalDensity.current) { 30.dp.toPx() }
     val dieColor = state.settings.diceColor?.let { Color(it) } ?: colors.accent
@@ -131,7 +132,7 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val title = if (rolls.size == 1) rolls[0].label.ifBlank { "Tirada" } else "Tiradas"
             YText(title.uppercase(), style = Yg.type.heading, color = colors.text, modifier = Modifier.weight(1f))
-            YButton("Otra vez", { state.roll(*rolls.map { it.label to it.formula.toString() }.toTypedArray()) })
+            YButton("Otra vez", { state.rollAll(rolls.map { it.label to it.formula.toString() }, rolls.any { it.hidden }) })
             YIconButton(Icons.Outlined.Close, "Cerrar los dados", onClick = { state.rolls = emptyList() })
         }
         Box(Modifier.fillMaxWidth().height(190.dp).clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape)) {
@@ -160,6 +161,19 @@ fun DiceTray(state: AppState, modifier: Modifier = Modifier) {
         }
         val hidden = rolls.sumOf { it.dice.size } - MAX_SHOWN
         if (hidden > 0) YText("Y $hidden dados más (ya sumados).", style = Yg.type.small, color = colors.muted)
+    }
+}
+
+/** En la pantalla de la mesa, una tirada oculta solo avisa que hubo una. */
+@Composable
+private fun HiddenRoll(state: AppState, modifier: Modifier) {
+    EscapeEffect(true) { state.rolls = emptyList() }
+    Row(
+        modifier.floatsOverEditor().clip(YShape).background(Yg.c.surface).border(1.dp, Yg.c.accent, YShape).padding(12.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        YText("TIRADA OCULTA", style = Yg.type.heading)
+        YIconButton(Icons.Outlined.Close, "Cerrar los dados", onClick = { state.rolls = emptyList() })
     }
 }
 

@@ -31,16 +31,17 @@ import app.odin.core.DiceFormula
 import app.odin.core.DiceRoll
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
+import app.odin.ui.kit.YCheckbox
 import app.odin.ui.kit.YDialog
 import app.odin.ui.kit.YShape
 import app.odin.ui.kit.YText
 import app.odin.ui.kit.YTextField
 import app.odin.ui.kit.Yg
 
-/** Controles rápidos de dados (d4–d100), campo de expresión, bandeja animada e historial de la sesión. */
+/** [ownWindow]: va en la ventana del DM, que la mesa no ve. Controles rápidos de dados (d4–d100), campo de expresión, bandeja animada e historial de la sesión. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DiceQuickPanel(state: AppState, showTray: Boolean = true, modifier: Modifier = Modifier) {
+fun DiceQuickPanel(state: AppState, showTray: Boolean = true, modifier: Modifier = Modifier, ownWindow: Boolean = false) {
     val colors = Yg.c
     var formula by remember { mutableStateOf("1d20") }
     var invalid by remember { mutableStateOf<String?>(null) }
@@ -79,12 +80,14 @@ fun DiceQuickPanel(state: AppState, showTray: Boolean = true, modifier: Modifier
             )
             YButton("Tirar", rollExpr, kind = YButtonKind.FILLED)
         }
+        if (state.playerFilePath == null) YCheckbox(state.hiddenRolls, { state.hiddenRolls = it }, "Tirar oculto: la mesa no ve el resultado")
         invalid?.let { msg ->
             YText(msg, style = Yg.type.small, color = colors.danger)
         }
         if (showTray && state.rolls.isNotEmpty()) {
             DiceTray(state, Modifier.fillMaxWidth())
         }
+        app.odin.ui.tools.DmBar(state)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             YText("HISTORIAL (${state.rollLog.size})", style = Yg.type.label, color = colors.muted)
             if (state.rollLog.isNotEmpty()) {
@@ -95,14 +98,14 @@ fun DiceQuickPanel(state: AppState, showTray: Boolean = true, modifier: Modifier
             YText("Todavía no hay tiradas en esta sesión.", style = Yg.type.small, color = colors.muted)
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                state.rollLog.forEach { r -> RollHistoryRow(r) }
+                state.rollLog.forEach { r -> RollHistoryRow(r, masked = r.hidden && state.tableView && !ownWindow) }
             }
         }
     }
 }
 
 @Composable
-private fun RollHistoryRow(roll: DiceRoll) {
+private fun RollHistoryRow(roll: DiceRoll, masked: Boolean) {
     val colors = Yg.c
     Row(
         Modifier.fillMaxWidth().background(colors.bg, YShape).border(1.dp, colors.line, YShape).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -110,10 +113,10 @@ private fun RollHistoryRow(roll: DiceRoll) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            YText(roll.displayLabel(), style = Yg.type.label, color = colors.text, maxLines = 1)
-            YText(roll.detail(), style = Yg.type.small, color = colors.muted)
+            YText(if (masked) "Tirada oculta" else roll.displayLabel() + if (roll.hidden) " · oculta" else "", style = Yg.type.label, color = colors.text, maxLines = 1)
+            if (!masked) YText(roll.detail(), style = Yg.type.small, color = colors.muted)
         }
-        YText("${roll.total}", style = Yg.type.heading, color = colors.accent)
+        YText(if (masked) "?" else "${roll.total}", style = Yg.type.heading, color = colors.accent)
     }
 }
 

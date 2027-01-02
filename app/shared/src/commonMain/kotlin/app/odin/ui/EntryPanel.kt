@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.odin.core.Arc
 import app.odin.core.Campaign
+import app.odin.core.DmButtons
 import app.odin.core.CampaignOps
 import app.odin.core.Category
 import app.odin.core.Entry
@@ -126,6 +128,11 @@ fun EntryPanel(state: AppState, c: Campaign, e: Entry, modifier: Modifier) {
                 if (e.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
                 if (e.archived) "Desarchivar" else "Archivar",
                 onClick = { toggleArchive(state, e.id); state.notify(if (e.archived) "\"${e.name}\" desarchivada" else "\"${e.name}\" archivada. Sigue en la campaña, solo se oculta.") },
+            )
+            val pinned = DmButtons.isPinned(c, e.id)
+            YIconButton(
+                if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (pinned) "Quitar de tus botones" else "Fijar en tus botones",
+                { state.update { DmButtons.togglePin(it, e) }; state.notify(if (pinned) "\"${e.name}\" ya no está en tus botones" else "\"${e.name}\" quedó en tus botones, junto a los dados") },
             )
             YIconButton(Icons.Outlined.ContentCopy, "Duplicar ficha", onClick = { duplicateEntry(state, e.id) })
             YIconButton(Icons.Outlined.Delete, "Eliminar ficha", onClick = { confirmDelete = true })

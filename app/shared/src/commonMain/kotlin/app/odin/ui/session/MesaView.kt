@@ -294,6 +294,7 @@ private fun Right(state: AppState, ui: SessionUi, c: Campaign) {
             YButton("Tirar dados", { state.diceRollerOpen = true })
         }
         DiceTray(state, Modifier.fillMaxWidth())
+        app.odin.ui.tools.DmBar(state)
         YDivider()
         YText("IMÁGENES", style = Yg.type.label, color = colors.muted)
         YButton("Pegar imagen", { ui.pasteMesaImage() }, icon = Icons.Outlined.ContentPaste)

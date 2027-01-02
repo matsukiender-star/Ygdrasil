@@ -512,8 +512,13 @@ class AppState(
     val rollLog = mutableStateListOf<DiceRoll>()
 
     /** Tira una o varias fórmulas a la vez, p. ej. ("Cimitarra: ataque", "+4") y ("Cimitarra: daño", "1d6+2"). */
-    fun roll(vararg items: Pair<String, String>) {
-        val rs = items.mapNotNull { (label, f) -> DiceFormula.find(f)?.let { Dice.roll(label, it) } }
+    fun roll(vararg items: Pair<String, String>) = rollAll(items.toList(), hiddenRolls)
+
+    /** Lo que se tire así sale tapado en la vista para la mesa. */
+    var hiddenRolls by mutableStateOf(false)
+
+    fun rollAll(items: List<Pair<String, String>>, hidden: Boolean) {
+        val rs = items.mapNotNull { (label, f) -> DiceFormula.find(f)?.let { Dice.roll(label, it).copy(hidden = hidden) } }
         if (rs.isEmpty()) return notify("\"${items.firstOrNull()?.second.orEmpty()}\" no es una tirada (prueba con 1d20+2 o 2d6)")
         rolls = rs
         rollSeq++

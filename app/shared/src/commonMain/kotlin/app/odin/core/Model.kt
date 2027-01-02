@@ -53,6 +53,8 @@ data class Campaign(
     /** Tablas al azar de la campaña. Solo para el DM. */
     val tables: List<app.odin.core.table.RandomTable> = emptyList(),
     val sounds: List<app.odin.core.sound.Sound> = emptyList(),
+    /** La barra del DM: tiradas, tablas, fichas fijadas y sonidos. */
+    val buttons: List<DmButton> = emptyList(),
     val version: Int = 6,
 )
 

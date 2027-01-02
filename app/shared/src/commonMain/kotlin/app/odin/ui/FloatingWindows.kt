@@ -30,7 +30,7 @@ private fun FloatingFrame(state: AppState, content: @Composable ColumnScope.() -
 
 /** Los dados en su propia ventana. */
 @Composable
-fun DiceWindow(state: AppState) = FloatingFrame(state) { DiceQuickPanel(state) }
+fun DiceWindow(state: AppState) = FloatingFrame(state) { DiceQuickPanel(state, ownWindow = true) }
 
 /** Turnos y PG del combate abierto, para tenerlos a la vista en otra app. Solo para el DM: enseña los PG. */
 @Composable

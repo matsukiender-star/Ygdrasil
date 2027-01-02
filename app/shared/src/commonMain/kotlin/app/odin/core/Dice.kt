@@ -46,6 +46,8 @@ data class DiceRoll(
     val mode: RollMode? = null,
     /** El d20 que no contó por la ventaja o desventaja. */
     val dropped: Int? = null,
+    /** La mesa no ve el resultado. */
+    val hidden: Boolean = false,
 ) {
     fun displayLabel(): String = label.ifBlank { "Tirada" } + (mode?.let { " (${it.label.lowercase()})" } ?: "")
 
