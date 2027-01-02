@@ -45,7 +45,7 @@ Lo que usa la app y con qué licencia. La app es software libre bajo la GPL-3.0,
 
 ## Contenido de reglas: SRD 5.2.1
 
-El presupuesto de PX por encuentro y los PX por valor de desafío (`core/combat/Encounters.kt`): This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+El presupuesto de PX por encuentro y los PX por valor de desafío (`core/combat/Encounters.kt`), y las reglas, clases y especies de 5e 2024 (`core/system/Dnd5e2024.kt` y `Dnd5e2024Classes.kt`), resumidas y traducidas por nosotros: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ## Contenido de reglas: A5ESRD
 

@@ -9,7 +9,6 @@ import androidx.compose.ui.use
 import app.odin.core.CampaignStatus
 import app.odin.core.Category
 import app.odin.core.Entry
-import app.odin.core.GameSystem
 import app.odin.core.UiScale
 import app.odin.data.FolderCampaignStore
 import app.odin.ui.NavigationSection
@@ -75,72 +74,72 @@ fun main(args: Array<String>) {
     val shelfExtras = listOf(
         CampaignForm(
             name = "Sombras de Valen",
-            system = GameSystem.DND5E_2024,
+            systemId = "dnd5e-2024",
             status = CampaignStatus.ACTIVE,
             newCover = sampleCoverPng(0xFF4A1E2C.toInt(), 0xFF1E0D14.toInt(), 0xFFDA8466.toInt()),
         ),
         CampaignForm(
             name = "La corona de ceniza",
-            system = GameSystem.PF2,
+
             status = CampaignStatus.PAUSED,
             newCover = sampleCoverPng(0xFF284232.toInt(), 0xFF101C15.toInt(), 0xFF6CC890.toInt()),
         ),
         CampaignForm(
             name = "Crónicas interminables de la ciudad sumergida bajo la luna de ceniza y hierro",
-            system = GameSystem.DND5E_2014,
+
             status = CampaignStatus.ACTIVE,
         ),
         CampaignForm(
             name = "Ecos del desierto",
-            system = GameSystem.OTHER,
+
             status = CampaignStatus.FINISHED,
             newCover = sampleCoverPng(0xFF6B4226.toInt(), 0xFF2E1A0E.toInt(), 0xFFE8B23A.toInt()),
         ),
         CampaignForm(
             name = "Bastión del norte",
-            system = GameSystem.DND5E_2014,
+
             newCover = sampleCoverPng(0xFF2C3E50.toInt(), 0xFF121B24.toInt(), 0xFF7AB0F5.toInt()),
         ),
         CampaignForm(
             name = "El pacto de los cuervos",
-            system = GameSystem.DND5E_2024,
+            systemId = "dnd5e-2024",
             newCover = sampleCoverPng(0xFF3A2449.toInt(), 0xFF170E1F.toInt(), 0xFFB9A0FF.toInt()),
         ),
-        CampaignForm(name = "Mares de obsidiana", system = GameSystem.PF2),
+        CampaignForm(name = "Mares de obsidiana"),
         CampaignForm(
             name = "Torre de cristal",
-            system = GameSystem.DND5E_2014,
+
             newCover = sampleCoverPng(0xFF174E52.toInt(), 0xFF0A2326.toInt(), 0xFF5CCFD6.toInt()),
         ),
         CampaignForm(
             name = "Frontera roja",
-            system = GameSystem.DND5E_2024,
+            systemId = "dnd5e-2024",
             status = CampaignStatus.PAUSED,
             newCover = sampleCoverPng(0xFF6E2626.toInt(), 0xFF2B0E0E.toInt(), 0xFFF28CB8.toInt()),
         ),
         CampaignForm(
             name = "Caminos de hierro",
-            system = GameSystem.OTHER,
+
             newCover = sampleCoverPng(0xFF3E3B32.toInt(), 0xFF1A1814.toInt(), 0xFFD9822B.toInt()),
         ),
         CampaignForm(
             name = "La última vigilia",
-            system = GameSystem.DND5E_2014,
+
             newCover = sampleCoverPng(0xFF1E3246.toInt(), 0xFF0B141E.toInt(), 0xFFE3B64A.toInt()),
         ),
         CampaignForm(
             name = "Jardín de espinas",
-            system = GameSystem.PF2,
+
             newCover = sampleCoverPng(0xFF234229.toInt(), 0xFF0D1C10.toInt(), 0xFF6CC890.toInt()),
         ),
         CampaignForm(
             name = "Senda del eclipse",
-            system = GameSystem.DND5E_2024,
+            systemId = "dnd5e-2024",
             newCover = sampleCoverPng(0xFF47253B.toInt(), 0xFF1A0D16.toInt(), 0xFFDA8466.toInt()),
         ),
         CampaignForm(
             name = "Islas de la bruma",
-            system = GameSystem.DND5E_2014,
+
             newCover = sampleCoverPng(0xFF1F4052.toInt(), 0xFF0C1A24.toInt(), 0xFF7AB0F5.toInt()),
         ),
     )
