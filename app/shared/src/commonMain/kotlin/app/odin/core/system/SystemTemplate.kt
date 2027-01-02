@@ -35,6 +35,66 @@ data class SystemTemplate(
     val referencia: List<TablaReferencia> = emptyList(),
     @SerialName("hoja_pj") val hojaPj: List<Seccion> = emptyList(),
     @SerialName("bloque_criatura") val bloqueCriatura: List<Seccion> = emptyList(),
+    /** Con clases y razas, la app ayuda a crear personajes y a subirlos de nivel. */
+    val clases: List<Clase> = emptyList(),
+    val razas: List<Raza> = emptyList(),
+)
+
+/** Lo que una clase da en cada nivel. Las tablas ([trucos], [conocidos], [preparados]) tienen un número por nivel. */
+@Serializable
+data class Clase(
+    val id: String,
+    val nombre: String,
+    /** Caras del dado de golpe. */
+    val dado: Int = 8,
+    val salvaciones: List<String> = emptyList(),
+    val competencias: List<String> = emptyList(),
+    /** Cuántas habilidades elige al empezar, de [habilidades] (vacío = de todas). */
+    val elegir: Int = 0,
+    val habilidades: List<String> = emptyList(),
+    /** `completa`, `media` (desde el nivel 2), `media_arriba` (desde el 1, redondeando hacia arriba) o `pacto`. Vacío = sin conjuros. */
+    val magia: String = "",
+    /** Atributo con que lanza. */
+    val aptitud: String = "",
+    val trucos: List<Int> = emptyList(),
+    val conocidos: List<Int> = emptyList(),
+    val preparados: List<Int> = emptyList(),
+    /** Niveles en que mejora características o toma una dote. */
+    val mejoras: List<Int> = emptyList(),
+    /** Niveles en que su subclase da algo; en el primero se elige. */
+    val subclase: List<Int> = emptyList(),
+    /** Nivel → rasgos. */
+    val rasgos: Map<Int, List<String>> = emptyMap(),
+    val recursos: List<RecursoClase> = emptyList(),
+    val subclases: List<Subclase> = emptyList(),
+)
+
+@Serializable
+data class Subclase(val nombre: String, val rasgos: Map<Int, List<String>> = emptyMap())
+
+/** Un recurso con usos que da la clase: por [tabla] (uno por nivel de clase; 0 = todavía no) o por fórmula con `nivel_clase`. */
+@Serializable
+data class RecursoClase(
+    val id: String, val nombre: String, val tabla: List<Int> = emptyList(), val maximo: String = "", val recarga: List<String> = emptyList(),
+    /** Nivel desde el que también vuelve con un descanso corto (0 = nunca). */
+    @SerialName("corto_desde") val cortoDesde: Int = 0,
+)
+
+@Serializable
+data class Raza(
+    val id: String,
+    val nombre: String,
+    val velocidad: Int = 30,
+    val tamano: String = "",
+    /** Cuánto suma a cada atributo. */
+    val sumas: Map<String, Int> = emptyMap(),
+    val idiomas: String = "",
+    val rasgos: List<String> = emptyList(),
+    val habilidades: List<String> = emptyList(),
+    /** PG de más por nivel. */
+    val pg: Int = 0,
+    /** Lo que hay que elegir a mano. */
+    val nota: String = "",
 )
 
 @Serializable

@@ -23,6 +23,11 @@ object SystemRegistry {
         return t
     }
 
+    @kotlinx.serialization.Serializable
+    internal class Classes(val clases: List<Clase>, val razas: List<Raza>)
+
+    internal fun readClasses(text: String): Classes = json.decodeFromString(Classes.serializer(), text)
+
     /**
      * Calcula todos los valores de una ficha: modificadores (`mod_<atributo>`), derivados, habilidades y salvaciones.
      * [inputs] trae los puntajes de los atributos, `nivel` y cualquier valor libre; [training] dice el grado de cada

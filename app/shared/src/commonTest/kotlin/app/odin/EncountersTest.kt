@@ -42,6 +42,21 @@ class EncountersTest {
         assertNull(rate(listOf(0), 1 to "1").difficulty)
     }
 
+    @Test fun aRandomEncounterHasTheAskedDifficulty() {
+        val pool = SrdCreatures.all.map { it.toEntry(0).copy(id = "srd:${it.name}") }
+        for (rules in EncounterRules.entries) for (level in listOf(1, 3, 5, 11, 17)) {
+            val camp = Campaign("x", "X", encounterRules = rules, entries = List(4) { pj("p$it", level) } + pool)
+            for (t in Encounters.targets(camp)) repeat(3) { i ->
+                val crew = Encounters.suggest(camp, t, pool.map { it.id }, kotlin.random.Random(i))
+                // El SRD que trae la app no pasa de cierto VD: un grupo muy alto puede quedarse sin opciones.
+                if (crew == null) assertTrue(level >= 11, "$rules nivel $level ${t.label}")
+                else { assertEquals(t, Encounters.rate(camp, crew).difficulty); assertTrue(crew.sumOf { it.first } <= 8) }
+            }
+        }
+        assertNull(Encounters.suggest(c, Difficulty.LOW, listOf("raro")), "sin VD no se puede sortear")
+        assertNull(Encounters.suggest(c, Difficulty.LOW, emptyList()))
+    }
+
     @Test fun warnsAboutCrowdsAndStrongCreatures() {
         assertEquals(0, Encounters.rate(c, listOf(8 to "lobo")).warnings.size)
         assertEquals(1, Encounters.rate(c, listOf(9 to "lobo")).warnings.size)

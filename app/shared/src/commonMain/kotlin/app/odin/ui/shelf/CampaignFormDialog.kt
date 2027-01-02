@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.CampaignStatus
-import app.odin.core.GameSystem
+import app.odin.core.system.BuiltInSystems
 import app.odin.core.computeAspectCrop
 import app.odin.ui.AppState
 import app.odin.ui.CampaignForm
@@ -181,10 +181,10 @@ private fun InfoColumn(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             YPicker(
                 label = "Juego",
-                current = form.system.label,
-                options = GameSystem.entries,
-                optionLabel = { it.label },
-                onPick = { onFormChange(form.copy(system = it)) },
+                current = BuiltInSystems.byId(form.systemId).nombre,
+                options = BuiltInSystems.all,
+                optionLabel = { it.nombre },
+                onPick = { onFormChange(form.copy(systemId = it.id)) },
                 modifier = Modifier.weight(1f),
             )
             YPicker(

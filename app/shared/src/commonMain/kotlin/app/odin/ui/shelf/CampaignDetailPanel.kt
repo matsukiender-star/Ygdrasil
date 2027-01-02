@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import app.odin.core.system.rules
 import app.odin.core.Campaign
 import app.odin.core.Category
 import app.odin.core.TRASH_DAYS
@@ -140,7 +141,7 @@ internal fun CampaignInfo(campaign: Campaign, showPrivate: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         YText(campaign.name.uppercase(), style = Yg.type.title)
         YText(
-            "${campaign.status.label} · ${campaign.system.label}",
+            "${campaign.status.label} · ${campaign.rules.nombre}",
             style = Yg.type.label,
             color = c.muted,
         )

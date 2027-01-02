@@ -1,9 +1,10 @@
 package app.odin.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
+import app.odin.core.system.BuiltInSystems
+import app.odin.core.system.rules
 import app.odin.core.Campaign
 import app.odin.core.CampaignStatus
-import app.odin.core.GameSystem
 import app.odin.core.SampleCampaign
 import app.odin.core.newId
 import app.odin.core.nowMillis
@@ -21,7 +22,7 @@ private const val COVER_H = 900
  */
 data class CampaignForm(
     val name: String = "",
-    val system: GameSystem = GameSystem.DND5E_2014,
+    val systemId: String = BuiltInSystems.dnd5e2014.id,
     val status: CampaignStatus = CampaignStatus.ACTIVE,
     val nextSession: String = "",
     val nextSessionDate: String = "",
@@ -37,7 +38,7 @@ data class CampaignForm(
     /** Aplica los campos a [c] (no toca la carátula: eso lo hace quien guarda). */
     fun applyTo(c: Campaign): Campaign = c.copy(
         name = name.trim(),
-        system = system,
+        systemId = systemId,
         status = status,
         nextSession = nextSession.trim(),
         nextSessionDate = nextSessionDate.trim(),
@@ -49,7 +50,7 @@ data class CampaignForm(
     companion object {
         fun of(c: Campaign) = CampaignForm(
             name = c.name,
-            system = c.system,
+            systemId = c.rules.id,
             status = c.status,
             nextSession = c.nextSession,
             nextSessionDate = c.nextSessionDate,

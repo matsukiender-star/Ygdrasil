@@ -54,8 +54,21 @@ fun SystemTemplate.computeFor(e: Entry): Map<String, Double> {
 
 /** Las plantillas que trae la app. */
 object BuiltInSystems {
-    val dnd5e2014: SystemTemplate by lazy { SystemRegistry.parse(DND5E_2014_JSON) }
-    val all: List<SystemTemplate> get() = listOf(dnd5e2014)
+    val dnd5e2014: SystemTemplate by lazy { SystemRegistry.parse(DND5E_2014_JSON).withClasses(DND5E_2014_CLASSES) }
+
+    /** Las reglas de 2024 comparten la hoja con las de 2014; cambian clases, especies, estados, descansos y tablas de consulta. */
+    val dnd5e2024: SystemTemplate by lazy {
+        val own = SystemRegistry.parse(DND5E_2024_JSON)
+        val mine = own.referencia.mapTo(HashSet()) { it.titulo }
+        dnd5e2014.copy(
+            id = own.id, nombre = own.nombre, fuente = own.fuente, licencia = own.licencia, autor = own.autor,
+            descansos = own.descansos, combate = dnd5e2014.combate.copy(estados = own.combate.estados),
+            referencia = own.referencia + dnd5e2014.referencia.filter { it.titulo !in mine && it.titulo != "Trampas y peligros" },
+        ).withClasses(DND5E_2024_CLASSES)
+    }
+    val all: List<SystemTemplate> get() = listOf(dnd5e2014, dnd5e2024)
+
+    private fun SystemTemplate.withClasses(json: String): SystemTemplate = SystemRegistry.readClasses(json).let { copy(clases = it.clases, razas = it.razas) }
 
     /** La plantilla con ese id; si no existe (campaña de otra versión), la de 5e 2014. */
     fun byId(id: String): SystemTemplate = all.firstOrNull { it.id == id } ?: dnd5e2014

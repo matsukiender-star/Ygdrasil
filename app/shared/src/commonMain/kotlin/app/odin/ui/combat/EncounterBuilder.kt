@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.odin.core.Campaign
 import app.odin.core.Category
+import app.odin.core.Entry
 import app.odin.core.SrdCreatures
 import app.odin.core.combat.*
 import app.odin.core.notebook.Block
@@ -98,6 +99,7 @@ private fun EncounterDialog(state: AppState, c: Campaign, title: String, start: 
     }) {
         if (Encounters.applies(c)) YPicker("Medir con", Encounters.rulesOf(c).label, EncounterRules.entries.toList(), { it.label }, { r -> state.update { it.copy(encounterRules = r) } })
         if (Encounters.applies(c)) Rating(Encounters.rate(c.copy(entries = c.entries + pool.filter { it.id.startsWith(SRD_ID) }), crew))
+        if (Encounters.applies(c)) RandomEncounter(c, pool) { crew = it }
         crew.forEach { (n, id) ->
             Row(Modifier.fillMaxWidth(), gap, Alignment.CenterVertically) {
                 val e = byId[id]
@@ -122,6 +124,30 @@ private fun EncounterDialog(state: AppState, c: Campaign, title: String, start: 
         }
         if (Encounters.applies(c)) YText(Encounters.rulesOf(c).credit, style = Yg.type.small, color = colors.muted)
     }
+}
+
+/** Llena el encuentro al azar con la dificultad elegida, con las criaturas de la campaña, del SRD o de un solo tipo. */
+@Composable
+private fun RandomEncounter(c: Campaign, pool: List<Entry>, onCrew: (List<Pair<Int, String>>) -> Unit) {
+    val targets = Encounters.targets(c)
+    var target by remember(targets) { mutableStateOf(targets[1]) }
+    var type by remember { mutableStateOf("") }
+    var mine by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val beasts = remember(pool) { pool.filter { it.category == Category.CREATURE } }
+    val types = remember(beasts) { beasts.map { SrdCreatures.effectiveType(it) }.filter { it.isNotBlank() }.distinct().sorted() }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
+        YPicker("Al azar", target.label, targets, { it.label }, { target = it })
+        YPicker("Criaturas", type.ifBlank { "De todo tipo" }, listOf("") + types, { it.ifBlank { "De todo tipo" } }, { type = it })
+        YCheckbox(mine, { mine = it }, label = "Solo las de mi bestiario")
+        YButton("Sortear", {
+            val from = beasts.filter { (type.isBlank() || SrdCreatures.effectiveType(it) == type) && (!mine || !it.id.startsWith(SRD_ID)) }
+            val crew = Encounters.suggest(c.copy(entries = c.entries + pool.filter { it.id.startsWith(SRD_ID) }), target, from.map { it.id })
+            failed = crew == null
+            crew?.let(onCrew)
+        })
+    }
+    if (failed) YText("No salió ninguno con esas criaturas. Prueba otra dificultad u otro tipo, y revisa que los personajes tengan nivel.", style = Yg.type.small, color = Yg.c.danger)
 }
 
 @Composable

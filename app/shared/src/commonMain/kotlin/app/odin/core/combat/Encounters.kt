@@ -5,6 +5,7 @@ import app.odin.core.Category
 import app.odin.core.SrdCreatures
 import app.odin.core.playerLevel
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 /** PX por valor de desafío (SRD 5.1 y 5.2.1, CC-BY-4.0: es la misma tabla). */
 val xpByCr: Map<String, Int> = mapOf(
@@ -83,6 +84,45 @@ object Encounters {
     }
 
     private const val LOW_LEVEL = 4
+
+    /** Las dificultades que se pueden pedir al azar, de menos a más. */
+    fun targets(c: Campaign): List<Difficulty> =
+        if (rulesOf(c) == EncounterRules.XP_2024) listOf(Difficulty.LOW, Difficulty.MODERATE, Difficulty.HIGH) else listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD, Difficulty.DEADLY)
+
+    /**
+     * Un encuentro al azar de dificultad [target] con una o dos clases de criatura de [pool] (ids de fichas de [c]), sin pasar
+     * de dos por personaje. null si con esas criaturas no sale ninguno.
+     */
+    fun suggest(c: Campaign, target: Difficulty, pool: List<String>, random: Random = Random.Default): List<Pair<Int, String>>? {
+        val ids = pool.toSet()
+        // Solo el grupo y las criaturas que cuentan: se mide muchas veces.
+        val small = c.copy(entries = c.entries.filter { it.category == Category.PLAYER || (it.id in ids && xpByCr[SrdCreatures.effectiveCr(it)] != null) })
+        val party = small.entries.count { it.category == Category.PLAYER && !it.archived }
+        val foes = small.entries.filter { it.id in ids && it.category != Category.PLAYER }.map { it.id }
+        if (party == 0 || foes.isEmpty()) return null
+        val most = (party * 2).coerceAtLeast(4)
+        fun fits(crew: List<Pair<Int, String>>): Boolean {
+            val r = rate(small, crew)
+            // Lo más fácil no tiene tope de abajo: que al menos sea la mitad de lo que aguanta.
+            return r.difficulty == target && when (target) {
+                Difficulty.LOW -> r.xp * 2 >= r.low
+                Difficulty.EASY -> r.totalCr * 12 >= r.levels
+                else -> true
+            }
+        }
+        repeat(TRIES) {
+            val lead = foes.random(random)
+            val crew = if (foes.size > 1 && random.nextBoolean()) {
+                val other = foes.random(random).takeIf { it != lead } ?: return@repeat
+                val n = random.nextInt(1, most)
+                (1..most - n).map { listOf(n to lead, it to other) }
+            } else (1..most).map { listOf(it to lead) }
+            crew.filter(::fits).randomOrNull(random)?.let { return it }
+        }
+        return null
+    }
+
+    private const val TRIES = 200
 
     /** [creatures] son cantidad y ficha, como los da un bloque Encuentro. Cuentan los PJ que no están archivados. */
     fun rate(c: Campaign, creatures: List<Pair<Int, String>>): EncounterRating {

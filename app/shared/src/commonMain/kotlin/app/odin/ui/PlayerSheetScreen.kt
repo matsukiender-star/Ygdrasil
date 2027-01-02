@@ -133,7 +133,7 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PlayerSheetHeader(state, e, save)
+            PlayerSheetHeader(state, c, e, save)
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -175,7 +175,7 @@ fun PlayerSheetScreen(state: AppState, c: Campaign, e: Entry) {
 }
 
 @Composable
-private fun PlayerSheetHeader(state: AppState, e: Entry, save: (Entry) -> Unit) {
+private fun PlayerSheetHeader(state: AppState, c: Campaign, e: Entry, save: (Entry) -> Unit) {
     val colors = Yg.c
     val p = e.player ?: PlayerProfile()
     fun setP(np: PlayerProfile) = save(e.copy(player = np))
@@ -224,6 +224,7 @@ private fun PlayerSheetHeader(state: AppState, e: Entry, save: (Entry) -> Unit) 
                 val summaryLine = if (lvl > 0) "$cls · Nivel $lvl" else cls
                 YText(summaryLine, style = Yg.type.heading, color = colors.accent)
                 YButton(if (editingClasses) "Listo" else "Editar clases", onClick = { editingClasses = !editingClasses })
+                LevelButtons(state, c, e)
             }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
