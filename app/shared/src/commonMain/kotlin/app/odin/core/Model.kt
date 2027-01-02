@@ -57,6 +57,10 @@ data class Campaign(
     val sounds: List<app.odin.core.sound.Sound> = emptyList(),
     /** La barra del DM: tiradas, tablas, fichas fijadas y sonidos. */
     val buttons: List<DmButton> = emptyList(),
+    /** Relojes de progreso. Los jugadores solo ven los públicos, y sin su consecuencia. */
+    val clocks: List<app.odin.core.world.Clock> = emptyList(),
+    /** Lo que hay que descubrir, con sus pistas. Solo para el DM. */
+    val mysteries: List<app.odin.core.world.Mystery> = emptyList(),
     val version: Int = 6,
 )
 
@@ -360,6 +364,7 @@ data class CalendarDef(
     val currentYear: Int = 1,
     val currentMonth: Int = 0,
     val currentDay: Int = 1,
+    val climate: app.odin.core.world.Climate = app.odin.core.world.Climate.TEMPERATE,
 ) {
     companion object {
         fun default() = CalendarDef(
@@ -390,7 +395,15 @@ data class CalendarEvent(
 )
 
 @Serializable
-data class Timeline(val id: String, val name: String, val eras: List<Era> = emptyList())
+data class Timeline(
+    val id: String,
+    val name: String,
+    val eras: List<Era> = emptyList(),
+    /** Si es una rama: de qué línea sale y en qué hecho. */
+    val branchOf: String? = null,
+    val branchAt: String? = null,
+    val secret: Boolean = false,
+)
 
 @Serializable
 data class Era(val id: String, val name: String, val items: List<TimelineItem> = emptyList())

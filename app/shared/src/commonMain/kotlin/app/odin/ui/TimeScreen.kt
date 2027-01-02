@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -57,7 +58,11 @@ import app.odin.core.Timeline
 import app.odin.core.TimelineItem
 import app.odin.core.newId
 import app.odin.core.nowMillis
+import app.odin.core.world.Climate
+import app.odin.core.world.Sky
 import app.odin.ui.kit.mentionDisplay
+import app.odin.ui.world.LanesView
+import app.odin.ui.world.MoonMark
 import app.odin.ui.kit.YButton
 import app.odin.ui.kit.YButtonKind
 import app.odin.ui.kit.YCheckbox
@@ -83,13 +88,15 @@ enum class TimeView {
 fun TimeScreen(state: AppState, c: Campaign, view: TimeView) {
     if (view == TimeView.SESSIONS) return app.odin.ui.session.SessionsScreen(state, c)
     val colors = Yg.c
+    var lanes by remember { mutableStateOf(state.tableView) }
+    var lineId by remember { mutableStateOf(c.timelines.firstOrNull()?.id) }
     Column(
         Modifier.fillMaxSize().clip(YShape).background(colors.surface).border(1.dp, colors.line, YShape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (view) {
             TimeView.CALENDAR -> CalendarView(state, c)
-            TimeView.TIMELINE -> TimelineView(state, c)
+            TimeView.TIMELINE -> if (lanes) LanesView(state, c) { lanes = false; lineId = it ?: lineId } else TimelineView(state, c, lineId, { lineId = it }) { lanes = true }
             TimeView.SESSIONS -> Unit
         }
     }
@@ -132,17 +139,20 @@ private fun ColumnScope.CalendarView(state: AppState, c: Campaign) {
             }
         })
         YText("Hoy: ${formatWorldDate(cal)}", style = Yg.type.small, color = colors.muted, modifier = Modifier.padding(horizontal = 6.dp))
-        YButton("-1 día", { state.update { it.copy(calendar = retreat(it.calendar)) } })
-        YButton("+1 día", { state.update { it.copy(calendar = advance(it.calendar)) } }, kind = YButtonKind.FILLED)
+        YButton("-1 día", { state.passDays(-1) })
+        YButton("+1 día", { state.passDays(1) }, kind = YButtonKind.FILLED)
         YButton("Ir a hoy", { year = cal.currentYear; month = cal.currentMonth.coerceIn(0, (cal.months.size - 1).coerceAtLeast(0)) }, icon = Icons.Outlined.Today)
         YButton("Configuración", { settings = !settings }, icon = Icons.Outlined.Settings)
     }
 
     // Estación actual, lunas y filtro de secretos
-    val season = currentSeason(cal, month)
+    val season = Sky.season(cal, month)
+    val moons = Sky.moons(cal)
+    val now = Sky.today(cal)
     val metaLine = buildList {
         if (season != null) add("Estación: $season")
-        if (cal.moons.isNotEmpty()) add("Lunas: ${cal.moons.joinToString(", ")}")
+        Sky.weather(cal, c.id, cal.currentMonth, now)?.let { add("Hoy: $it") }
+        moons.forEach { add("${it.name}: ${Sky.phase(it, now).label.lowercase()}") }
     }.joinToString(" · ")
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -155,9 +165,9 @@ private fun ColumnScope.CalendarView(state: AppState, c: Campaign) {
     if (settings) CalendarSettings(state, c)
 
     val wd = cal.weekdays.ifEmpty { listOf("Día") }
-    // Primer día del mes contando todos los días desde el año 0, para que las semanas cuadren entre meses.
-    val daysPerYear = cal.months.sumOf { it.days }.coerceAtLeast(1)
-    val start = ((year.toLong() * daysPerYear + cal.months.take(month).sumOf { it.days }) % wd.size).toInt().let { if (it < 0) it + wd.size else it }
+    // Contando todos los días desde el año 0, para que las semanas cuadren entre meses.
+    val first = Sky.dayNumber(cal, year, month, 1)
+    val start = (first % wd.size).toInt().let { if (it < 0) it + wd.size else it }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row {
             wd.forEach { YText(it.uppercase(), Modifier.weight(1f).padding(4.dp), style = Yg.type.small, color = colors.muted, maxLines = 1) }
@@ -183,8 +193,12 @@ private fun ColumnScope.CalendarView(state: AppState, c: Campaign) {
                         if (day > 0) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 YText("$day", style = Yg.type.small, color = if (today) colors.accent else colors.text)
-                                if (today) YText("HOY", style = Yg.type.small, color = colors.accent)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    moons.forEach { mo -> Sky.turn(mo, first + day - 1)?.let { MoonMark(mo, it) } }
+                                    if (today) YText("HOY", style = Yg.type.small, color = colors.accent)
+                                }
                             }
+                            Sky.weather(cal, c.id, month, first + day - 1)?.let { YText(it, style = Yg.type.small, color = colors.muted, maxLines = 2) }
                             events.take(3).forEach { ev ->
                                 Row(
                                     Modifier.fillMaxWidth().clip(YShape).background(colors.accent)
@@ -207,37 +221,10 @@ private fun ColumnScope.CalendarView(state: AppState, c: Campaign) {
     editingEvent?.let { ev -> EventDialog(state, c, ev, onClose = { editingEvent = null }) }
 }
 
-internal fun advance(cal: CalendarDef): CalendarDef {
-    val days = cal.months.getOrNull(cal.currentMonth)?.days ?: 30
-    return when {
-        cal.currentDay < days -> cal.copy(currentDay = cal.currentDay + 1)
-        cal.currentMonth < cal.months.lastIndex -> cal.copy(currentDay = 1, currentMonth = cal.currentMonth + 1)
-        else -> cal.copy(currentDay = 1, currentMonth = 0, currentYear = cal.currentYear + 1)
-    }
-}
-
-internal fun retreat(cal: CalendarDef): CalendarDef {
-    if (cal.months.isEmpty()) return cal
-    return when {
-        cal.currentDay > 1 -> cal.copy(currentDay = cal.currentDay - 1)
-        cal.currentMonth > 0 -> {
-            val prevMonth = cal.currentMonth - 1
-            cal.copy(currentDay = cal.months[prevMonth].days, currentMonth = prevMonth)
-        }
-        else -> cal.copy(currentDay = cal.months.last().days, currentMonth = cal.months.lastIndex, currentYear = cal.currentYear - 1)
-    }
-}
-
 internal fun formatWorldDate(cal: CalendarDef): String {
     val monthName = cal.months.getOrNull(cal.currentMonth)?.name ?: "?"
     val suffix = cal.suffix.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
     return "${cal.currentDay} de $monthName, ${cal.currentYear}$suffix"
-}
-
-private fun currentSeason(cal: CalendarDef, monthIdx: Int): String? {
-    if (cal.seasons.isEmpty() || cal.months.isEmpty()) return null
-    val idx = (monthIdx * cal.seasons.size / cal.months.size).coerceIn(0, cal.seasons.lastIndex)
-    return cal.seasons[idx]
 }
 
 @Composable
@@ -317,6 +304,7 @@ private fun CalendarSettings(state: AppState, c: Campaign) {
     var suffix by remember { mutableStateOf(cal.suffix) }
     var moons by remember { mutableStateOf(cal.moons.joinToString(", ")) }
     var seasons by remember { mutableStateOf(cal.seasons.joinToString(", ")) }
+    var climate by remember { mutableStateOf(cal.climate) }
     Column(
         Modifier.fillMaxWidth().clip(YShape).background(colors.bg).border(1.dp, colors.line, YShape).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -327,9 +315,10 @@ private fun CalendarSettings(state: AppState, c: Campaign) {
         }
         YTextField(months, { months = it }, label = "Meses: uno por línea, \"Nombre: días\"", singleLine = false)
         YTextField(weekdays, { weekdays = it }, label = "Días de la semana, separados por comas")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            YTextField(moons, { moons = it }, Modifier.weight(1f), label = "Lunas")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            YTextField(moons, { moons = it }, Modifier.weight(1f), label = "Lunas y días de su ciclo (Selûn: 30)")
             YTextField(seasons, { seasons = it }, Modifier.weight(1f), label = "Estaciones")
+            YPicker("Clima", climate.label, Climate.entries, { it.label }, { climate = it })
         }
         YButton("Guardar calendario", {
             val parsed = months.lines().mapNotNull { line ->
@@ -346,7 +335,7 @@ private fun CalendarSettings(state: AppState, c: Campaign) {
             state.update {
                 it.copy(
                     calendar = cal.copy(
-                        name = name, suffix = suffix, months = parsed, weekdays = wd, moons = list(moons), seasons = list(seasons),
+                        name = name, suffix = suffix, months = parsed, weekdays = wd, moons = list(moons), seasons = list(seasons), climate = climate,
                         currentMonth = cal.currentMonth.coerceIn(0, parsed.lastIndex),
                         currentDay = cal.currentDay.coerceIn(1, parsed[cal.currentMonth.coerceIn(0, parsed.lastIndex)].days),
                     ),
@@ -358,9 +347,8 @@ private fun CalendarSettings(state: AppState, c: Campaign) {
 }
 
 @Composable
-private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
+private fun ColumnScope.TimelineView(state: AppState, c: Campaign, selectedId: String?, select: (String?) -> Unit, showLanes: () -> Unit) {
     val colors = Yg.c
-    var selectedId by remember { mutableStateOf(c.timelines.firstOrNull()?.id) }
     var confirmDelete by remember(selectedId) { mutableStateOf(false) }
     var deleteEraIndex by remember(selectedId) { mutableStateOf<Int?>(null) }
     var deleteItem by remember(selectedId) { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -368,12 +356,13 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
     fun save(nt: Timeline) = state.update("timeline:${nt.id}") { CampaignOps.upsertTimeline(it, nt, nowMillis()) }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        c.timelines.forEach { tl -> Seal(tl.name, colors.accent, selected = tl.id == t?.id) { selectedId = tl.id } }
+        c.timelines.forEach { tl -> Seal(tl.name, colors.accent, selected = tl.id == t?.id) { select(tl.id) } }
         YButton("Línea de tiempo", {
             val nt = Timeline(newId("t"), "Nueva línea de tiempo", listOf(Era(newId("era"), "Primera era")))
             save(nt)
-            selectedId = nt.id
+            select(nt.id)
         }, icon = Icons.Outlined.Add)
+        if (c.timelines.isNotEmpty()) YButton("Ver en carriles", showLanes)
     }
     if (t == null) {
         YText("Las líneas de tiempo muestran la historia en grande, por eras. El día a día va en el Calendario.", color = colors.muted)
@@ -383,6 +372,12 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
         YTextField(t.name, { save(t.copy(name = it)) }, Modifier.width(320.dp), label = "Nombre")
         YButton("Era", { save(t.copy(eras = t.eras + Era(newId("era"), "Era nueva"))) }, icon = Icons.Outlined.Add)
         YButton("Eliminar línea", { confirmDelete = true }, kind = YButtonKind.DANGER)
+        YCheckbox(t.secret, { save(t.copy(secret = it)) }, "Secreta")
+        c.timelines.firstOrNull { it.id == t.branchOf }?.let { from ->
+            val at = from.eras.flatMap { it.items }.firstOrNull { it.id == t.branchAt }
+            YText("Rama de «${from.name}»" + at?.let { ", desde «${it.title}»" }.orEmpty(), style = Yg.type.small, color = colors.muted)
+            YButton("Separar", { save(t.copy(branchOf = null, branchAt = null)) })
+        }
     }
     Row(Modifier.weight(1f).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         t.eras.forEachIndexed { i, era ->
@@ -413,6 +408,11 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
                             YTextField(item.title, { setItem(item.copy(title = it)) }, Modifier.weight(1f), placeholder = "Qué pasó")
                             if (k > 0) YIconButton(Icons.Outlined.KeyboardArrowUp, "Subir hecho", onClick = { moveItem(-1) })
                             if (k < era.items.lastIndex) YIconButton(Icons.Outlined.KeyboardArrowDown, "Bajar hecho", onClick = { moveItem(1) })
+                            YIconButton(Icons.AutoMirrored.Outlined.CallSplit, "Abrir una rama desde aquí", onClick = {
+                                val branch = Timeline(newId("t"), "Y si… ${item.title}".trim(), listOf(Era(newId("era"), "Rama")), branchOf = t.id, branchAt = item.id, secret = t.secret)
+                                save(branch)
+                                select(branch.id)
+                            })
                             YIconButton(Icons.Outlined.Close, "Eliminar hecho", onClick = { deleteItem = i to k })
                         }
                         YTextField(item.date, { setItem(item.copy(date = it)) }, placeholder = "Cuándo (año, época…)")
@@ -442,7 +442,7 @@ private fun ColumnScope.TimelineView(state: AppState, c: Campaign) {
             state.update { it.copy(timelines = it.timelines.filter { x -> x.id != t.id }) }
             state.notify("Línea de tiempo eliminada. ${state.undoKey()} para deshacer.")
             confirmDelete = false
-            selectedId = state.campaign?.timelines?.firstOrNull()?.id
+            select(state.campaign?.timelines?.firstOrNull()?.id)
         },
         onDismiss = { confirmDelete = false },
     )

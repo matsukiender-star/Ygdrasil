@@ -48,7 +48,7 @@ val relationSuggestions: Map<RelationKind, List<String>> = mapOf(
     RelationKind.DISLIKE to listOf("Desconfianza", "Envidia", "Celos"),
     RelationKind.ENEMY to listOf("Rivales", "Traición", "Odio", "Venganza"),
     RelationKind.NEMESIS to listOf("Némesis", "Juró matarlo"),
-    RelationKind.FAMILY to listOf("Hermanos", "Padre e hijo", "Madre e hija", "Tío y sobrino", "Primos", "Familia adoptiva"),
+    RelationKind.FAMILY to listOf("Padre o madre de", "Hermanos", "Padre e hijo", "Madre e hija", "Tío y sobrino", "Primos", "Familia adoptiva"),
     RelationKind.ALLY to listOf("Socios", "Pacto de sangre", "Lealtad jurada", "Contrato", "Jefe", "Protector"),
     RelationKind.DEBT to listOf("Le debe dinero", "Le debe un favor", "Le debe la vida"),
 )

@@ -25,7 +25,7 @@ internal fun SharePackDialog(state: AppState, c: Campaign, d: PackDraft) {
     val close = { state.packDraft = null }
     val entries = c.entries.filter { it.id in d.entryIds }
     val tables = c.tables.filter { it.id in d.tableIds }
-    var name by remember { mutableStateOf(entries.singleOrNull()?.name ?: tables.singleOrNull()?.name ?: c.name) }
+    var name by remember { mutableStateOf((entries.map { it.name } + tables.map { it.name }).singleOrNull() ?: c.name) }
     var author by remember { mutableStateOf("") }
     var license by remember { mutableStateOf("") }
     var source by remember { mutableStateOf("") }

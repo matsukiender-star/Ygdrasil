@@ -89,6 +89,7 @@ internal val navigationGroups = listOf(
             NavigationItem("Libreta", tabIcons.getValue(Tab.NOTEBOOK), tab = Tab.NOTEBOOK),
             NavigationItem("Tramas", categoryIcons.getValue(Category.THEME), category = Category.THEME),
             NavigationItem("Misiones", Icons.Outlined.Flag, category = Category.QUEST),
+            NavigationItem("Relojes y pistas", tabIcons.getValue(Tab.THREATS), tab = Tab.THREATS),
         ),
     ),
     NavigationGroup(
@@ -119,6 +120,7 @@ internal val navigationGroups = listOf(
             NavigationItem("Línea de tiempo", Icons.Outlined.Timeline, tab = Tab.TIMELINE),
             NavigationItem("Sesiones", Icons.Outlined.EventNote, tab = Tab.SESSIONS),
             NavigationItem("Reglas", Icons.Outlined.Gavel, action = { it.rulesOpen = true }),
+            NavigationItem("Glosario", tabIcons.getValue(Tab.GLOSSARY), tab = Tab.GLOSSARY),
             NavigationItem("Notas", categoryIcons.getValue(Category.NOTE), category = Category.NOTE),
             NavigationItem("Biblioteca", Icons.AutoMirrored.Outlined.MenuBook, tab = Tab.LIBRARY),
             NavigationItem("Sonidos", tabIcons.getValue(Tab.SOUNDS), tab = Tab.SOUNDS),
@@ -130,7 +132,7 @@ internal val navigationGroups = listOf(
 )
 
 internal fun navigationSectionFor(state: AppState): NavigationSection = when (state.tab) {
-    Tab.BOARD, Tab.NOTEBOOK -> NavigationSection.CAMPAIGN
+    Tab.BOARD, Tab.NOTEBOOK, Tab.THREATS -> NavigationSection.CAMPAIGN
     Tab.PLAYERS, Tab.NPCS, Tab.BESTIARY -> NavigationSection.PEOPLE
     Tab.PLACES -> NavigationSection.WORLD
     Tab.ENTRIES -> if (state.catalogAll) NavigationSection.TOOLS else when (state.entriesCategory) {
@@ -142,7 +144,7 @@ internal fun navigationSectionFor(state: AppState): NavigationSection = when (st
         } ?: NavigationSection.PEOPLE
         else -> NavigationSection.PEOPLE
     }
-    Tab.GENERATORS, Tab.TIME, Tab.TIMELINE, Tab.SESSIONS, Tab.LIBRARY, Tab.SOUNDS -> NavigationSection.TOOLS
+    Tab.GENERATORS, Tab.TIME, Tab.TIMELINE, Tab.SESSIONS, Tab.LIBRARY, Tab.SOUNDS, Tab.GLOSSARY -> NavigationSection.TOOLS
 }
 
 internal fun navigateToTab(state: AppState, tab: Tab) {

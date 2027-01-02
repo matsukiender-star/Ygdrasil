@@ -33,7 +33,7 @@ object CampaignOps {
         }
     }
 
-    private fun deleteEntryKeepingRankings(c: Campaign, id: String, now: Long): Campaign = c.copy(
+    private fun deleteEntryKeepingRankings(c: Campaign, id: String, now: Long): Campaign = app.odin.core.world.Threats.without(c, id).copy(
         entries = c.entries.filter { it.id != id }.map { e ->
             e.copy(
                 parentId = e.parentId.takeIf { it != id },

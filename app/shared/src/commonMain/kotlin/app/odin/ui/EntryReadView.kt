@@ -86,6 +86,7 @@ fun EntryReadView(state: AppState, c: Campaign, e: Entry) {
             state.campaign?.pages?.lastOrNull()?.let { state.openEntryId = null; state.tab = Tab.NOTEBOOK; state.notebook.open(it.id) }
         })
     }
+    if (e.category == Category.FAMILY) app.odin.ui.world.FamilyTreeSection(state, c, e)
     if (e.credit.isNotBlank()) YText("Crédito: ${e.credit}", style = Yg.type.small, color = Yg.c.muted)
     MentionsRow(state, c, e)
     RelationsSection(state, c, e)

@@ -56,6 +56,8 @@ enum class Tab(val label: String) {
     SESSIONS("Sesiones"),
     LIBRARY("Biblioteca"),
     SOUNDS("Sonidos"),
+    THREATS("Relojes y pistas"),
+    GLOSSARY("Glosario"),
     NOTEBOOK("Libreta"),
 }
 
@@ -562,6 +564,13 @@ class AppState(
             delay(3200)
             toast = null
         }
+    }
+
+    /** Adelanta o regresa el calendario, con los relojes que van con él. */
+    fun passDays(days: Int) {
+        val full = app.odin.core.world.Threats.passDays(campaign ?: return, days).second
+        update { app.odin.core.world.Threats.passDays(it, days).first }
+        if (full.isNotEmpty()) notify("Se llenó: " + full.joinToString(", ") { it.name + if (it.outcome.isBlank()) "" else " (${it.outcome})" })
     }
 
     fun entry(id: String?): Entry? = id?.let { i -> campaign?.entries?.firstOrNull { it.id == i } }
