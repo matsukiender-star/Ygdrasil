@@ -145,7 +145,7 @@ class DesktopPlatform : Platform {
         return kotlinx.coroutines.suspendCancellableCoroutine { c ->
             val f = aiClient.sendAsync(r, HttpResponse.BodyHandlers.ofString())
             c.invokeOnCancellation { f.cancel(true) }
-            f.whenComplete { ok, err -> c.resumeWith(if (err != null) Result.failure(err.cause ?: err) else Result.success(app.odin.core.agent.HttpReply(ok.statusCode(), ok.body()))) }
+            f.whenComplete { ok, err -> c.resumeWith(if (err != null) Result.failure(err.cause ?: err) else Result.success(app.odin.core.agent.HttpReply(ok.statusCode(), ok.body(), ok.headers().map().entries.associate { it.key.lowercase() to it.value.first() }))) }
         }
     }
 

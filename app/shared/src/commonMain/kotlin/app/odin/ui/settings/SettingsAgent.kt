@@ -24,6 +24,11 @@ internal fun AgentSettingsView(state: AppState) {
         AiPresets.all.forEach { preset -> YButton(preset.name, { ui.addProvider(preset) }) }
     }
     YDivider()
+    YText("Conectores", style = Yg.type.heading)
+    YText("Otros servidores MCP que el agente puede usar, por su dirección web. Los cambios valen desde la siguiente conversación.", color = Yg.c.muted)
+    ui.settings.connectors.forEach { c -> key(c.id) { Connector(ui, c) } }
+    YButton("Agregar un conector", { ui.addConnector() })
+    YDivider()
     YText("Permisos por campaña", style = Yg.type.heading)
     YText("De fábrica, el agente pregunta antes de cada cambio.", color = Yg.c.muted)
     val open = state.campaign
@@ -68,5 +73,26 @@ private fun Provider(ui: app.odin.ui.agent.AgentUi, p: AiProvider) {
             YButton("Probar y ver modelos", { ui.loadModels(p) })
         }
         if (active) ui.providerNote?.let { YText(it, color = Yg.c.muted) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Connector(ui: app.odin.ui.agent.AgentUi, c: AgentConnector) {
+    var keyText by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().border(1.dp, Yg.c.line, YShape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            YTextField(c.name, { ui.saveConnector(c.copy(name = it)) }, Modifier.width(200.dp), label = "Nombre del conector")
+            YTextField(c.url, { ui.saveConnector(c.copy(url = it.trim())) }, Modifier.width(360.dp), label = "Dirección del conector")
+            YPicker("Permiso", c.access.label, ConnectorAccess.entries, { it.label }, { ui.saveConnector(c.copy(access = it)) }, Modifier.width(260.dp))
+        }
+        AiUrl.problem(c.url)?.let { YText(it, color = Yg.c.danger) }
+        FlowRow(itemVerticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            YTextField(keyText, { keyText = it }, Modifier.width(300.dp), label = "Llave, si la pide", hidden = true)
+            YButton("Guardar llave", { ui.setConnectorKey(c, keyText); keyText = "" }, enabled = keyText.isNotBlank())
+            YButton("Probar", { ui.testConnector(c) })
+            YButton("Quitar", { ui.removeConnector(c) })
+        }
+        ui.connectorNotes[c.id]?.let { YText(it, color = Yg.c.muted) }
     }
 }

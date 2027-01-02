@@ -44,6 +44,8 @@ class McpTool(
     val description: String,
     val args: List<McpArg>,
     val writes: Boolean,
+    /** Esquema ya hecho (herramientas de otro servidor); null = sale de [args]. */
+    val schema: JsonObject? = null,
     val run: (view: Campaign, full: Campaign, args: JsonObject) -> McpOut,
 )
 

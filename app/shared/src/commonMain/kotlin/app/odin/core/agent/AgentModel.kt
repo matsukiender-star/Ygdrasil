@@ -33,6 +33,8 @@ data class AgentSettings(
     val current: String? = null,
     /** Por id de campaña; la que falte usa [AgentPermission] de fábrica (preguntar). */
     val campaigns: Map<String, AgentPermission> = emptyMap(),
+    /** Servidores MCP de fuera, cada uno con su permiso. */
+    val connectors: List<AgentConnector> = emptyList(),
 ) {
     val provider: AiProvider? get() = providers.firstOrNull { it.id == current } ?: providers.firstOrNull()
     fun permission(campaignId: String?): AgentPermission = campaigns[campaignId] ?: AgentPermission()
@@ -78,4 +80,4 @@ interface SecretStore {
     fun set(id: String, value: String?): String
 }
 
-data class HttpReply(val status: Int, val body: String)
+data class HttpReply(val status: Int, val body: String, /** Con los nombres en minúsculas. */ val headers: Map<String, String> = emptyMap())

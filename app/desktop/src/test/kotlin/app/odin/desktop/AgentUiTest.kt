@@ -111,4 +111,41 @@ class AgentUiTest {
         assertFalse("sk-1" in File(dir, "args").readText())
         s.set("ia:1", null); assertNull(s.get("ia:1"))
     }
+
+    /** El conector es el servidor MCP de verdad de otra Ygdrasil, con su llave. */
+    @Test fun usesAnOutsideMcpServerOnlyWithPermission() = runDesktopComposeUiTest(1280, 900) {
+        val root = Files.createTempDirectory("ygd-otra").toFile()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
+        val other = app.odin.ui.AppState(app.odin.data.FolderCampaignStore(root), DesktopPlatform(), scope)
+        val mcp = DesktopMcpServer(other) { null }
+        val port = java.net.ServerSocket(0).use { it.localPort }
+        val ask = tool("x0_search", """{"query":"Kael"}""")
+        val http = server(ask, say("Ni modo."), ask, say("Kael vive allá."))
+        try {
+            kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) {
+                other.openCampaign(Campaign(id = "o", name = "Otra", entries = listOf(Entry("k", Category.CHARACTER, "Kael", summary = "Herrero del puerto"))))
+                mcp.apply(McpSettings(enabled = true, port = port, token = "ficha-77"))
+            }
+            val keys = Keys()
+            val s = uiState(campaign, TestPlatform(keys)); val ui = s.agent
+            ui.change { AgentSettings(listOf(AiProvider("p", "Local", Wire.OPENAI, "http://127.0.0.1:${http.address.port}/v1", "m")), "p") }
+            s.settingsStart = "AGENT"; s.settingsOpen = true
+            setContent { App(s) }
+            onNodeWithText("Agregar un conector").performScrollTo().performClick(); waitForIdle()
+            ui.saveConnector(ui.settings.connectors.single().copy(name = "La otra", url = "http://127.0.0.1:$port/mcp"))
+            val con = ui.settings.connectors.single()
+            ui.testConnector(con); waitUntil(timeoutMillis = 15_000) { ui.connectorNotes[con.id].orEmpty() != "Preguntando…" }; assertEquals("El conector pide una llave.", ui.connectorNotes[con.id])
+            ui.setConnectorKey(con, "ficha-77"); waitUntil(timeoutMillis = 5_000) { keys.saved.isNotEmpty() }
+            ui.testConnector(con); waitUntil(timeoutMillis = 15_000) { "search" in ui.connectorNotes[con.id].orEmpty() }; waitForIdle(); s.toast = null
+            onNodeWithText("Agregar un conector").performScrollTo(); shot("agente-conector")
+            assertFalse("ficha-77" in s.settings.toString())
+            s.settingsOpen = false; ui.open = true; waitForIdle()
+            ui.ask("¿Quién es Kael?"); calm(ui); shot("agente-conector-pide")
+            onNodeWithText("La otra: search").assertExists(); onNodeWithText("Aceptar todo").assertDoesNotExist()
+            onNodeWithText("Rechazar").performClick(); calm(ui); assertTrue(seen.none { "Herrero" in it })
+            ui.ask("Ándale"); calm(ui); onNodeWithText("Aceptar").performClick(); calm(ui)
+            assertTrue("Herrero" in seen.last(), seen.last()); assertEquals("Kael vive allá.", ui.lines.last().text)
+            assertTrue(seen.none { "ficha-77" in it }, "la llave del conector no le llega al modelo")
+        } finally { http.stop(0); mcp.stop(); root.deleteRecursively() }
+    }
 }

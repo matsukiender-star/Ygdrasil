@@ -108,7 +108,7 @@ private fun Lines(state: AppState, modifier: Modifier) {
 @Composable
 private fun Proposal(ui: AgentUi, p: AgentProposal) {
     Column(Modifier.fillMaxWidth().border(2.dp, Yg.c.accent, YShape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        YText("PROPONE UN CAMBIO", style = Yg.type.label, color = Yg.c.accent)
+        YText(if (p.connector) "QUIERE MANDAR ESTO A UN CONECTOR" else "PROPONE UN CAMBIO", style = Yg.type.label, color = Yg.c.accent)
         Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             p.items.ifEmpty { listOf(ChangePreview.Item(p.summary.replaceFirstChar { it.uppercase() }, emptyList())) }.forEach { item ->
                 YText(item.title, style = Yg.type.heading)
@@ -121,7 +121,7 @@ private fun Proposal(ui: AgentUi, p: AgentProposal) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             YButton("Aceptar", { ui.answer(true) }, kind = YButtonKind.FILLED)
-            YButton("Aceptar todo", { ui.answer(true, all = true) })
+            if (!p.connector) YButton("Aceptar todo", { ui.answer(true, all = true) })
             YButton("Rechazar", { ui.answer(false) })
         }
     }
