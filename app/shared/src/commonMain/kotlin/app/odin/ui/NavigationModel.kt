@@ -128,6 +128,7 @@ internal val navigationGroups = listOf(
             NavigationItem("Sonidos", tabIcons.getValue(Tab.SOUNDS), tab = Tab.SOUNDS),
             NavigationItem("Generadores", tabIcons.getValue(Tab.GENERATORS), tab = Tab.GENERATORS),
             NavigationItem("Exportar o imprimir", Icons.Outlined.Print, action = { it.exportDraft = app.odin.ui.tools.ExportWhat.Folder("") }),
+            NavigationItem("Sacar fichas de un PDF", Icons.Outlined.Description, action = { it.pdfImport = true }),
             NavigationItem("Traer contenido", Icons.Outlined.Download, action = { it.packImport = true }),
             NavigationItem("Catálogo", tabIcons.getValue(Tab.ENTRIES), tab = Tab.ENTRIES, catalogAll = true),
         ),

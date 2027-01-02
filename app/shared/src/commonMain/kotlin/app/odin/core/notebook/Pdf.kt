@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 interface PdfEngine {
     suspend fun pageCount(path: String): Int
     suspend fun render(path: String, page: Int, widthPx: Int): ImageBitmap
+    /** El texto de la página (desde 0), con sus renglones. Vacío si es una imagen escaneada. */
+    suspend fun text(path: String, page: Int): String = ""
     suspend fun search(path: String, query: String, limit: Int = 50): List<PdfHit>
     /** Recorta [rect] (fracciones 0..1 de la página) y devuelve un PNG de ancho [widthPx]. */
     suspend fun crop(path: String, page: Int, rect: PdfRect, widthPx: Int): ByteArray

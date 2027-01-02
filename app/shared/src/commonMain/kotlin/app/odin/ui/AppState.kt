@@ -515,6 +515,8 @@ class AppState(
     /** Ventanas de compartir y traer contenido. */
     var packDraft by mutableStateOf<app.odin.ui.tools.PackDraft?>(null)
     var packImport by mutableStateOf(false)
+    /** Ventana para sacar fichas de un PDF. */
+    var pdfImport by mutableStateOf(false)
     /** Lo que se va a exportar o imprimir; null = ventana cerrada. */
     var exportDraft by mutableStateOf<app.odin.ui.tools.ExportWhat?>(null)
     /** El mapa abierto en la pestaña Mapas. */

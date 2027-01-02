@@ -49,6 +49,8 @@ class PdfBoxEngine : PdfEngine {
         }
     }
 
+    override suspend fun text(path: String, page: Int): String = io { PDFTextStripper().apply { startPage = page + 1; endPage = page + 1 }.getText(open(path)) }
+
     override suspend fun search(path: String, query: String, limit: Int): List<PdfHit> = io {
         val d = open(path)
         val q = query.trim().lowercase()
